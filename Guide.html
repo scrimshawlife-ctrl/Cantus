@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cantus | Working with sound and proportion</title>
+<style>
+:root{color-scheme:light;--blue:#102838;--quiet:#465d68;--paper:#f8f6f0;--line:#b8c7ca;--rust:#995026}*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--blue);font:17px/1.55 system-ui,sans-serif}main,header div{max-width:1080px;margin:auto;padding:0 5%}
+header{background:var(--blue);color:white;padding:35px 0 42px;border-top:4px solid #e9b76f}
+nav,.pair,article,.steps{display:flex;gap:22px}nav{align-items:center;justify-content:space-between}
+nav b{letter-spacing:.3em;font-size:17px}nav span,.tag,small{font:13px/1.4 monospace;letter-spacing:.07em;text-transform:uppercase}
+nav span{color:#eac185}h1,h2,h3,p,ul,ol,figure{margin:0}h1,h2{font:normal clamp(36px,6vw,64px)/1.07 Georgia,serif;letter-spacing:-.03em}
+h1{margin-top:44px}header p{max-width:730px;margin-top:16px;color:#d7e6ee}
+h2{font-size:clamp(29px,4vw,41px);margin:7px 0 24px}h3{font-size:19px;margin:0 0 6px}
+section{padding:36px 0;border-bottom:1px solid var(--line)}.tag{color:var(--rust)}
+.pair>*{flex:1;min-width:0}img{width:100%;display:block}figcaption{color:var(--quiet);font-size:15px;margin:8px 0 0}
+p+p,ol+p,.pair+p{margin-top:16px}li{padding:3px}ol,ul{padding-left:21px}small{color:var(--rust);display:block;margin-top:3px}
+article{gap:22px;padding:20px 0;border-top:1px solid var(--line)}article>div{flex:1}article svg{width:155px;height:120px;flex:none}
+a{color:#006671;text-underline-offset:3px}code{font:15px monospace;overflow-wrap:anywhere}footer{font-size:14px;padding:24px 0 50px;color:var(--quiet)}
+table{font-size:16px;width:100%;border-collapse:collapse}td,th{padding:12px 8px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}td:first-child{width:27%}
+aside{border-left:3px solid #be7842;padding:5px 18px;margin:20px 0 0}
+@media(max-width:690px){.pair,article{flex-direction:column}nav span{display:none}article{gap:9px}td,th{padding:9px 3px}table{font-size:14px}code{font-size:13px}}
+</style></head>
+<body><header><div><nav><b>CANTUS</b><span>Studio guide &nbsp; / &nbsp; 01</span></nav>
+<h1>One performance, two halls</h1>
+<p>Follow a piece of music from the entrance to the far wall. The rhythm sets the spacing of the piers. The mix of low, middle and high frequencies changes the profile of the building along the way.</p></div></header>
+<main>
+<section>
+<div class="pair">
+<figure><img src="examples/vault.png" alt="Pointed arches, a rose window and an octagonal tower on the vaulted hall"><figcaption><b>Vaulted hall</b> · Paired lancets, intersecting ribs and a tall lantern.</figcaption></figure>
+<figure><img src="examples/terrace.png" alt="Open colonnade, projecting eaves and a square stepped tower"><figcaption><b>Terraced hall</b> · Open aisles, overlapping eaves and a stepped tower.</figcaption></figure>
+</div>
+<p>Both examples use the same synthesized Bach performance, nine bays and a 36 m central hall. At 90.8 seconds the design places a tower 27.95 m from the entrance. Switch styles and the tower stays in place while its profile changes.</p>
+</section>
+<section>
+<div class="tag">01 &nbsp; / &nbsp; Start</div><h2>Build with your own recording</h2>
+<ol>
+<li>Keep the extracted Cantus folder together. Open <b>Start Cantus.cmd</b> on Windows. The program uses Python with Tk and Blender 5.3. If needed, choose the Blender executable in <b>Blender settings</b>.</li>
+<li>Click <b>Choose audio</b> and select a WAV, FLAC or MP3. For a first test, leave the Bach example selected. It contains just the measured frequency data.</li>
+<li>Choose the hall, bay count and scale. A bay is the space between successive rows of piers. Fewer bays give each musical passage more space. At 100% the hall is 36 m long, and 150% makes it 54 m.</li>
+<li>Choose one view for the exterior, two to add an aerial view, or three to include the entrance. Start with <b>Draft</b> for fast experiments. <b>Share</b> and <b>Fine</b> produce 1920 and 2560 pixel wide images.</li>
+<li>Select an output folder and click <b>Build project</b>. The preview initially shows the bundled example. After the render, it switches to the result. Every build gets a new folder.</li>
+</ol>
+<p>Use <b>Open image</b> for the silent 16:9 JPEG. Pair it with an aerial view or the drawing in a post. Cantus does not upload or post anything. Larger projects also contain the numerical spectrum, so share only the files you intend to make public.</p>
+</section>
+<section>
+<div class="tag">02 &nbsp; / &nbsp; History</div><h2>How could a builder work with harmony?</h2>
+<p>Three documented practices give us different ways to read a building. The evidence is strongest when a proposal or a record of a debate survives. Similar-looking forms alone cannot establish what a builder intended.</p><br>
+<article>
+<svg viewBox="0 0 160 120" role="img" aria-label="A nine by twenty-seven nave, divided into three squares"><g fill="none" stroke="#195264" stroke-width="1.5"><rect x="12" y="32" width="135" height="45"/><path d="M57 32V77M102 32V77M12 22H147M12 18V26M147 18V26"/></g><g fill="#995026" font-family="monospace" font-size="12" text-anchor="middle"><text x="80" y="15">27</text><text x="34" y="60">9</text><text x="80" y="60">9</text><text x="125" y="60">9</text><text x="80" y="101">1 to 3</text></g></svg>
+<div><h3>Venice · Harmonic proportions</h3><p>In 1535 Francesco Zorzi advised on the design of San Francesco della Vigna. A study of his memorandum connects dimensions in the church with the octave, fifth and fourth. The nave measures nine units across by 27 along. The aisle-to-nave relationship and the chapel proportions show how a few numbers can organize a sequence of spaces.</p>
+<p>Try laying out a nine-unit square, repeating it three times, then adding a strip three units wide on each side. This is the starting idea behind the central hall in Cantus.</p>
+<p><a href="https://link.springer.com/article/10.1007/s00004-023-00700-9">Cosimo Monteleone, Armonia Mundi and San Francesco della Vigna in Venice</a></p></div></article>
+<article>
+<svg viewBox="0 0 160 120" role="img" aria-label="An equilateral triangle laid over a rectangular framework"><g stroke="#195264" stroke-width="1.4" fill="none"><path d="M20 110V80H50V50H110V80H140V110ZM50 80V110M110 80V110M80 50V110M20 80H140"/></g><path d="M20 110L80 6.08L140 110Z" fill="none" stroke="#b4672c" stroke-width="2"/></svg>
+<div><h3>Milan · Drawing heights from the plan</h3><p>Milan Cathedral's late medieval building records describe square aisle bays and rectangles in the nave. Gabriele Stornaloco's 1391 proposal used equilateral triangles with rectangles to resolve questions of height. The project also changed as people debated it.</p>
+<p>Set a span on a drawing. Swing two arcs of that radius from its ends. Their intersection gives the apex of an equilateral triangle. This illustrates how a horizontal measurement can set a vertical one. Cantus uses its own curved profiles and measured sound levels.</p>
+<p><a href="https://www.cambridge.org/core/journals/architectural-history/article/first-principles-gabriele-stornaloco-and-milan-cathedral/A3B34E788582FF50D47EC204A009E017">Architectural History, First Principles, Gabriele Stornaloco and Milan Cathedral</a></p></div></article>
+<article>
+<svg viewBox="0 0 160 120" role="img" aria-label="Five receding tiers centered on a common axis"><g stroke="#195264" stroke-width="1.5" fill="none"><path d="M24 112V86H136V112ZM15 86L27 72H133L145 86ZM28 70L40 56H120L132 70ZM41 54L53 40H107L119 54ZM54 38L66 24H94L106 38ZM67 22L80 7L93 22Z"/></g><path d="M80 0V116" stroke="#b4672c" stroke-width="1.5" stroke-dasharray="3 3"/></svg>
+<div><h3>Indian temples · Repetition with variation</h3><p>Adam Hardy describes multiple Indian temple traditions, including southern stepped towers, written rules for dimensions and examples of smaller shrine forms carved over niches. A familiar type could recur at another scale with altered details.</p>
+<p>The terraced design borrows the idea of decreasing tiers. Its five eaves are a contemporary choice. They do not reproduce a particular shrine or claim a single method across temple traditions.</p>
+<p><a href="https://orca.cardiff.ac.uk/id/eprint/37341/1/adam%20hardy%2C%20typologies%20.pdf">Adam Hardy, Indian Temple Typologies</a></p></div></article>
+<aside>These sources document proportions, geometric construction and repetition. They do not establish that historical builders translated recorded sound or individual frequency spectra into buildings. That translation is the experiment in Cantus.</aside>
+</section>
+<section>
+<div class="tag">03 &nbsp; / &nbsp; Translation</div><h2>From sound to a section</h2>
+<p>Cantus analyzes the full recording without playing it. It resamples at 16,384 samples per second, measures overlapping 2,048-sample Hann windows, and averages channel powers. The result is a <a href="https://www.phys.unsw.edu.au/jw/sound.spectrum.html">spectrogram</a> summarized in 120 time slices and 32 logarithmic bands from 32 to 8,192 Hz. The quiet end of the 46 dB range is clipped. The values describe this particular recording.</p>
+<br><table><thead><tr><th>Measurement</th><th>Design choice</th></tr></thead><tbody>
+<tr><td>Spectral change</td><td>Strong changes near evenly spaced divisions pull the pier positions toward those times. Regular spacing retains 54% of the weight, giving successive bays a family resemblance.</td></tr>
+<tr><td>Low frequencies</td><td>Stronger bass moves the outer piers away from the centerline. At the default scale the 12 m nave stays fixed.</td></tr>
+<tr><td>Midrange and level</td><td>These change the aisle and main roof heights. The 32-band profile also bends each half of the roof, mirrored across the central axis.</td></tr>
+<tr><td>Upper frequencies</td><td>Higher relative energy increases the number of window divisions. A window has two to five lights. The same measurement controls the lantern proportions.</td></tr>
+<tr><td>Sustained emphasis</td><td>The lantern sits between two prominent adjacent bays. Their score weights level at 49%, bass at 31% and middle frequencies at 20%. The end bays are excluded.</td></tr>
+</tbody></table>
+<p>To test the design, use two performances of the same work. Fix the style, scale and bay count. Compare the tower station, width column and roof curves. Differences can reflect orchestration, tempo, recording technique or mastering. A louder copy alone should change very little because the spectrum is normalized.</p>
+</section>
+<section>
+<div class="tag">04 &nbsp; / &nbsp; Files</div><h2>Read the project</h2>
+<table><tbody>
+<tr><td><code>Blueprint.svg</code></td><td>Open in a browser to inspect the plan, elevation, transverse cut, schedule and spectrum. Time runs from left to right. The highlighted line identifies the tower cut.</td></tr>
+<tr><td><code>Blueprint.dxf</code><br><code>Plan.dxf</code></td><td>Layered ASCII DXF linework and an origin-aligned plan. Import in millimetres. The sheet uses drawn ticks, labels and traces. The separate plan has its entrance at the origin, with +Y along the nave. The sheet rotates the plan for reading. The centerline length at 100% is 36,000 mm.</td></tr>
+<tr><td><code>Cantus.blend</code></td><td>Editable Blender scene in metres. Press 0 on the numeric keypad for the camera and F12 to render. Collections beginning with 0 contain architecture. Those beginning with 9 contain the surrounding site.</td></tr>
+<tr><td><code>Building.obj</code><br><code>Building.mtl</code></td><td>Keep the two files together. The exchange mesh omits the landscape and the render-only edge bevels.</td></tr>
+<tr><td><code>bays.csv</code><br><code>spectrum.csv</code><br><code>design.json</code></td><td>A time-to-space schedule, normalized spectral values from 0 to 255 and the parametric design. JSON coordinates use base metres. Multiply them by the scale field for the modeled size.</td></tr>
+</tbody></table>
+<aside><b>Concept drawings only.</b> The model includes display surfaces and intersecting parts. The supports and vaults are visual proposals. The drawings do not specify structural capacities, details, foundations, routes of escape or accessibility. A professional design and engineering process is required before construction.</aside>
+</section>
+<footer>
+<p><strong>Source and tools.</strong> The example uses measurements from a synthesized piano adaptation of J. S. Bach's <a href="https://imslp.org/wiki/Prelude%20and%20Fugue%20in%20C%20major%2C%20BWV%20846%20%28Bach%2C%20Johann%20Sebastian%29">Prelude in C major, BWV 846, edited by Franz Kroll in 1866</a>. No recording is bundled. The external tools are open source. The program uses <a href="https://www.python.org/">Python</a> with <a href="https://docs.python.org/3/library/tkinter.html">Tk</a>, <a href="https://www.blender.org/about/license/">Blender</a>, its Cycles renderer and Audaspace decoder, and <a href="https://numpy.org/about/">NumPy</a>. See README.md for the command line interface. Source links in this guide open external websites only when clicked.</p>
+</footer></main></body></html>

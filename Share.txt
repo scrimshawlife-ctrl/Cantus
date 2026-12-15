@@ -1,0 +1,9 @@
+Suggested post for Comparison.jpg
+
+What would Bach's Prelude in C major look like as a building? I ran one piano performance through two sets of design rules. Both towers landed 27.95 metres from the entrance, where the recording reaches 90.8 seconds. The same sound, two different halls.
+
+Alt text for Comparison.jpg
+
+Two architectural renderings above a frequency map of a synthesized Bach prelude. On the left, pointed arches and a tall slender spire. On the right, an open colonnade and a stepped copper roof. A line on the frequency map marks 90.8 seconds, the position of both towers.
+
+The combined image is Comparison.jpg. Generate two or three views to get Exterior.jpg and Aerial.jpg in each project folder. The blueprint is available as SVG and DXF. No audio is included.

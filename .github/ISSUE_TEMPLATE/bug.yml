@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a problem in the interface, analysis, drawings or renders.
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out private recordings, absolute paths and credentials. Follow SECURITY.md for vulnerabilities.
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, Python, Blender and Cantus commit
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the hall style, bay count and scale. Try the built-in example if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true
