@@ -336,12 +336,13 @@ def export(d, out, quality, views):
     for name, cam in [("Exterior", hero), ("Aerial", aerial), ("Entrance", front)][:views]:
         tic = time.perf_counter()
         scene.camera = cam
-        scene.render.filepath = str(out / (name + ".jpg"))
+        # Blender treats braces and # in an output template as special syntax.
+        # Resolve the trusted file name relative to the scene we just saved.
+        image_path = out / (name + ".jpg")
+        scene.render.filepath = "//" + image_path.name
         print("CANTUS | Rendering " + name, flush=True)
         bpy.ops.render.render(write_still=True)
-        while (
-            out / (name + ".jpg")
-        ).stat().st_size > 4800000 and scene.render.image_settings.quality > 65:
+        while image_path.stat().st_size > 4_800_000 and scene.render.image_settings.quality > 65:
             scene.render.image_settings.quality -= 6
-            bpy.data.images["Render Result"].save_render(scene.render.filepath, scene=scene)
+            bpy.data.images["Render Result"].save_render(str(image_path), scene=scene)
         print(f"CANTUS | {name} rendered in {time.perf_counter() - tic:.1f}s", flush=True)

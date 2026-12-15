@@ -10,7 +10,7 @@ import check_project
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="cantus smoke ") as tmp:
+    with tempfile.TemporaryDirectory(prefix="cantus smoke #{literal} ") as tmp:
         for style in ("vault", "terrace"):
             project = cantus.generate(output=tmp, style=style, quality="draft", views=1)
             print(style, check_project.check(project))
