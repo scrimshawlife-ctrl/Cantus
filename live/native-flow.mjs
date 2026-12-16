@@ -1,5 +1,7 @@
 // Exercise the released document in the installed Firefox or Safari.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -12,8 +14,38 @@ const folder = await mkdtemp(join(tmpdir(), 'Cantus - '));
 const output = resolve('reports/native', browser);
 await mkdir(output, { recursive: true });
 
+async function openPage(navigate) {
+    const page = resolve('Cantus Live.html');
+    if (browser !== 'safari' && process.env.CANTUS_TEST_LOOPBACK !== '1')
+        return navigate(pathToFileURL(page).href);
+    // Exercise the Mac launcher's single-response server, including shutdown.
+    const server = spawn(
+        process.platform === 'win32' ? 'python' : 'python3',
+        [
+            '-B',
+            '-c',
+            'import start_live, pathlib, sys; start_live.serve(pathlib.Path(sys.argv[1]), lambda url: print(url, flush=True))',
+            page,
+        ],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    const closed = once(server, 'close');
+    try {
+        let url = '';
+        for await (const bytes of server.stdout) {
+            url += bytes;
+            if (url.includes('\n')) break;
+        }
+        assert.match(url.trim(), /^http:\/\/127\.0\.0\.1:\d+\/[\w-]+$/);
+        await navigate(url.trim());
+        assert.equal((await closed)[0], 0);
+    } finally {
+        server.kill();
+    }
+}
+
 async function run({ execute, navigate, click, selectFile }) {
-    await navigate(pathToFileURL(resolve('Cantus Live.html')).href);
+    await openPage(navigate);
     const startup = await execute(`return {
         name: document.querySelector('#aName')?.textContent || document.querySelector('#loading [data-do=create]')?.textContent,
         message: document.querySelector('#loading')?.hidden ? null : document.querySelector('#loading')?.innerText,
@@ -45,7 +77,9 @@ async function run({ execute, navigate, click, selectFile }) {
         } catch (error) {
             if (
                 browser !== 'safari' ||
-                !/unsupported|not interactable|invalid argument/i.test(error.message)
+                !/unsupported|not (?:currently )?(?:interactable|implemented|supported)|invalid argument|file (?:input|upload)/i.test(
+                    error.message,
+                )
             )
                 throw error;
             console.log('SafariDriver file input fallback', error.message);

@@ -37,14 +37,17 @@ export async function withBrowser(browser, folder, run) {
                 });
             }
             page.on('download', (item) => item.saveAs(folder + '/project.zip'));
-            await page.context().setOffline(true);
+            if (process.env.CANTUS_TEST_LOOPBACK !== '1') await page.context().setOffline(true);
             return await run({
                 execute: (body, ...args) =>
                     page.evaluate(
                         '(function(){' + body + '}).apply(null,' + JSON.stringify(args) + ')',
                     ),
                 click: (key) => page.locator(key).first().click(),
-                navigate: (url) => page.goto(url),
+                navigate: async (url) => {
+                    await page.goto(url);
+                    await page.context().setOffline(true);
+                },
                 selectFile: (key, file) => page.locator(key).setInputFiles(file),
             });
         } finally {
@@ -119,7 +122,14 @@ export async function withBrowser(browser, folder, run) {
             capabilities: caps,
             execute,
             navigate: (url) => call('/url', { url }),
-            click: async (selector) => call((await element(selector)) + '/click', {}),
+            click: async (selector) => {
+                if (safari)
+                    await execute(
+                        'document.querySelector(arguments[0])?.scrollIntoView({block:"center"})',
+                        selector,
+                    );
+                return call((await element(selector)) + '/click', {});
+            },
             selectFile: async (selector, text) =>
                 call((await element(selector)) + '/value', { text, value: [...text] }),
         });
