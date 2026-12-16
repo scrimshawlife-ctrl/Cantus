@@ -23,7 +23,7 @@ aside{border-left:3px solid #be7842;padding:5px 18px;margin:20px 0 0}
 <h1>One performance, two halls</h1>
 <p>Follow a piece of music from the entrance to the far wall. The rhythm sets the spacing of the piers. The mix of low, middle and high frequencies changes the profile of the building along the way.</p></div></header>
 <main>
-<aside><strong>Inside the instrument</strong><p>Open <a href="Cantus%20Live.html">Cantus Live</a> from the release to walk inside an evolving hall. Choose <b>From seed</b> for the full formation. The classic projects below also contain a spectrum.csv that you can open in the Live archive to grow a second interpretation from the same measurements.</p></aside>
+<aside><strong>Start with a score or recording</strong><p>On Linux, macOS or Windows, open <a href="Cantus%20Live.html">Cantus Live</a> in a desktop browser with JavaScript and WebGL 2. Select <b>Create</b> and <b>Open score or recording</b>. Try a PDF, page image, MusicXML file or recording. For printed pages, check the detected notes before rebuilding. Choose <b>Download project</b> for the 3D model, plan and sections. All processing stays on your computer.</p></aside>
 <section>
 <div class="pair">
 <figure><img src="examples/vault.png" alt="Pointed arches, a rose window and an octagonal tower on the vaulted hall"><figcaption><b>Vaulted hall</b> · Paired lancets, intersecting ribs and a tall lantern.</figcaption></figure>
@@ -34,7 +34,8 @@ aside{border-left:3px solid #be7842;padding:5px 18px;margin:20px 0 0}
 <section>
 <div class="tag">01 &nbsp; / &nbsp; Start</div><h2>Build with your own recording</h2>
 <ol>
-<li>Keep the extracted Cantus folder together. Open <b>Start Cantus.cmd</b> on Windows. The program uses Python with Tk and Blender 5.3. If needed, choose the Blender executable in <b>Blender settings</b>.</li>
+<li>For the classic desktop app, keep the extracted folder together. Install Python 3 with Tk and Blender 5.3. On Linux or macOS open a terminal in the folder and run <code>sh "./Start Cantus.command"</code> or <code>python3 Cantus.pyw</code>. On Windows open <b>Start Cantus.cmd</b>.</li>
+<li>To locate a custom installation, open <b>Blender settings</b> and choose <b>Blender.app</b> on macOS, <b>blender</b> on Linux or <b>blender.exe</b> on Windows. On Ubuntu, install <code>python3-tk</code> if Python cannot open a window. Install <code>xdg-utils</code> if the system cannot open the exported files.</li>
 <li>Click <b>Choose audio</b> and select a WAV, FLAC or MP3. For a first test, leave the Bach example selected. It contains just the measured frequency data.</li>
 <li>Choose the hall, bay count and scale. A bay is the space between successive rows of piers. Fewer bays give each musical passage more space. At 100% the hall is 36 m long, and 150% makes it 54 m.</li>
 <li>Choose one view for the exterior, two to add an aerial view, or three to include the entrance. Start with <b>Draft</b> for fast experiments. <b>Share</b> and <b>Fine</b> produce 1920 and 2560 pixel wide images.</li>

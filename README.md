@@ -2,6 +2,8 @@
 
 ## Cantus Live · Architecture 2.0 RC 10 · Printed score edition
 
+**Linux, macOS and Windows** · Open **Cantus Live.html** from the extracted release in a current desktop browser with JavaScript and WebGL 2. This file contains the score reader, models and drawing tools. You can use it offline without installing Python, Node or Blender. If you cloned the source, [build the HTML first](docs/Developer.md#build-the-local-document). For an editable Blender scene from a recording, see the [classic desktop setup](#classic-desktop-setup).
+
 Open **[Cantus Live](Cantus%20Live.html)** and select **Create**. Choose **Open score or recording** and select a printed PDF, a photo, several page images, a partwise MusicXML or MXL score, or a local recording. With printed music, choose **Review detected notes**. Check the markers on the original pages, correct mistakes, then choose **Rebuild design**. Files are read locally. Choose a plate and point of excitation. Compare the displacement map and building, then choose **Download project**. The same geometry supplies the GLB, dimensioned SVG plan and sections, and three layered DXF drawings. The example uses the existing Cantus adaptation of Bach’s BWV 846, Bach-Gesellschaft edition of 1866.
 
 ![A hall from the Bach study](docs/validation/creator.jpg)
@@ -61,14 +63,20 @@ Cantus turns a local recording into an editable architectural concept. Choose a 
 
 The recording drives bay spacing, aisle width, roof height, window divisions and tower placement. The example contains only spectral measurements. Open [the illustrated guide](Guide.html) locally for the architectural precedents and design rules.
 
-## Start on Windows
+## Classic desktop setup
 
-1. Install [Python with Tk](https://www.python.org/downloads/) and [Blender](https://www.blender.org/download/). Clone this repository or extract its ZIP and keep the folder together.
-2. Double-click **Start Cantus.cmd**. The launcher uses Python 3 with Tk and starts a separate Blender process in the background. You can also run Cantus.pyw directly.
-3. Choose a WAV, FLAC or MP3, or leave the built-in example selected. Choose a style and click **Build project**. A dated folder is created under `Projects/` unless you choose another destination. Generated projects are excluded from Git.
-4. Open **Blueprint** to view the concept sheet, **3D scene** to work in Blender or **Open image** to view the JPEG. Nothing is posted.
+Extract the complete folder somewhere you can write, such as your home directory. Install [Python 3 with Tk](https://www.python.org/downloads/) and [Blender 5.3](https://www.blender.org/download/). Blender runs in the background and supplies its own numerical libraries. Run terminal commands from the extracted folder.
 
-The tested environment is Windows with Python 3.14, Tk 9 and Blender 5.3. Standard Python with Tk and a Blender 5.3 installation are the only runtime requirements. There are no pip dependencies or online services. If Blender is elsewhere, select its executable in Blender settings or set CANTUS_BLENDER. On macOS or Linux use python3 Cantus.pyw. Those platforms have not been tested.
+| System | Start the classic app | Blender location |
+| --- | --- | --- |
+| Linux desktop | `sh "./Start Cantus.command"`. On Ubuntu install `python3-tk` and `xdg-utils` if missing. | Put `blender` on PATH or choose the executable in the extracted Blender folder. |
+| macOS | Open **Start Cantus.command** in Terminal or run `python3 Cantus.pyw`. | Install **Blender.app** in Applications or your user Applications folder. You can select the app bundle directly. |
+| Windows | Double-click **Start Cantus.cmd**. | Use the standard installer or choose `blender.exe`. |
+
+On Linux and macOS, `python3 -m tkinter` should open a small test window. On any platform **Blender settings** selects a custom installation. The CLI also accepts `--blender` and the environment variable `CANTUS_BLENDER`. See the [platform verification record](docs/validation/Platforms.md) for the machines and browsers exercised.
+
+1. Choose a WAV, FLAC or MP3, or leave the built-in example selected. Choose a style and click **Build project**. A dated folder is created under `Projects/` unless you choose another destination. If the app folder is read-only, select a writable destination with **Choose folder**.
+2. Open **Blueprint** to view the concept sheet, **3D scene** to work in Blender or **Open image** to view the JPEG. On Linux the app uses `xdg-open` or `gio open`. The project folder also contains all the files.
 
 To regenerate both sample projects, run `python cantus.py --style vault --quality fine --views 3` and `python cantus.py --style terrace --quality fine --views 2`. See [Share.txt](Share.txt) for the comparison caption and alt text. Each new project includes vector drawings in DXF and SVG.
 

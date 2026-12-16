@@ -35,7 +35,16 @@ This includes modules that the unit tests never load. It excludes execution in t
 
 ## Reproduce graphics and audio tests
 
-Install the Playwright Chromium browser with `npx playwright install chromium` if it is absent, or point `CANTUS_CHROME` to an existing executable. The recorded run used Chromium headless shell 151.0.7922.34 and Playwright 1.56.1. Set `CANTUS_SPECTRUM` to a classic project’s spectrum.csv to include that end-to-end check.
+Use `npx playwright install chromium` on supported hosts or point `CANTUS_CHROME` to an existing Chrome or Chromium executable. The installer in Playwright 1.56.1 rejects Ubuntu 26.04. The native CI jobs use the runner's browser. These shell examples select the browser for the current terminal session.
+
+~~~sh
+# Linux
+export CANTUS_CHROME="$(command -v google-chrome || command -v chromium)"
+# macOS
+export CANTUS_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+~~~
+
+Set `CANTUS_SPECTRUM` to a classic project’s spectrum.csv to include that end-to-end check. See [platform verification](validation/Platforms.md) for the runs and their limits.
 
 ~~~sh
 npm run verify
