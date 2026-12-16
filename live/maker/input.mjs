@@ -1,7 +1,7 @@
-import { demonstrationForces } from '../audio.mjs';
+import { checkMetadata, demonstrationForces } from '../audio.mjs';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { spectrum, slots, limit } from './plate.mjs';
-import { pcm } from './pcm.mjs';
+import { checkSamples, pcm, pcmLayout } from './pcm.mjs';
 import { localBytes, localText } from './local-file.mjs';
 
 const list = (el, name) => Array.from(el?.children ?? []).filter((c) => c.localName === name);
@@ -286,14 +286,24 @@ export async function readDrive(file, progress) {
         const { channels, rate } = pcm(await localBytes(file));
         return audioSpectrum(channels, rate, progress);
     }
-    const ctx = new OfflineAudioContext(1, 1, 24000);
     const bytes = await localBytes(file);
+    const rate = 24000;
+    const layout = pcmLayout(bytes);
+    if (layout) {
+        checkSamples(layout.count, Math.ceil((layout.frames * rate) / layout.rate));
+    } else {
+        // The Finder launcher supplies bytes without an underlying File.
+        // The analysis window cap only applies after decodeAudioData returns.
+        await checkMetadata(file instanceof Blob ? file : new Blob([bytes]));
+    }
+    const ctx = new OfflineAudioContext(1, 1, rate);
     let wave;
     try {
         wave = await ctx.decodeAudioData(bytes);
     } catch {
         throw Error('Cannot decode this file. Try PCM WAV or MusicXML.');
     }
+    checkSamples(wave.numberOfChannels, wave.length);
     return audioSpectrum(
         Array.from({ length: wave.numberOfChannels }, (_, i) => wave.getChannelData(i)),
         wave.sampleRate,

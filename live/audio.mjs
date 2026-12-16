@@ -88,7 +88,7 @@ const FILE_BYTES = 48 * 1024 * 1024;
 const FILE_SECONDS = 300;
 // Avoid asking the decoder to expand a very long compressed file to PCM.
 // Browsers may still allocate transient resources when headers are untrustworthy.
-async function checkMetadata(file) {
+export async function checkMetadata(file) {
     const media = new Audio();
     const url = URL.createObjectURL(file);
     let timer;

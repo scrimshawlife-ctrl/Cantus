@@ -1,16 +1,25 @@
-// Integer RIFF PCM for browser builds without Web Audio. Preserve the original
-// sampling rate and keep channels separate for the power spectrum.
-export function pcm(buffer) {
+function invalid() {
+    throw Error(
+        'Use an uncompressed integer PCM WAV or open the recording in a browser with Web Audio.',
+    );
+}
+
+// Limit the complete decoded signal to 192 MB of float samples.
+export function checkSamples(count, frames) {
+    if (!Number.isSafeInteger(count) || count < 1 || count > 8)
+        throw Error('Choose a recording with one to eight channels.');
+    if (!Number.isSafeInteger(frames) || frames < 1 || count * frames > 48000000)
+        throw Error('Choose a shorter recording. The decoded audio exceeds the sample limit.');
+}
+
+// For integer WAV, check the actual layout before allocating channel data.
+// Other codecs require a media metadata check before Web Audio decoding.
+export function pcmLayout(buffer) {
     const v = new DataView(buffer);
     const word = (offset) => v.getUint16(offset, true);
     const size = (offset) => v.getUint32(offset, true);
     const tag = (offset) => v.getUint32(offset);
-    const invalid = () => {
-        throw Error(
-            'Use an uncompressed integer PCM WAV or open the recording in a browser with Web Audio.',
-        );
-    };
-    if (v.byteLength < 44 || tag(0) !== 0x52494646 || tag(8) !== 0x57415645) invalid();
+    if (v.byteLength < 44 || tag(0) !== 0x52494646 || tag(8) !== 0x57415645) return null;
     const end = 8 + size(4);
     if (end > v.byteLength) invalid();
     let start, length, fmt;
@@ -22,7 +31,8 @@ export function pcm(buffer) {
         if (p + n > end) invalid();
         if (type === 0x666d7420) {
             // fmt
-            if (fmt || n < 16 || word(p) !== 1) invalid();
+            if (fmt || n < 16) invalid();
+            if (word(p) !== 1) return null;
             fmt = p;
         } else if (type === 0x64617461) {
             // data
@@ -48,9 +58,17 @@ export function pcm(buffer) {
         length % stride
     )
         invalid();
-    // Bound the float expansion independently of the encoded file size.
-    if (length / width > 48000000) throw Error('Choose a shorter PCM WAV recording.');
-    const frames = length / stride;
+    return { count, frames: length / stride, rate, width, start };
+}
+
+// Preserve the original sampling rate in browsers without Web Audio.
+export function pcm(buffer) {
+    const layout = pcmLayout(buffer);
+    if (!layout) invalid();
+    const { count, frames, rate, width, start } = layout;
+    checkSamples(count, frames);
+    const v = new DataView(buffer);
+    const word = (offset) => v.getUint16(offset, true);
     const channels = Array.from({ length: count }, () => new Float32Array(frames));
     let p = start;
     for (let i = 0; i < frames; i++)

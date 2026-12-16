@@ -23,6 +23,10 @@ Node 22.13 or later is required for the build. The portable kit is written to `d
 
 If using the offline source backup, run `git clone -b main Cantus-main.bundle Cantus-source` from the directory containing the bundle instead of the first command above. To reconnect that clone later, run `git remote set-url origin https://github.com/scrimshawlife-ctrl/Cantus.git` inside it, then `git fetch origin`. The bundle contains the repository history. The first dependency install still needs network access or a populated package cache.
 
+## Recording limits
+
+The PR review identified a large allocation risk from compressed files. Create now checks media duration before Web Audio decodes a compressed file. Use up to five minutes or the section-based desktop workflow for longer material. Integer PCM WAV uses its header to check the sample count before decoding. The browser checks the decoded result against eight channels and 48 million float samples. Incorrect metadata can still cause transient decoder allocations.
+
 ## Open verification on Mac
 
 The unresolved case is the direct Safari disk grant. Record the macOS and Safari versions and whether the machine is Intel or Apple Silicon. Open the designer with `sh "./Start Cantus Live.command"`. Test the picker with `Try/Scan.pdf` and a Finder drag with `Try/Score #1.png`. Check the displayed filename, review, model and downloaded ZIP. If access fails, test the same file through `sh "./Open File in Safari.command"` and compare the results. These launchers need Python 3.
@@ -35,7 +39,7 @@ Use **Create** to choose or drop a file. Drop several PDF or image pages togethe
 
 The [new report](docs/validation/Direct-import.md) compares 32 pages in Chromium, Firefox and WebKit on Windows. Independent imports of five historical scores gave identical design inputs, GLBs and drawing sets in these engines. Results include optical errors and need review. Independent checks covered 92 model imports and 276 DXF views with repeats.
 
-The [native Safari controls](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49724668836) reproduced an unreadable disk file on a blank input before the application ran. Both subsequent hosted attempts during that comparison failed before checkout. The [tested source snapshot](https://github.com/scrimshawlife-ctrl/Cantus/commit/3234381d3ae698d26d2aac081990666f022b8d86) matches local `36cf028`. The Mac packaging change keeps the same release HTML and the same launcher scripts.
+The [native Safari controls](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49724668836) reproduced an unreadable disk file on a blank input before the application ran. Both subsequent hosted attempts during that comparison failed before checkout. The [tested source snapshot](https://github.com/scrimshawlife-ctrl/Cantus/commit/3234381d3ae698d26d2aac081990666f022b8d86) matches local `36cf028`. The handoff includes the subsequent recording guard. The launcher scripts are unchanged.
 
 ## Earlier Intel macOS, Linux ARM64, Firefox and Safari checks
 

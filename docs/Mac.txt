@@ -21,6 +21,10 @@ Start with a score
 6. Try Measurement.wav from the Try folder. It is a one-second calibration
    signal at 347 Hz. Export again to compare the second building.
 
+For compressed audio, choose a clip of up to five minutes. Use a short
+integer PCM WAV if the browser cannot read the duration. For longer
+recordings, the optional desktop workflow reads the signal in sections.
+
 Safari
 ------
 

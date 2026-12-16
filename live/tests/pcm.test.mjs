@@ -2,8 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calibrationWave } from './native-project.mjs';
 import { readDrive } from '../maker/input.mjs';
+import { checkSamples, pcmLayout } from '../maker/pcm.mjs';
 
 const read = (bytes) => readDrive(new File([bytes], 'measurement.wav'));
+
+test('Decoded recording limits cover all channels before spectrum analysis', () => {
+    checkSamples(8, 6000000);
+    for (const count of [0, 9, 1.5, NaN])
+        assert.throws(() => checkSamples(count, 24000), /channels/);
+    for (const length of [6000001, 0, Infinity, NaN])
+        assert.throws(() => checkSamples(8, length), /sample limit/);
+    const data = Uint8Array.from(calibrationWave());
+    assert.equal(pcmLayout(data.buffer).frames, 24000);
+    // Compressed formats must go through media metadata, even in a WAV container.
+    new DataView(data.buffer).setUint16(20, 0x55, true);
+    assert.equal(pcmLayout(data.buffer), null);
+});
 
 test('A PCM WAV can drive a design when Web Audio is unavailable', async () => {
     const drive = await read(calibrationWave());

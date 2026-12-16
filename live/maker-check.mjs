@@ -104,6 +104,39 @@ try {
     assert.equal(audio.drive.kind, 'Recording');
     assert(Math.abs(audio.drive.entries[0].hz - 347) < 0.51);
     assert.notDeepEqual(audio.bounds, a.bounds);
+    // Model a two-hour compressed input without allocating or playing it.
+    // The previous design must survive a rejection before Web Audio decodes.
+    await p.evaluate(() => {
+        window.decodeCount = 0;
+        window.originalAudio = Audio;
+        window.originalDecoder = OfflineAudioContext.prototype.decodeAudioData;
+        window.Audio = class {
+            get duration() {
+                return 7200;
+            }
+            set src(value) {
+                if (!value.startsWith('blob:')) throw Error('Expected local audio metadata.');
+                queueMicrotask(() => this.onloadedmetadata());
+            }
+            removeAttribute() {}
+            load() {}
+        };
+        OfflineAudioContext.prototype.decodeAudioData = async () => {
+            window.decodeCount++;
+            throw Error('Unexpected full decode');
+        };
+    });
+    try {
+        await upload('long.mp3', [1, 2, 3], 'audio/mpeg');
+        assert.equal(await p.evaluate(() => window.decodeCount), 0);
+        assert.match(await p.locator('#cm-status').innerText(), /retained.*five minutes/i);
+        assert.deepEqual(await current(), audio);
+    } finally {
+        await p.evaluate(() => {
+            window.Audio = window.originalAudio;
+            OfflineAudioContext.prototype.decodeAudioData = window.originalDecoder;
+        });
+    }
     await upload('saved.json', project, 'application/json');
     assert.deepEqual(await current(), a);
     await click('lab');

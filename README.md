@@ -12,6 +12,8 @@ If Safari reports that it cannot read the file, download it locally or run `sh "
 
 **Without WebGL 2** · Select **Create a building**. The CPU preview supports orbit, zoom, cutaway and the full project download. The library walk-throughs require WebGL 2.
 
+**Recording size** · For compressed audio in Create, use up to five minutes. Integer PCM WAV uses a size check based on frames and channels. Analysis supports up to eight channels and 48 million decoded samples in total. The [classic desktop workflow](#classic-desktop-setup) reads longer recordings in sections.
+
 Open **[Cantus Live](Cantus%20Live.html)** and select **Create**. Choose **Open score or recording** and select a printed PDF, a photo, several page images, a partwise MusicXML or MXL score, or a local recording. With printed music, choose **Review detected notes**. Check the markers on the original pages, correct mistakes, then choose **Rebuild design**. Files are read locally. Choose a plate and point of excitation. Compare the displacement map and building, then choose **Download project**. The same geometry supplies the GLB, dimensioned SVG plan and sections, and three layered DXF drawings. The example uses the existing Cantus adaptation of Bach’s BWV 846, Bach-Gesellschaft edition of 1866.
 
 ![A hall from the Bach study](docs/validation/creator.jpg)
