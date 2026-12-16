@@ -184,6 +184,8 @@ def object_in_scene(name, data):
 
 
 def studio(d, quality):
+    import _cycles
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
@@ -216,8 +218,12 @@ def studio(d, quality):
     scene.cycles.diffuse_bounces = 2
     scene.cycles.caustics_reflective = False
     scene.cycles.caustics_refractive = False
-    scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    # Some distribution builds include CPU Cycles without the OIDN library.
+    scene.cycles.use_denoising = _cycles.with_openimagedenoise
+    if scene.cycles.use_denoising:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    else:
+        print("CANTUS | Open Image Denoise unavailable. Rendering without denoising.", flush=True)
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.046
     scene.view_settings.view_transform = "AgX"

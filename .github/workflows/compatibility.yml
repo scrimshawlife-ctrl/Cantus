@@ -103,6 +103,7 @@ jobs:
             blender --version
             blender -b --factory-startup --disable-autoexec --offline-mode --python-exit-code 1 \
               --python-expr "import bpy, sys, importlib.util as util; print('Blender runtime', sys.path, bpy.app.build_options, util.find_spec('numpy'), util.find_spec('aud'))"
+            blender -b --factory-startup --disable-autoexec --offline-mode --python-exit-code 1 --python tests/smoke_cycles.py
             python tests/smoke_blender.py
           else
             python tests/smoke_desktop.py
