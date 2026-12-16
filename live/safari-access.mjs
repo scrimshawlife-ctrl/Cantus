@@ -33,7 +33,13 @@ try {
             await execute(
                 `
                 window.check=null;
-                const file=arguments[0]==='memory'?new File(['Cantus file check'],'test.pdf'):document.querySelector('input').files[0];
+                const picker=document.querySelector('input');
+                if (arguments[0]==='transfer') {
+                    const transfer=new DataTransfer();
+                    transfer.items.add(new File(['Cantus file check'],'space #1.pdf',{type:'application/pdf'}));
+                    picker.files=transfer.files;
+                }
+                const file=arguments[0]==='memory'?new File(['Cantus file check'],'test.pdf'):picker.files[0];
                 const get = async (fn) => {try {return await fn()} catch(e){return e.name}};
                 const url=URL.createObjectURL(file);
                 const reader = () => new Promise((resolve,reject)=>{
@@ -60,6 +66,9 @@ try {
         const control = await read('memory');
         console.log('In-memory file', JSON.stringify(control));
         assert.equal(control.values[0], expected);
+        const transfer = await read('transfer');
+        console.log('Browser FileList', JSON.stringify(transfer));
+        assert.equal(transfer.size, expected.length);
         for (const [label, base] of folders) {
             await mkdir(base, { recursive: true });
             const scratch = await realpath(await mkdtemp(join(base, 'Cantus-')));
@@ -76,13 +85,25 @@ try {
                     try {
                         await selectFile('input', arg);
                     } catch (error) {
-                        if (!error.message.includes('could not be selected')) throw error;
+                        if (
+                            !error.message.includes('could not be selected') &&
+                            !(
+                                encoding === 'encoded' &&
+                                error.message.includes('does not exist or could not be read')
+                            )
+                        )
+                            throw error;
                         console.log('Selection rejected', label, name, encoding);
                         continue;
                     }
                     const result = await read('disk');
                     console.log('Disk file', label, name, encoding, JSON.stringify(result));
                     assert.equal(result.size, expected.length);
+                    for (const value of result.values)
+                        assert.ok(
+                            [expected, 'NotReadableError', 'TypeError'].includes(value),
+                            value,
+                        );
                 }
             } finally {
                 await rm(scratch, { recursive: true, force: true });
