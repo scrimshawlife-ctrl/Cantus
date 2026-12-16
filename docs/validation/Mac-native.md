@@ -85,10 +85,20 @@ Pull requests 1, 3, 4 and 5 update NumPy to 2.5.5, Playwright to 1.66.0, Three.j
 | `tests/smoke_desktop.py` with python.org 3.14 and Tk 9.0 | Tk previews, Live path and Blender picker passed. |
 | `npm ci --ignore-scripts`, `npm test`, `npm run build` | 151 tests: 150 passed, the opt-in timing sample skipped. Build passed. |
 | `npm run verify:imports` with Chrome 159 | 13 same-mesh export packages, every import format, GLB and JSON passed with no external requests. |
-| `npm run verify:architecture` | Failed once while the Python checks ran at the same time. The assertion message was lost to a `tail` filter. It then passed four times in a row on a quiet machine. |
+| `npm run verify:architecture` | Failed once while the Python checks ran at the same time. The assertion message was lost to a `tail` filter. It then passed 22 times, as described below. |
 | `native-flow.mjs safari` and `chromium`, `--file-list` and `--drop` | All four passed. Chrome matched both hashes. Safari matched the scan and kept the PNG within one level. |
 
 Three.js 0.187.0 bundles fflate 0.8.3, but the credits in the built page still named Three.js r180 and fflate 0.8.2. `live/build.mjs` now reads both versions from the installed package. With Three.js 0.180.0 the built page was byte-identical to before. With 0.187.0 it credits r187 and fflate 0.8.3.
+
+### Architecture suite repeats
+
+The one `verify:architecture` failure did not recur. After the merge, `live/atlas-browser.mjs` passed 22 more times on the same Mac:
+
+- 17 runs on a quiet machine, 10 of them in a row.
+- 3 runs with ten busy loops occupying all ten cores. Each took about 93 s instead of 60 s.
+- 2 rounds that repeated the failing run's conditions: the Node CI steps alongside fresh Python environments, the unit tests and the Tk check.
+
+Only two checks in the suite depend on timing, and both kept a wide margin. The York playback peak, measured 900 ms after playback starts, stayed between 0.084 and 0.114 against limits of 1e-6 and 0.65. Living growth rose by 0.040 to 0.044 over the four checked steps, between 0.011 and 0.018 per step. It would fall only if about three steps in a row ran before audio reached the analyser. The 2D fallback preview paints synchronously when the designer opens and when the cutaway changes, so its pixel counts do not race. The growth check now reports its series when it fails, and every run prints it. The thresholds are unchanged.
 
 ## Still open on this Mac
 
