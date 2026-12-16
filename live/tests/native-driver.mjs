@@ -45,7 +45,17 @@ export async function withBrowser(browser, folder, run) {
                 });
             }
             page.on('download', (item) => item.saveAs(folder + '/project.zip'));
-            if (process.env.CANTUS_TEST_LOOPBACK !== '1') await page.context().setOffline(true);
+            if (browser === 'webkit') {
+                // WebKit's emulated offline mode also rejects reads from local Blob objects.
+                // Block every network request except the initial one-use document.
+                await page.route(/^https?:/, (route) =>
+                    route.request().isNavigationRequest() &&
+                    new URL(route.request().url()).hostname === '127.0.0.1'
+                        ? route.continue()
+                        : route.abort(),
+                );
+            } else if (process.env.CANTUS_TEST_LOOPBACK !== '1')
+                await page.context().setOffline(true);
             return await run({
                 execute: (body, ...args) =>
                     page.evaluate(
@@ -54,7 +64,7 @@ export async function withBrowser(browser, folder, run) {
                 click: (key) => page.locator(key).first().click(),
                 navigate: async (url) => {
                     await page.goto(url);
-                    await page.context().setOffline(true);
+                    if (browser !== 'webkit') await page.context().setOffline(true);
                 },
                 selectFile: (key, file) => page.locator(key).setInputFiles(file),
             });

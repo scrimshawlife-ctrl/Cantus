@@ -1,6 +1,7 @@
 import { demonstrationForces } from '../audio.mjs';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { spectrum, slots, limit } from './plate.mjs';
+import { pcm } from './pcm.mjs';
 
 const list = (el, name) => Array.from(el?.children ?? []).filter((c) => c.localName === name);
 const child = (el, name) => list(el, name)[0];
@@ -265,6 +266,10 @@ export async function readDrive(file, progress) {
     }
     if (/\.(mid|midi)$/i.test(file.name))
         throw Error('MIDI input is unsupported. Choose a printed score, MusicXML or audio.');
+    if (typeof OfflineAudioContext === 'undefined') {
+        const { channels, rate } = pcm(await file.arrayBuffer());
+        return audioSpectrum(channels, rate, progress);
+    }
     const ctx = new OfflineAudioContext(1, 1, 24000);
     let wave;
     try {
