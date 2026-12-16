@@ -1,5 +1,13 @@
 # Cantus handoff · 15 December 2026
 
+## Linux and macOS
+
+Start with **Cantus Live.html** for PDF, image, MusicXML or audio input. Choose **Create** and then **Open score or recording**. Select **Download project** to save the GLB, concept plan, sections, DXFs and supporting data. The [classic desktop setup](README.md#classic-desktop-setup) uses Python with Tk and Blender 5.3. In the extracted folder run `sh "./Start Cantus.command"` on Linux or macOS. Windows retains its existing launcher.
+
+The checked-out branch is `maintenance/cantus-platforms`. Its tested source at `a94324a` has the same Git tree as [the private test branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/platforms-641b110) at `d20f1ea`. The two histories differ because the test branch started with a snapshot of earlier local work. Only the final documentation and evidence notes follow that source locally. Main is unchanged. There is no deployment.
+
+All six [native jobs](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49701042154) passed. See the [versions, limitations and recovery steps](docs/validation/Platforms.md), [findings](docs/Quality.md) and [conventions](docs/Maintenance.md). The software-rendered Linux runner needed adaptive resolution during live growth. Pausing restored the normal preview size. Geometry, acoustic measurements and export units remain unchanged. Intel macOS, Linux ARM64, Safari, Firefox, interactive system dialogs and hardware performance still lack native qualification.
+
 ## Room panels and listener height
 
 On `maintenance/cantus-quality` the panel review started at `757c5b3`. The York correction is `008c945`, the characterization tests are `75dcb4f` and the panel refactor is `b65d9c3`. See the [comparison and reproduction steps](docs/validation/Panels.md), [findings](docs/Quality.md) and [module boundaries](docs/Maintenance.md). Earlier sections below describe their respective snapshots.

@@ -9,7 +9,10 @@ import bpy
 from mathutils import Vector
 
 folder = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
-if "--creator" in sys.argv:
+if "--native" in sys.argv:
+    catalog = json.loads((folder / "checks.json").read_text(encoding="utf-8"))
+    assert [entry["id"] for entry in catalog] == ["pdf", "png", "musicxml", "mxl", "wav"]
+elif "--creator" in sys.argv:
     catalog = json.loads((folder / "checks.json").read_text(encoding="utf-8"))["checks"]
     assert len({entry["id"] for entry in catalog}) == len(catalog) == 13
     assert any(entry["id"] == "hall" for entry in catalog)

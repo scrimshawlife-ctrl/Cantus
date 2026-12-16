@@ -1,0 +1,114 @@
+name: Native compatibility
+
+on:
+  push:
+    branches: ["test/platforms-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, browser: safari }
+          - { os: macos-15-intel, browser: safari }
+          - { os: macos-15-intel, browser: firefox }
+          - { os: ubuntu-26.04-arm, browser: firefox }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+      - name: Build the release document
+        run: |
+          uname -m
+          npm ci --ignore-scripts
+          npm run build
+      - name: Run installed Safari with Apple WebDriver
+        if: matrix.browser == 'safari'
+        run: |
+          /usr/bin/safaridriver --version
+          sudo /usr/bin/safaridriver --enable
+          node live/native-flow.mjs safari
+      - name: Run installed Firefox with Mozilla WebDriver
+        if: matrix.browser == 'firefox'
+        shell: bash
+        run: |
+          geckodriver --version
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            export LIBGL_ALWAYS_SOFTWARE=1
+            xvfb-run -a -s '-screen 0 1440x1000x24' node live/native-flow.mjs firefox
+          else
+            node live/native-flow.mjs firefox
+          fi
+
+  desktop:
+    name: Desktop on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04-arm, macos-15-intel]
+    env:
+      CANTUS_FIELD_BENCH: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+      - name: Verify the native build and tests
+        run: |
+          uname -m
+          python -m pip install --only-binary=:all: --require-hashes -r requirements-dev.txt
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m unittest discover -s tests -v
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+      - name: Open the desktop app and run real Blender jobs
+        shell: bash
+        run: |
+          test -x "Start Cantus.command"
+          sh -n "Start Cantus.command"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a python tests/smoke_desktop.py
+            sudo apt-get update
+            sudo apt-get install -y blender
+            blender --version
+            python tests/smoke_blender.py
+          else
+            python tests/smoke_desktop.py
+            archive=blender-4.5.18-macos-x64.dmg
+            checksum=3a63826aa6611f00cfbd1dd6d5861af3c59559a45a7c233c53777b10924dee35
+            file="$RUNNER_TEMP/$archive"
+            curl -fsSL --proto '=https' "https://download.blender.org/release/Blender4.5/$archive" -o "$file" ||
+              curl -fsSL --proto '=https' "https://mirrors.dotsrc.org/blender/release/Blender4.5/$archive" -o "$file"
+            printf '%s  %s\n' "$checksum" "$file" | shasum -a 256 -c -
+            mount="$RUNNER_TEMP/Blender Test"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$file"
+            trap 'hdiutil detach "$mount"' EXIT
+            CANTUS_BLENDER="$mount/Blender.app" python tests/smoke_blender.py
+          fi

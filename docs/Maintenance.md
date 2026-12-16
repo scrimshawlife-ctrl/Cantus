@@ -22,6 +22,14 @@ Keep `shell`, `title`, `details`, `fmt` and `metrics` available from `live/atlas
 
 In the York reference room a station and a microphone may share a floor location. Identify a survey microphone by its complete X, Y and Z position in metres. Selecting it leaves a disabled microphone label in the station list so the user can return to any station. See the [panel checks](validation/Panels.md) for the height regression and comparison method.
 
+## Desktop portability
+
+Keep the browser entry point self-contained. The classic app can open it, and each app can run separately. Preserve `Start Cantus.command` as an executable file with Unix line endings. Check the release file names on a case-sensitive system. The desktop worker changes directory before launch. Use absolute executable paths, keep POSIX symlink names and pass each path as a single argument. Only the macOS application bundle needs a translation to its inner executable.
+
+Use `tests/test_platforms.py` for discovery and opener policy, `tests/smoke_desktop.py` for Tk and `tests/smoke_blender.py` for real background renders. The release HTML must remain free of the QA bridge and browser-driver flags. See the [platform record](validation/Platforms.md).
+
+When a moving preview falls behind, coalesce the screen redraw. Keep the solver, listener, acoustic response, mesh and export scales independent of this display decision. Free obsolete geometry on each rebuild and keep a material only while the next mesh still uses that finish. A pause or change to a static room must repaint at normal resolution.
+
 ## Change rules
 
 1. **Preserve contracts.** Treat the architecture project, classic session, design JSON, DXF layers, coordinate units and study records as separate contracts. Keep zero-based probes inside the solver and one-based seat numbers in published rankings. Keep Y up in the web model and millimetres in the drawings. Use the writer's multiplication and rounding order at unit boundaries.
