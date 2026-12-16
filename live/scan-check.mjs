@@ -252,8 +252,11 @@ try {
         }
         if (path.basename(input) === 'Foster1848.pdf') assert.deepEqual(current.rows, [10, 12, 12]);
     }
-    // Retain the normal browser checks above and exercise a separate realm
-    // missing the map additions used by PDF.js on newer Chromium builds.
+    // Release the completed editor's WebGL contexts and page images before
+    // loading a second copy of Cantus on software-rendered desktops.
+    await p.close();
+    assert.equal(b.contexts().length, 0);
+    // Exercise a fresh realm missing the map additions used by PDF.js.
     const older = await b.newPage();
     await older.context().setOffline(true);
     older.on('pageerror', (e) => errors.push(e.message));
