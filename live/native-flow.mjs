@@ -61,6 +61,16 @@ async function run({ execute, navigate, click, selectFile }) {
     await click('[data-do="create"]');
     await execute(`
         window.testErrors = [];
+        window.readProbe = {};
+        document.querySelector('#cm-file').addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            const probe = window.readProbe = { bytes: file?.size, online: navigator.onLine };
+            // Separate a driver that cannot supply even a file header from a parser failure.
+            if (file) file.slice(0, 8).arrayBuffer().then(
+                bytes => probe.header = Array.from(new Uint8Array(bytes)),
+                error => probe.error = error.name
+            );
+        }, true);
         for (const k of ['error', 'unhandledrejection'])
             addEventListener(k, e => testErrors.push(String(e.message || e.reason)));
         const original = URL.createObjectURL;
@@ -85,6 +95,8 @@ async function run({ execute, navigate, click, selectFile }) {
                 document.querySelector('[data-cm="all"]').disabled
             ]`);
             if (state[2]) return false;
+            if (state[0] !== expected)
+                console.log('File access', await execute('return readProbe'));
             assert.equal(state[0], expected, state[1]);
             return true;
         }, name);
@@ -194,10 +206,22 @@ async function run({ execute, navigate, click, selectFile }) {
     }
     const sources = inputs();
     // Check normal Finder names separately from paths containing URL delimiters.
-    const plain = [];
-    if (browser === 'safari')
-        for (const source of sources) plain.push(await check(source, 'Calibration'));
-    for (const source of sources) rows.push(await check(source, 'calibration #1'));
+    const plain = [],
+        failures = [];
+    async function series(prefix, results) {
+        for (const source of sources) {
+            try {
+                results.push(await check(source, prefix));
+            } catch (error) {
+                console.error(prefix, source[0], error.message);
+                failures.push(error);
+            }
+        }
+    }
+    if (browser === 'safari') await series('Calibration', plain);
+    await series('calibration #1', rows);
+    if (failures.length) throw new AggregateError(failures, 'Project validation failed');
+    assert.equal(rows.length, 5);
     if (plain.length) assert.deepEqual(plain, rows);
     assert.notDeepEqual(rows[0].extents, rows.at(-1).extents);
     assert.deepEqual(await execute('return testErrors'), []);

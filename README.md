@@ -2,7 +2,11 @@
 
 ## Cantus Live · Architecture 2.0 RC 10 · Printed score edition
 
-**Linux, macOS and Windows** · Open **Cantus Live.html** from the extracted release in a current desktop browser with JavaScript and WebGL 2. This file contains the score reader, models and drawing tools. You can use it offline without installing Python, Node or Blender. If you cloned the source, [build the HTML first](docs/Developer.md#build-the-local-document). For an editable Blender scene from a recording, see the [classic desktop setup](#classic-desktop-setup).
+**Linux, macOS and Windows** · Open **Cantus Live.html** from the extracted release in a current desktop browser with JavaScript. Firefox opens this file directly, even offline. If you cloned the source, [build the HTML first](docs/Developer.md#build-the-local-document). For an editable Blender scene from a recording, see the [classic desktop setup](#classic-desktop-setup).
+
+**Safari on Mac** · With Python 3 installed, open **Start Cantus Live.command** or run `sh "./Start Cantus Live.command"` in the extracted folder. This opens the same document at a private address on your computer. The launcher sends only the application and immediately closes. Run the launcher again to reopen or refresh. Your scores and recordings stay in the browser. If Safari restricts a local file, open the HTML in Firefox.
+
+**Without WebGL 2** · Select **Create a building**. The CPU preview supports orbit, zoom, cutaway and the full project download. The library walk-throughs require WebGL 2.
 
 Open **[Cantus Live](Cantus%20Live.html)** and select **Create**. Choose **Open score or recording** and select a printed PDF, a photo, several page images, a partwise MusicXML or MXL score, or a local recording. With printed music, choose **Review detected notes**. Check the markers on the original pages, correct mistakes, then choose **Rebuild design**. Files are read locally. Choose a plate and point of excitation. Compare the displacement map and building, then choose **Download project**. The same geometry supplies the GLB, dimensioned SVG plan and sections, and three layered DXF drawings. The example uses the existing Cantus adaptation of Bach’s BWV 846, Bach-Gesellschaft edition of 1866.
 
@@ -65,7 +69,7 @@ The recording drives bay spacing, aisle width, roof height, window divisions and
 
 ## Classic desktop setup
 
-Extract the complete folder somewhere you can write, such as your home directory. Install [Python 3 with Tk](https://www.python.org/downloads/) and [Blender 5.3](https://www.blender.org/download/). Blender runs in the background and supplies its own numerical libraries. Run terminal commands from the extracted folder.
+Extract the complete folder somewhere you can write, such as your home directory. Install [Python 3 with Tk](https://www.python.org/downloads/). On Apple Silicon, Windows x64 and Linux x64 use [Blender 5.3](https://www.blender.org/download/). On Intel Macs use the [4.5 LTS x64 build](https://download.blender.org/release/Blender4.5/) tested at 4.5.18. On Ubuntu 26.04 ARM64 run `sudo apt install blender python3-numpy python3-tk xdg-utils`. This version of Blender uses Ubuntu's own Python, even when Cantus runs in a virtual environment. It renders with CPU Cycles and may produce noisier images if the optional denoiser is missing. Run terminal commands from the extracted folder.
 
 | System | Start the classic app | Blender location |
 | --- | --- | --- |
