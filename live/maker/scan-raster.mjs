@@ -20,24 +20,40 @@ function samples(input, output, smooth) {
                 hi = lo + input;
             const first = Math.floor(lo / output),
                 last = Math.ceil(hi / output) - 1;
-            spans.push({ first, last, left: (first + 1) * output - lo, right: hi - last * output });
+            spans.push({
+                first,
+                last,
+                left: (first + 1) * output - lo,
+                right: hi - last * output,
+            });
         }
     }
     return { spans, unit: output >= input ? 2 * output : input };
 }
 
 // Both axes have bounded support. Do not allocate a full-size intermediate.
-export function resampleRGB({ data, width, height, interpolate = false }, image) {
+export function resampleRGB({ data, width, height, interpolate = false, readRows }, image) {
     const w = image.width,
         h = image.height,
         out = image.data;
-    const channels = data.length / (width * height);
+    const channels = readRows ? 4 : data.length / (width * height);
     if (channels !== 3 && channels !== 4) throw Error('Unsupported scan pixels.');
     const xs = samples(width, w, interpolate),
         ys = samples(height, h, interpolate);
     const scale = xs.unit * ys.unit;
+    let start = 0,
+        end = 0;
     for (let y = 0; y < h; y++) {
         const v = ys.spans[y];
+        // Browser-decoded photographs can be 80 MP. Pull only a strip of
+        // rows, retaining any partial row needed by this destination pixel.
+        if (readRows && v.last >= end) {
+            start = v.first;
+            end = Math.min(height, Math.max(v.last + 1, start + Math.ceil(1048576 / width)));
+            data = readRows(start, end - start);
+            if (data.length !== (end - start) * width * channels)
+                throw Error('Incomplete image strip.');
+        }
         for (let x = 0; x < w; x++) {
             const u = xs.spans[x];
             let r = 0,
@@ -45,7 +61,7 @@ export function resampleRGB({ data, width, height, interpolate = false }, image)
                 b = 0;
             for (let j = v.first; j <= v.last; j++) {
                 const wy = j === v.first ? v.left : j === v.last ? v.right : h;
-                let at = (j * width + u.first) * channels;
+                let at = ((j - start) * width + u.first) * channels;
                 for (let i = u.first; i <= u.last; i++, at += channels) {
                     const weight = wy * (i === u.first ? u.left : i === u.last ? u.right : w);
                     const alpha = channels === 4 ? data[at + 3] : 255;

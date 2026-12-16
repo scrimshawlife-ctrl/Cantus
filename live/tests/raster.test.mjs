@@ -4,7 +4,12 @@ import { fullPageImage, resampleRGB } from '../maker/scan-raster.mjs';
 import { noteHz } from '../maker/input.mjs';
 
 function image(gray, width, height, interpolate = false) {
-    return { data: Uint8Array.from(gray.flatMap((v) => [v, v, v])), width, height, interpolate };
+    return {
+        data: Uint8Array.from(gray.flatMap((v) => [v, v, v])),
+        width,
+        height,
+        interpolate,
+    };
 }
 function raster(source, width, height = 1) {
     const { data } = resampleRGB(source, {
@@ -28,6 +33,24 @@ test('Reduced pixels integrate their exact area and translucent ink composites o
     assert.deepEqual(raster(image([0, 255, 0, 255, 0, 255], 3, 2), 1, 4), [85, 85, 170, 170]);
     assert.deepEqual(raster({ width: 1, height: 1, data: [0, 0, 0, 128] }, 1), [127]);
     assert.throws(() => raster({ width: 1, height: 1, data: [0] }, 1), /pixels/);
+});
+
+test('Reading in strips preserves partial rows, alpha and the full raster', () => {
+    const width = 1201,
+        height = 953;
+    const data = Uint8ClampedArray.from(
+        { length: width * height * 4 },
+        (_, i) => (i * 17) % 251,
+    );
+    const whole = { width, height, data };
+    let reads = 0;
+    function readRows(start, count) {
+        reads++;
+        return data.subarray(start * width * 4, (start + count) * width * 4);
+    }
+    assert.deepEqual(raster({ width, height, readRows }, 273, 129), raster(whole, 273, 129));
+    assert.equal(reads, 2);
+    assert.throws(() => raster({ width, height, readRows: () => [] }, 2, 1), /strip/);
 });
 
 test('Only one full image with a matching transform can take the scan path', () => {

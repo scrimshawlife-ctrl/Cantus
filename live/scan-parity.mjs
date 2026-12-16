@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { basename } from 'node:path';
 import assert from 'node:assert/strict';
-import { webkit } from 'playwright';
+import { firefox, webkit } from 'playwright';
 import { launchOfflineBrowser } from './tests/offline-browser.mjs';
 import { target, pdfTarget } from './tests/print-fixture.mjs';
 import { png } from './tests/native-project.mjs';
@@ -30,11 +30,14 @@ const files = [
     { name: 'mark.png', mimeType: 'image/png', buffer: png(mark) },
     { name: 'vector.pdf', mimeType: 'application/pdf', buffer: pdfTarget([mark]) },
     ...(await Promise.all(
-        process.argv.slice(2).map(async (path) => ({
-            name: basename(path),
-            mimeType: /\.pdf$/i.test(path) ? 'application/pdf' : 'image/jpeg',
-            buffer: await readFile(path),
-        })),
+        process.argv
+            .slice(2)
+            .filter((p) => p !== '--firefox')
+            .map(async (path) => ({
+                name: basename(path),
+                mimeType: /\.pdf$/i.test(path) ? 'application/pdf' : 'image/jpeg',
+                buffer: await readFile(path),
+            })),
     )),
 ];
 const results = {};
@@ -109,6 +112,7 @@ async function inspect(browser, engine) {
 }
 try {
     for (const [engine, launch] of [
+        ...(process.argv.includes('--firefox') ? [['Firefox', () => firefox.launch()]] : []),
         ['Chromium', launchOfflineBrowser],
         ['WebKit', () => webkit.launch()],
     ]) {
@@ -122,7 +126,18 @@ try {
     await mkdir('reports/printed', { recursive: true });
     await writeFile('reports/printed/parity.json', JSON.stringify(results, null, 2));
     assert.deepEqual(errors, []);
-    assert.deepEqual(results.WebKit, results.Chromium);
+    for (const [engine, pages] of Object.entries(results)) {
+        assert.equal(pages.length, results.Chromium.length);
+        for (const [index, page] of pages.entries())
+            assert.deepEqual(page, results.Chromium[index], engine + ' ' + page.file);
+        const [scan, image] = pages;
+        assert.deepEqual(
+            image.pages,
+            scan.pages,
+            'A PDF and a PNG with identical ink must agree',
+        );
+        assert.equal(image.marks, scan.marks);
+    }
     console.log('All page pixels, markings and drive values agree.');
 } finally {
     server.close();

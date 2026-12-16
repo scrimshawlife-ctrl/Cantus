@@ -24,12 +24,13 @@ export async function until(check, description, limit = 60000) {
 }
 
 export async function withBrowser(browser, folder, run) {
-    if (browser === 'chromium' || browser === 'webkit') {
+    if (browser === 'chromium' || browser === 'webkit' || browser === 'gecko') {
         const { launchOfflineBrowser } = await import('./offline-browser.mjs');
+        const { firefox, webkit } = await import('playwright');
         const app =
-            browser === 'webkit'
-                ? await (await import('playwright')).webkit.launch()
-                : await launchOfflineBrowser();
+            browser === 'chromium'
+                ? await launchOfflineBrowser()
+                : await (browser === 'gecko' ? firefox : webkit).launch();
         try {
             const page = await app.newPage({ acceptDownloads: true });
             if (process.env.CANTUS_TEST_GL === 'broken') {
@@ -82,7 +83,7 @@ export async function withBrowser(browser, folder, run) {
     }
     const safari = browser === 'safari';
     if (!safari && browser !== 'firefox')
-        throw Error('Choose safari, firefox, chromium or webkit.');
+        throw Error('Choose safari, firefox, chromium, webkit or gecko.');
     const exe = safari ? '/usr/bin/safaridriver' : process.env.GECKODRIVER || 'geckodriver';
     const port = await freePort();
     const driver = spawn(exe, ['--port', String(port)], {
@@ -106,7 +107,8 @@ export async function withBrowser(browser, folder, run) {
         await until(
             async () => {
                 if (failure) throw failure;
-                if (driver.exitCode != null) throw Error(exe + ' exited with ' + driver.exitCode);
+                if (driver.exitCode != null)
+                    throw Error(exe + ' exited with ' + driver.exitCode);
                 return command('/status').then(
                     () => true,
                     () => false,

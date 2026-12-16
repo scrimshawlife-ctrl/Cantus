@@ -39,6 +39,21 @@ function pageCanvas(width, height, ratio = Infinity) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     return { canvas, ctx, scale };
 }
+function drawScan(view, bitmap) {
+    const { width, height } = bitmap;
+    const strip = document.createElement('canvas');
+    strip.width = width;
+    const ctx = strip.getContext('2d', { willReadFrequently: true });
+    function readRows(first, count) {
+        // Decode at 1:1 so the browser never chooses a scaling filter.
+        strip.height = count;
+        ctx.drawImage(bitmap, 0, first, width, count, 0, 0, width, count);
+        return ctx.getImageData(0, 0, width, count).data;
+    }
+    const pixels = view.ctx.createImageData(view.canvas.width, view.canvas.height);
+    view.ctx.putImageData(resampleRGB({ width, height, readRows }, pixels), 0, 0);
+    strip.width = 0;
+}
 async function imageSource(file) {
     let bitmap;
     try {
@@ -57,11 +72,40 @@ async function imageSource(file) {
     }
     try {
         if (bitmap.width * bitmap.height > 80000000) throw Error('Image exceeds 80 megapixels.');
-        const view = pageCanvas(bitmap.width, bitmap.height, 3);
-        view.ctx.drawImage(bitmap, 0, 0, view.canvas.width, view.canvas.height);
+        const { width, height } = bitmap;
+        const view = pageCanvas(width, height, 3);
+        drawScan(view, bitmap);
         return { ...view, lowResolution: view.scale > 1.5 };
     } finally {
         bitmap.close?.();
+    }
+}
+// Use a whole-number PDF scale before reducing to the recognition grid.
+// This keeps adjacent ink rectangles aligned and avoids engine-specific
+// antialiasing at fractional pixel boundaries. Bound the extra canvas.
+async function renderPage(page, view, waitFor) {
+    const zoom = Math.ceil(view.scale);
+    const large = page.getViewport({ scale: zoom });
+    const w = Math.ceil(large.width),
+        h = Math.ceil(large.height);
+    const reduce = zoom !== view.scale && w * h <= 10000000 && Math.max(w, h) <= 6400;
+    const canvas = reduce ? document.createElement('canvas') : view.canvas;
+    if (reduce) {
+        canvas.width = w;
+        canvas.height = h;
+    }
+    try {
+        await waitFor(
+            page.render({
+                canvasContext: reduce ? canvas.getContext('2d', { alpha: false }) : view.ctx,
+                viewport: reduce ? large : page.getViewport({ scale: view.scale }),
+                annotationMode: 0,
+                background: 'white',
+            }).promise,
+        );
+        if (reduce) drawScan(view, canvas);
+    } finally {
+        if (reduce) canvas.width = 0;
     }
 }
 function thumbnail(canvas) {
@@ -181,16 +225,7 @@ async function pdfPages(file, consume, remaining, signal) {
                 if (scan?.data && [ImageKind.RGB_24BPP, ImageKind.RGBA_32BPP].includes(scan.kind)) {
                     const pixels = view.ctx.createImageData(view.canvas.width, view.canvas.height);
                     view.ctx.putImageData(resampleRGB(scan, pixels), 0, 0);
-                } else {
-                    await waitFor(
-                        page.render({
-                            canvasContext: view.ctx,
-                            viewport: page.getViewport({ scale: view.scale }),
-                            annotationMode: 0,
-                            background: 'white',
-                        }).promise,
-                    );
-                }
+                } else await renderPage(page, view, waitFor);
                 await consume(view, n, pdf.numPages);
             } finally {
                 page.cleanup();
