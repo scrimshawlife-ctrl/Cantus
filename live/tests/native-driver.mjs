@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
+import { rename } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 
 async function freePort() {
@@ -44,7 +45,13 @@ export async function withBrowser(browser, folder, run) {
                     };
                 });
             }
-            page.on('download', (item) => item.saveAs(folder + '/project.zip'));
+            // Publish only closed downloads. Windows can deny reads while
+            // saveAs is still writing, even when the final size is visible.
+            page.on('download', async (item) => {
+                const pending = folder + '/project.part';
+                await item.saveAs(pending);
+                await rename(pending, folder + '/project.zip');
+            });
             const localPages = browser === 'webkit' || process.argv[3] === '--selected';
             if (localPages) {
                 // WebKit's emulated offline mode also rejects reads from local Blob objects.
