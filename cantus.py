@@ -15,12 +15,23 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 
+def _blender_path(value):
+    path = Path(value).expanduser()
+    if sys.platform == "darwin" and path.suffix.lower() == ".app":
+        path = path / "Contents/MacOS/Blender"
+    # The worker changes directory. Keep the invoked name for Linux launchers
+    # such as /snap/bin/blender, whose target dispatches according to argv[0].
+    return path.resolve() if sys.platform == "win32" else path.absolute()
+
+
 def find_blender(selected=None):
     if selected:
-        f = Path(selected).expanduser()
+        f = _blender_path(selected)
         if not f.is_file():
-            raise FileNotFoundError("Select the Blender executable.")
-        return f.resolve()
+            raise FileNotFoundError("Select the Blender executable or Blender.app on macOS.")
+        if sys.platform != "win32" and not os.access(f, os.X_OK):
+            raise PermissionError(f"Blender does not have execute permission at {f}")
+        return f
     names = [os.environ.get("CANTUS_BLENDER"), shutil.which("blender")]
     if sys.platform == "win32":
         root = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Blender Foundation"
@@ -34,8 +45,17 @@ def find_blender(selected=None):
             )
         )
     elif sys.platform == "darwin":
-        names.append("/Applications/Blender.app/Contents/MacOS/Blender")
-    return next((Path(p).resolve() for p in names if p and Path(p).is_file()), None)
+        names.extend([Path.home() / "Applications/Blender.app", "/Applications/Blender.app"])
+    elif sys.platform.startswith("linux"):
+        names.extend(
+            [Path.home() / ".local/bin/blender", "/opt/blender/blender", "/snap/bin/blender"]
+        )
+    for name in names:
+        if name:
+            path = _blender_path(name)
+            if path.is_file() and (sys.platform == "win32" or os.access(path, os.X_OK)):
+                return path
+    return None
 
 
 def reveal(path):
@@ -43,8 +63,14 @@ def reveal(path):
         return
     if sys.platform == "win32":
         os.startfile(str(path))
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", str(path)])
+    elif shutil.which("xdg-open"):
+        subprocess.Popen(["xdg-open", str(path)])
+    elif shutil.which("gio"):
+        subprocess.Popen(["gio", "open", str(path)])
     else:
-        subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)])
+        raise FileNotFoundError(f"Install xdg-utils or open this path manually.\n{path}")
 
 
 def generate(
