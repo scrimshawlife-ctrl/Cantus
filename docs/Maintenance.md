@@ -18,6 +18,8 @@ Browser paths above are relative to `live/`. The renderer, web workers and comma
 
 ## Browser and platform conventions
 
+- Build the [Mac kit](Mac.txt) with `npm run package:mac`. Keep the input list explicit. Never include local projects, personal recordings, machine configuration or the QA document. Verify the ZIP from a fresh extraction with spaces and punctuation in the path. Preserve Unix launcher modes, line endings and the internal checksum manifest.
+
 - Use [the compatibility checks](validation/Compatibility.md) for creation and export changes. Test the release document with its normal user controls. Exercise the ordinary file picker and the optional local launcher as separate entry points. A WebKit port alone cannot establish a Safari result.
 - Keep raw inputs local. `start_live.py` serves a single response at a random loopback address. Only an explicitly selected file may be included, as inert base64 with an escaped basename. The URL never carries a path or file data. The document removes the template before import. Keep the script hash and the network policy intact.
 - Selection, drop and launcher inputs feed `Maker.loadFiles`. Snapshot files synchronously during a drop. Preserve cancellation, size limits, reset after completion and the last successful design if import fails. Never discard a pending input by starting a second load. The browser analyzes recordings without requiring playback.

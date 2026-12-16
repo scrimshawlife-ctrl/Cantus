@@ -1,4 +1,33 @@
-# Cantus handoff · 15 December 2026
+# Cantus handoff for Mac
+
+## Open the application
+
+Extract `Cantus-macOS.zip`. If you received the complete transfer archive, its `Cantus` folder is already the extracted application. Keep the folder together. Open `Cantus Live.html` in Firefox or Chrome, choose **Create** and select `Try/Scan.pdf`. This works offline without installing development tools. [Start here](docs/Mac.txt) covers the Safari launchers, the desktop Blender workflow and how to reopen a design.
+
+To check the transfer, open the extracted Cantus folder in Terminal and run `shasum -a 256 -c SHA256SUMS.txt`. The sample PDF and PNG should each show one A4 in **Review detected notes**. The WAV should give a different building from the score. Download a project and reopen its `Design.json`. Save source material separately. A restored design contains the analysis and geometry settings.
+
+## Continue development
+
+With access to the private repository, run the following in a new working directory.
+
+~~~sh
+git clone https://github.com/scrimshawlife-ctrl/Cantus.git Cantus-source
+cd Cantus-source
+git status -sb
+npm ci --ignore-scripts
+npm test
+npm run package:mac
+~~~
+
+Node 22.13 or later is required for the build. The portable kit is written to `dist/Cantus-macOS.zip`. A source checkout does not include the built HTML. The [developer guide](docs/Developer.md) also covers Python, browser drivers and Blender.
+
+If using the offline source backup, run `git clone -b main Cantus-main.bundle Cantus-source` from the directory containing the bundle instead of the first command above. To reconnect that clone later, run `git remote set-url origin https://github.com/scrimshawlife-ctrl/Cantus.git` inside it, then `git fetch origin`. The bundle contains the repository history. The first dependency install still needs network access or a populated package cache.
+
+## Open verification on Mac
+
+The unresolved case is the direct Safari disk grant. Record the macOS and Safari versions and whether the machine is Intel or Apple Silicon. Open the designer with `sh "./Start Cantus Live.command"`. Test the picker with `Try/Scan.pdf` and a Finder drag with `Try/Score #1.png`. Check the displayed filename, review, model and downloaded ZIP. If access fails, test the same file through `sh "./Open File in Safari.command"` and compare the results. These launchers need Python 3.
+
+For engineering follow-up, keep the [Safari control and app checks](docs/validation/Direct-import.md) separate. A browser-created FileList cannot establish that Finder supplied a readable file. Check the latest PR and Actions results before assuming a hosted runner started. Do not upload user files for diagnostics.
 
 ## Direct import and sheet recognition
 
@@ -6,7 +35,7 @@ Use **Create** to choose or drop a file. Drop several PDF or image pages togethe
 
 The [new report](docs/validation/Direct-import.md) compares 32 pages in Chromium, Firefox and WebKit on Windows. Independent imports of five historical scores gave identical design inputs, GLBs and drawing sets in these engines. Results include optical errors and need review. Independent checks covered 92 model imports and 276 DXF views with repeats.
 
-The [native Safari controls](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49724668836) reproduced an unreadable disk file on a blank input before the application ran. Both final hosted attempts failed before checkout. The [private test branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/safari-launch-fcab01a) has the code at `3234381`, matching local `36cf028`. Its actual Safari dialog, Finder drop and final native platform runs remain open. The final local documentation follows the tested code. Main and deployment are unchanged.
+The [native Safari controls](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49724668836) reproduced an unreadable disk file on a blank input before the application ran. Both subsequent hosted attempts during that comparison failed before checkout. The [tested source snapshot](https://github.com/scrimshawlife-ctrl/Cantus/commit/3234381d3ae698d26d2aac081990666f022b8d86) matches local `36cf028`. The Mac packaging change keeps the same release HTML and the same launcher scripts.
 
 ## Earlier Intel macOS, Linux ARM64, Firefox and Safari checks
 

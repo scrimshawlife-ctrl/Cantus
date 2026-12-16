@@ -4,7 +4,7 @@ See [maintenance conventions](Maintenance.md) for the current module boundaries 
 
 ## Build the local document
 
-The source repository contains the classic app and the new instrument. The release ZIP includes the built HTML and is ready to open. An optional Git bundle contains the baseline and local development history. To recover the source from it, run `git clone -b feature/resonant-architecture Cantus.bundle Cantus`. The local bundle is sufficient for checkout. Its remote points to a local file until changed deliberately.
+The source repository contains the classic app and the new instrument. The Mac ZIP includes the built HTML and is ready to open. For a fresh source checkout, clone the private repository or use the [Mac handoff](../HANDOFF.md). Generated HTML, projects and distribution archives are excluded from Git.
 
 Use Node 22.13 or later. CI selects Node 26. The validation machine used Node 26.13.1 and npm 11.20.0. Install the locked dependencies from the project directory.
 
@@ -14,6 +14,8 @@ npm run build
 npm test
 npm run bench
 ~~~
+
+To produce a portable Mac folder after installing dependencies, run `npm run package:mac`. It builds the release document and writes `dist/Cantus-macOS.zip`. The [packaging script](../live/mac-kit.mjs) reads a fixed set of application files. It generates the single-pitch scan and the 347 Hz calibration file locally. Extract the archive before using the [Mac instructions](Mac.txt). From the extracted Cantus folder, run `shasum -a 256 -c SHA256SUMS.txt` to check each file. The manifest detects accidental changes after packaging.
 
 The build script bundles the application, worker sources, PDF decoders and license notices into one offline document and sets its script digest in the document policy. It never loads a CDN. The installer has no project lifecycle scripts. The plain Node suite does not need a graphics device. The timing probe is opt-in. In PowerShell, run `$env:CANTUS_FIELD_BENCH = '1'` before `npm test` to include it. The baseline Blender instructions remain in [CONTRIBUTING](../CONTRIBUTING.md).
 

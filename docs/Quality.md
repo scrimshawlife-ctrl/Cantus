@@ -6,6 +6,23 @@ The first pass ran from `53d9878` through `757c5b3`. The [room panel review](val
 
 The [platform review](validation/Platforms.md) starts at `641b110` and covers Linux and macOS as well as Windows.
 
+## Mac handoff
+
+P1 · A source clone has no generated Live document. The [Mac kit](Mac.txt) now builds with `npm run package:mac`. Its regression test checks repeatable bytes, launchers, sample files and SHA-256 coverage. An independent ZIP reader verified 22 entries, the 21 content hashes and Unix modes. The archive contains only named runtime files, documentation and three calibration inputs. No projects or personal files are collected.
+
+P1 · The [direct Safari grant](validation/Direct-import.md) remains open. The kit was unpacked on Windows. The three launchers are byte-identical to the earlier native test version. The Windows sandbox denied Git Bash startup with `NtCreateDirectoryObject 0xC0000022`, so no fresh shell execution is claimed here. The [Mac checklist](../HANDOFF.md) separates OS file selection from in-page events.
+
+P2 · The extracted kit passed 18 project download checks across Chromium, Playwright Firefox and WebKit. PDF and PNG gave the same 9,606-triangle model with a 440 Hz reference. The 347 Hz WAV produced 9,618 triangles. Both desktop styles rendered through Blender with their respective drawings, including checks of 40 pier locations per style. The release HTML hash remains `32c385689642bad43dfa408c2e910e909e514a320d0202a58bcc45f2ec17bdd9`.
+
+| Local measure | Before packaging | With Mac kit |
+| --- | ---: | ---: |
+| Passing Node / Python tests | 148 / 22 | 149 / 22 |
+| Build / Node / Python time, seconds | 1.566 / 6.505 / 4.996 | 3.539 / 6.335 / 4.763 |
+| Estimated lines of code | 35,114 | 35,204 |
+| JS line / branch / function coverage, % | 51.99 / 92.49 / 86.17 | 52.08 / 92.47 / 86.23 |
+
+The baseline is local `ee2eea5`. Timings are single measurements with other work in progress. Ruff passed. The two existing JavaScript unused-variable findings and dependency versions are unchanged. No deletions or deployment.
+
 ## Direct import and recognition
 
 Starting point `4d5e065`. The [verification record](validation/Direct-import.md) separates agreement between engines from transcription accuracy and actual file access.
