@@ -49,9 +49,39 @@ def entities(file):
     raise ValueError("Missing DXF end section")
 
 
+def _check_coverage(path, expected_ends):
+    previous = 0.0
+    count = 0
+    with path.open("r", encoding="utf-8", newline="") as file:
+        for count, row in enumerate(csv.DictReader(file), 1):
+            error = f"CSV coverage mismatch in {path.name} at interval {count}"
+            try:
+                start, end = float(row["from_s"]), float(row["to_s"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(error) from exc
+            # Adjacent intervals share a rounded boundary, even on sub-millisecond clips.
+            if start != previous or not math.isfinite(end) or end < start:
+                raise ValueError(error)
+            if count > len(expected_ends) or end != expected_ends[count - 1]:
+                raise ValueError(error)
+            previous = end
+    if count != len(expected_ends):
+        raise ValueError(
+            f"CSV coverage mismatch in {path.name} (expected {len(expected_ends)} rows)"
+        )
+
+
 def check(folder):
     folder = Path(folder)
     d = json.loads((folder / "design.json").read_text("utf-8"))
+    seconds = d["seconds"]
+    bay_ends = [bay["to_s"] for bay in d["bays"]]
+    if not math.isfinite(seconds) or seconds <= 0 or not bay_ends:
+        raise ValueError("CSV coverage mismatch (invalid project duration or bay count)")
+    if abs(bay_ends[-1] - seconds) > 0.002:
+        raise ValueError("CSV coverage mismatch between bay schedule and project duration")
+    _check_coverage(folder / "bays.csv", bay_ends)
+    _check_coverage(folder / "spectrum.csv", [round(i * seconds / 120, 4) for i in range(1, 121)])
     plan = list(entities(folder / "Plan.dxf"))
     board = list(entities(folder / "Blueprint.dxf"))
     points = [(v[10], v[20]) for kind, v in plan if kind == "CIRCLE"]
@@ -61,15 +91,12 @@ def check(folder):
             err = min(math.hypot(xx - scale * x, yy - scale * st["y"]) for xx, yy in points)
             if err > 0.01:
                 raise ValueError(f"Plan differs at {x} m and {st['y']} m")
-    labels = [v[1] for kind, v in board if kind == "TEXT"]
-    for length in (d["top"], 36.0):
-        if not any(str(round(length * scale)) in lab for lab in labels):
-            raise ValueError("Missing principal dimensions")
-    for filename, count in [("bays.csv", len(d["bays"])), ("spectrum.csv", 120)]:
-        with (folder / filename).open("r", encoding="utf-8") as file:
-            rows = list(csv.DictReader(file))
-        if len(rows) != count or abs(float(rows[-1]["to_s"]) - d["seconds"]) > 0.002:
-            raise ValueError("CSV coverage mismatch")
+    labels = {v[1] for kind, v in board if kind == "TEXT" and v[8] == "A-DIMS"}
+    # Match drawings.draw's operation order at half-millimetre rounding boundaries.
+    height = str(round(d["top"] * d["scale"] * 1000))
+    length = f"TOTAL  {round(36.0 * d['scale'] * 1000)}"
+    if height not in labels or length not in labels:
+        raise ValueError("Missing principal dimensions")
     root = ET.parse(folder / "Blueprint.svg").getroot()
     if not root.tag.endswith("svg"):
         raise ValueError("Invalid SVG")

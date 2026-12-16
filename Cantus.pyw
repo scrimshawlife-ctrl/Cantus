@@ -56,7 +56,10 @@ class App:
         self.text(bar, "C A N T U S", 23, WHITE, True).pack(side="left")
         self.text(bar, "Recording to architecture", 14, MUTED).pack(side="left", padx=16)
         self.btn(bar, "Blender settings", self.pick_app).pack(side="right")
-        self.btn(bar, "Guide", lambda: reveal(HERE / "Guide.html")).pack(side="right", padx=7)
+        self.btn(bar, "Guide", lambda: self.open_path(HERE / "Guide.html")).pack(
+            side="right", padx=7
+        )
+        self.btn(bar, "Cantus Live", self.open_live, True).pack(side="right")
         body = tk.Frame(root, bg=NAVY)
         body.pack(fill="x", padx=24)
         left = tk.Frame(body, width=307, height=470, bg=NAVY)
@@ -126,7 +129,7 @@ class App:
             ("3D scene", "Cantus.blend"),
             ("Open image", "Exterior.jpg"),
         ]:
-            b = self.btn(actions, label, lambda r=rel: reveal(self.project / r))
+            b = self.btn(actions, label, lambda r=rel: self.open_path(self.project / r))
             b.configure(state="disabled")
             b.pack(side="left", padx=(0, 7))
             self.openers.append(b)
@@ -199,13 +202,41 @@ class App:
         for b in getattr(self, "openers", []):
             b.configure(state="disabled")
 
+    def open_path(self, path):
+        try:
+            reveal(path)
+        except OSError as exc:
+            messagebox.showerror("Cannot open file", str(exc))
+            return False
+        return True
+
+    def open_live(self):
+        live = HERE / "Cantus Live.html"
+        if not live.is_file():
+            messagebox.showinfo(
+                "Cantus Live",
+                "Open the packaged release or run npm ci and npm run build in this source checkout.",
+            )
+            return
+        if self.open_path(live):
+            self.status.set("Open Archive in Cantus Live to import a project’s spectrum.csv.")
+
     def pick_app(self):
+        filters = [("All files", "*")]
+        if sys.platform == "darwin":
+            filters.insert(0, ("Applications", "*.app"))
+        elif sys.platform == "win32":
+            filters.insert(0, ("Blender", "blender.exe blender"))
         s = filedialog.askopenfilename(
-            title="Choose the Blender executable",
-            filetypes=[("Blender", "blender.exe blender"), ("All files", "*")],
+            title="Choose Blender.app" if sys.platform == "darwin" else "Choose Blender",
+            filetypes=filters,
         )
         if s:
-            self.blender = Path(s)
+            try:
+                self.blender = find_blender(s)
+            except OSError as exc:
+                messagebox.showerror("Blender settings", str(exc))
+                return
             self.status.set("Using " + self.short(s))
 
     def set_source(self, p):

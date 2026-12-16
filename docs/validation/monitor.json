@@ -1,0 +1,142 @@
+{
+  "scale": 0.3551875,
+  "rows": [
+    {
+      "receiver": 1,
+      "training": true,
+      "degrees": 5,
+      "observed": 23.5044773,
+      "omni": 9.8789351,
+      "cardioid": 17.2074451,
+      "monitor": 17.7085362,
+      "narrow": 20.1118678,
+      "adjusted": 21.5772817
+    },
+    {
+      "receiver": 2,
+      "training": true,
+      "degrees": 45,
+      "observed": 23.2752938,
+      "omni": 10.7980982,
+      "cardioid": 17.4276236,
+      "monitor": 19.0762726,
+      "narrow": 20.6961495,
+      "adjusted": 22.8911763
+    },
+    {
+      "receiver": 3,
+      "training": false,
+      "degrees": 85,
+      "observed": 19.0767972,
+      "omni": 8.3373167,
+      "cardioid": 13.5280182,
+      "monitor": 14.7391036,
+      "narrow": 14.9709754,
+      "adjusted": 18.5712791
+    },
+    {
+      "receiver": 4,
+      "training": true,
+      "degrees": 5,
+      "observed": 20.8213907,
+      "omni": 12.5874097,
+      "cardioid": 16.0410088,
+      "monitor": 16.8639587,
+      "narrow": 17.4702626,
+      "adjusted": 21.0699632
+    },
+    {
+      "receiver": 5,
+      "training": false,
+      "degrees": 45,
+      "observed": 21.8572224,
+      "omni": 12.0994742,
+      "cardioid": 16.6078576,
+      "monitor": 17.8292306,
+      "narrow": 18.9697987,
+      "adjusted": 22.0214337
+    },
+    {
+      "receiver": 6,
+      "training": true,
+      "degrees": 85,
+      "observed": 15.0838467,
+      "omni": 7.6970089,
+      "cardioid": 12.7204351,
+      "monitor": 13.0113494,
+      "narrow": 12.5638294,
+      "adjusted": 17.1462762
+    },
+    {
+      "receiver": 7,
+      "training": false,
+      "degrees": 5,
+      "observed": 18.7078415,
+      "omni": 13.9607425,
+      "cardioid": 19.0412239,
+      "monitor": 20.7199251,
+      "narrow": 20.9820332,
+      "adjusted": 24.7922635
+    },
+    {
+      "receiver": 8,
+      "training": false,
+      "degrees": 45,
+      "observed": 19.888565,
+      "omni": 13.7084024,
+      "cardioid": 19.8857206,
+      "monitor": 21.4981948,
+      "narrow": 22.755395,
+      "adjusted": 25.7649706
+    },
+    {
+      "receiver": 9,
+      "training": false,
+      "degrees": 85,
+      "observed": 13.2900894,
+      "omni": 7.2625972,
+      "cardioid": 12.5432102,
+      "monitor": 12.8157961,
+      "narrow": 12.1868242,
+      "adjusted": 17.0999415
+    },
+    {
+      "receiver": 10,
+      "training": false,
+      "degrees": 45,
+      "observed": 21.7751526,
+      "omni": 13.7041099,
+      "cardioid": 20.2597897,
+      "monitor": 22.2947408,
+      "narrow": 24.156627,
+      "adjusted": 26.6766147
+    }
+  ],
+  "scores": {
+    "omni": {
+      "bias": -7.5871709,
+      "mae": 7.5871709,
+      "worst": 10.7394805
+    },
+    "cardioid": {
+      "bias": -2.1216413,
+      "mae": 2.2327688,
+      "worst": 5.548779
+    },
+    "monitor": {
+      "bias": -0.7831129,
+      "mae": 2.1635467,
+      "worst": 4.3376936
+    },
+    "narrow": {
+      "bias": -0.0956691,
+      "mae": 2.6031678,
+      "worst": 4.1058218
+    },
+    "adjusted": {
+      "bias": 3.3884725,
+      "mae": 3.5569785,
+      "worst": 6.084422
+    }
+  }
+}

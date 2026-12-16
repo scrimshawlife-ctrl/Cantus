@@ -1,0 +1,91 @@
+{
+  "epidaurus": {
+    "source": "https://www.adrianjamesacoustics.com/wp-content/uploads/2023/10/Rees-James-Auditorium-Acoustics-2023-How-did-Epidaurus-sound-when-it-was-full.pdf",
+    "sha256": "a2f154af749c02580e4b20d293d800a66f2c744f732e1fb7d823436639a60ba2",
+    "figure": "Rees & James (2023), Figure 5, page 4, vector chart. Y coordinates of markers in /Meta34. Receivers R1 through R3, two series per receiver, each in 500 and 1000 Hz order. Axis endpoints represent 0 and 1.8 seconds. Two coincident 500 Hz markers.",
+    "axis": [
+      45.42,
+      294.78
+    ],
+    "averageY": [
+      191.4,
+      204.48
+    ],
+    "points": [
+      [
+        [
+          177.06,
+          199.14
+        ],
+        [
+          202.02,
+          214.38
+        ]
+      ],
+      [
+        [
+          186.78,
+          197.82
+        ],
+        [
+          177.06,
+          203.34
+        ]
+      ],
+      [
+        [
+          207.54,
+          215.82
+        ],
+        [
+          197.82,
+          196.38
+        ]
+      ]
+    ]
+  },
+  "rome": {
+    "status": "Unverified secondary account. No independent series admitted.",
+    "source": "https://it.scribd.com/document/982733956/Pietre-parlanti-acustica-architettonica-sacra",
+    "reportedHz": [
+      500,
+      1000
+    ],
+    "reportedEmptyRT60": [
+      5.8,
+      5.2
+    ],
+    "reportedVisitorRT60": [
+      4.2,
+      3.8
+    ],
+    "usedForScoring": false,
+    "usedForFitting": false
+  },
+  "kanheri": {
+    "status": "Same acquisition. No independent series admitted.",
+    "source": "https://www.techscience.com/sv/v56n2/47134/html",
+    "location": "Cave 3, Tables 3 and 5, T10 seconds in channel order. Missing channels excluded within each band.",
+    "outer": [
+      {
+        "hz": 31.5,
+        "channels": [
+          null,
+          18.754,
+          null,
+          15.872
+        ]
+      },
+      {
+        "hz": 16000,
+        "channels": [
+          0.21,
+          0.255,
+          0.172,
+          0.248
+        ]
+      }
+    ],
+    "aggregate": 4.538
+  }
+}

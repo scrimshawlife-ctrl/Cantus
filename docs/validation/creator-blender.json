@@ -1,0 +1,149 @@
+{
+  "version": "5.3.0",
+  "count": 13,
+  "surfaces": [
+    {
+      "id": "hall",
+      "extentsMetresYUp": [
+        24.0,
+        12.792108535766602,
+        38.103668212890625
+      ],
+      "triangles": 9570,
+      "materials": 7,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "pattadakal",
+      "extentsMetresYUp": [
+        24.0,
+        11.663230895996094,
+        41.29090881347656
+      ],
+      "triangles": 9762,
+      "materials": 4,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "hampi",
+      "extentsMetresYUp": [
+        24.0,
+        5.259267091751099,
+        26.418725967407227
+      ],
+      "triangles": 20156,
+      "materials": 2,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "york",
+      "extentsMetresYUp": [
+        24.0,
+        30.64084815979004,
+        30.30867576599121
+      ],
+      "triangles": 40338,
+      "materials": 7,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "karnak",
+      "extentsMetresYUp": [
+        24.0,
+        6.013383865356445,
+        12.33411693572998
+      ],
+      "triangles": 98400,
+      "materials": 3,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "rome",
+      "extentsMetresYUp": [
+        24.0,
+        22.395042419433594,
+        30.771923065185547
+      ],
+      "triangles": 19448,
+      "materials": 7,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "athens",
+      "extentsMetresYUp": [
+        24.0,
+        14.107267379760742,
+        54.06409454345703
+      ],
+      "triangles": 38644,
+      "materials": 4,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "kanheri",
+      "extentsMetresYUp": [
+        24.0,
+        21.97725486755371,
+        58.63192367553711
+      ],
+      "triangles": 11573,
+      "materials": 2,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "nara",
+      "extentsMetresYUp": [
+        24.0,
+        18.854862213134766,
+        21.764278411865234
+      ],
+      "triangles": 38278,
+      "materials": 6,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "cordoba",
+      "extentsMetresYUp": [
+        24.0,
+        3.325848340988159,
+        16.614593505859375
+      ],
+      "triangles": 69236,
+      "materials": 6,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "istanbul",
+      "extentsMetresYUp": [
+        24.0,
+        20.131534576416016,
+        31.5805721282959
+      ],
+      "triangles": 30286,
+      "materials": 8,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "paris",
+      "extentsMetresYUp": [
+        24.0,
+        17.598512649536133,
+        64.00309753417969
+      ],
+      "triangles": 49746,
+      "materials": 4,
+      "nearZeroArea": 0
+    },
+    {
+      "id": "epidaurus",
+      "extentsMetresYUp": [
+        24.0,
+        4.558608531951904,
+        15.134125709533691
+      ],
+      "triangles": 17760,
+      "materials": 6,
+      "nearZeroArea": 0
+    }
+  ]
+}

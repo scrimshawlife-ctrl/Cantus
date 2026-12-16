@@ -1,10 +1,14 @@
 # Contributing to Cantus
 
-Use a short branch from `main` and open a pull request. Explain what changed and how to reproduce it. For changes to the design rules, compare both styles with the same input, bay count and scale. Include the smallest visual or numeric evidence that shows the difference.
+Use a short branch from the target branch and open a pull request. Confirm the target contains the application version you plan to change. Explain what changed and how to reproduce it. For changes to the design rules, compare both styles with the same input, bay count and scale. Include the smallest visual or numeric evidence that shows the difference.
+
+## Offline application
+
+From a checkout with Node 22.13 or later, run `npm ci --ignore-scripts`, `npm test` and `npm run build`. The [developer guide](docs/Developer.md) covers the browser and coverage checks. Before changing a reader, controller or exporter, capture its current behavior with a small example. Put regression tests with their fix and keep structural changes in separate commits.
 
 ## Development setup
 
-The desktop application uses system Python with Tk. Blender 5.3 runs the worker in its own Python interpreter. Developers can test the numerical work separately with CPython 3.13 on 64-bit Windows or x86-64 Linux. The development lock lists the hashes for those wheel builds.
+The desktop application uses Python with Tk. Blender 5.3 runs the worker in its own Python interpreter. The test lock covers standard CPython 3.13 on x64 Windows and on x64 or ARM64 Linux and macOS. The Linux pins target glibc systems.
 
 Create and activate a virtual environment. Run these commands from the repository root.
 
@@ -15,7 +19,9 @@ python -m ruff check .
 python -m unittest discover -s tests -v
 ```
 
-Use `python -m ruff format .` to format changed code. If updating the lock, use the release files from PyPI and verify the Linux and Windows SHA-256 values for the pinned interpreter. Keep GitHub Actions pinned to full commit IDs.
+Use `python -m ruff format .` to format changed code. When updating the lock, verify the PyPI SHA-256 values for every supported operating system and CPU. Keep GitHub Actions pinned to full commit IDs.
+
+After building the HTML, use a Python with Tk to run `python tests/smoke_desktop.py`. On a headless Linux machine use `xvfb-run -a python tests/smoke_desktop.py`. The test loads both previews and exercises the Blender picker and Live link. It replaces the file dialog and external viewer. Run `npm run verify:imports` and `npm run verify:architecture` to exercise actual browser interactions.
 
 ## Full render test
 

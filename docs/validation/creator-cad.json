@@ -1,0 +1,317 @@
+{
+  "ezdxf": "1.4.3",
+  "views": [
+    {
+      "family": "hall",
+      "view": "Plan",
+      "lines": 1714,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "hall",
+      "view": "Section-A",
+      "lines": 194,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "hall",
+      "view": "Section-B",
+      "lines": 264,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "pattadakal",
+      "view": "Plan",
+      "lines": 2030,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "pattadakal",
+      "view": "Section-A",
+      "lines": 69,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "pattadakal",
+      "view": "Section-B",
+      "lines": 306,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "hampi",
+      "view": "Plan",
+      "lines": 6284,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "hampi",
+      "view": "Section-A",
+      "lines": 372,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "hampi",
+      "view": "Section-B",
+      "lines": 188,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "york",
+      "view": "Plan",
+      "lines": 8692,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "york",
+      "view": "Section-A",
+      "lines": 258,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "york",
+      "view": "Section-B",
+      "lines": 511,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "karnak",
+      "view": "Plan",
+      "lines": 9704,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "karnak",
+      "view": "Section-A",
+      "lines": 1372,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "karnak",
+      "view": "Section-B",
+      "lines": 28,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "rome",
+      "view": "Plan",
+      "lines": 1581,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "rome",
+      "view": "Section-A",
+      "lines": 357,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "rome",
+      "view": "Section-B",
+      "lines": 378,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "athens",
+      "view": "Plan",
+      "lines": 9090,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "athens",
+      "view": "Section-A",
+      "lines": 28,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "athens",
+      "view": "Section-B",
+      "lines": 134,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "kanheri",
+      "view": "Plan",
+      "lines": 1856,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "kanheri",
+      "view": "Section-A",
+      "lines": 54,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "kanheri",
+      "view": "Section-B",
+      "lines": 137,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "nara",
+      "view": "Plan",
+      "lines": 4562,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "nara",
+      "view": "Section-A",
+      "lines": 894,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "nara",
+      "view": "Section-B",
+      "lines": 10,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "cordoba",
+      "view": "Plan",
+      "lines": 5580,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "cordoba",
+      "view": "Section-A",
+      "lines": 1032,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "cordoba",
+      "view": "Section-B",
+      "lines": 28,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "istanbul",
+      "view": "Plan",
+      "lines": 1257,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "istanbul",
+      "view": "Section-A",
+      "lines": 395,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "istanbul",
+      "view": "Section-B",
+      "lines": 722,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "paris",
+      "view": "Plan",
+      "lines": 9222,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "paris",
+      "view": "Section-A",
+      "lines": 428,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "paris",
+      "view": "Section-B",
+      "lines": 648,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "epidaurus",
+      "view": "Plan",
+      "lines": 5863,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "epidaurus",
+      "view": "Section-A",
+      "lines": 481,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    },
+    {
+      "family": "epidaurus",
+      "view": "Section-B",
+      "lines": 496,
+      "units": "mm",
+      "zero": 0,
+      "fixes": 0
+    }
+  ]
+}

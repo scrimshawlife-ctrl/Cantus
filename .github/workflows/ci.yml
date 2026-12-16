@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "test/platforms-*", "test/safari-launch-*"]
   pull_request:
   workflow_dispatch:
 
@@ -17,12 +17,13 @@ jobs:
   verify:
     name: Verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-15, windows-latest]
     env:
+      CANTUS_FIELD_BENCH: "1"
       PYTHONUTF8: "1"
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -44,3 +45,111 @@ jobs:
         run: python cantus.py --help
       - name: Verify signal processing, geometry and CAD
         run: python -m unittest discover -s tests -v
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+      - name: Build and test the offline instrument
+        run: |
+          node --version
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+      - name: Select the runner's Chrome for offline testing
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          # This Playwright version cannot install its browser on Ubuntu 26.04.
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            chrome="$(command -v google-chrome)"
+            echo 'CANTUS_TEST_GL=software' >> "$GITHUB_ENV"
+            if ! command -v xvfb-run || ! command -v xauth; then
+              sudo apt-get update
+              sudo apt-get install -y xvfb xauth
+            fi
+          else
+            chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          fi
+          "$chrome" --version
+          printf 'CANTUS_CHROME=%s\n' "$chrome" >> "$GITHUB_ENV"
+      - name: Check the desktop launcher, Tk previews and Blender selection
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          test -x "Start Cantus.command"
+          sh -n "Start Cantus.command"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a python tests/smoke_desktop.py
+          else
+            python tests/smoke_desktop.py
+          fi
+      - name: Exercise printed scores, recordings and all design exports
+        if: runner.os != 'Windows'
+        run: npm run verify:imports
+      - name: Exercise all twelve rooms and the release document on macOS
+        if: runner.os == 'macOS'
+        run: npm run verify:architecture
+
+  linux-rooms:
+    # Run the two CPU-rendered browser suites on separate runners so each
+    # retains its full time budget and reports failures independently.
+    name: Linux rooms and release document
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CANTUS_TEST_GL: software
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+      - name: Exercise all twelve rooms and the release document on Linux
+        run: |
+          npm ci --ignore-scripts
+          CANTUS_CHROME="$(command -v google-chrome)"
+          export CANTUS_CHROME
+          "$CANTUS_CHROME" --version
+          npm run verify:architecture
+
+  render:
+    name: Blender 5.3 (${{ matrix.os }})
+    if: startsWith(github.ref, 'refs/heads/test/platforms-') || startsWith(github.ref, 'refs/heads/test/safari-launch-') || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check both styles and read back the CAD exports
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            archive=blender-5.3.0-macos-arm64.dmg
+            checksum=2d802b54766741e612cead50b03ebbc8eb64dadc71eda932573d256b8a784720
+          else
+            archive=blender-5.3.0-linux-x64.tar.xz
+            checksum=dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05
+          fi
+          file="$RUNNER_TEMP/$archive"
+          curl -fsSL --proto '=https' "https://download.blender.org/release/Blender5.3/$archive" -o "$file" ||
+            curl -fsSL --proto '=https' "https://mirrors.dotsrc.org/blender/release/Blender5.3/$archive" -o "$file"
+          printf '%s  %s\n' "$checksum" "$file" | shasum -a 256 -c -
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            mount="$RUNNER_TEMP/Blender Test"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$file"
+            trap 'hdiutil detach "$mount"' EXIT
+            export CANTUS_BLENDER="$mount/Blender.app"
+          else
+            tar -xJf "$file" -C "$RUNNER_TEMP"
+            export CANTUS_BLENDER="$RUNNER_TEMP/blender-5.3.0-linux-x64/blender"
+          fi
+          python3 tests/smoke_blender.py

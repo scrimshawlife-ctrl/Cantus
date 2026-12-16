@@ -1,0 +1,509 @@
+{
+  "digest": "95252e0c72d5fa0466c1ed03737e996f2d5405d2387987e7bae887791c6a2920",
+  "base": {
+    "c80": 11.776889,
+    "t20": 1.352389
+  },
+  "s1": {
+    "S": [
+      0,
+      1.5,
+      0
+    ],
+    "totals": {
+      "c80": {
+        "available": 225,
+        "oldSupport": 225,
+        "newSupport": 225,
+        "all": {
+          "n": 225,
+          "measured": 11.776889,
+          "baseline": {
+            "n": 225,
+            "mae": 4.121877,
+            "bias": 3.943435,
+            "rmse": 4.619164
+          },
+          "transport": {
+            "n": 225,
+            "mae": 2.23616,
+            "bias": -1.899739,
+            "rmse": 3.062976
+          },
+          "constant": {
+            "n": 225,
+            "mae": 2.214266,
+            "bias": 0,
+            "rmse": 2.626836
+          },
+          "repeat": {
+            "n": 225,
+            "mae": 2.4719,
+            "bias": -1.894163,
+            "rmse": 3.062043
+          },
+          "seedDifference": 1.618335
+        },
+        "centre": {
+          "n": 92,
+          "measured": 13.538043,
+          "baseline": {
+            "n": 92,
+            "mae": 3.425666,
+            "bias": 3.160725,
+            "rmse": 3.898116
+          },
+          "transport": {
+            "n": 92,
+            "mae": 2.14999,
+            "bias": -1.651602,
+            "rmse": 3.049474
+          },
+          "constant": {
+            "n": 92,
+            "mae": 1.761155,
+            "bias": -1.761155,
+            "rmse": 1.967646
+          },
+          "repeat": {
+            "n": 92,
+            "mae": 2.701511,
+            "bias": -1.822248,
+            "rmse": 3.410711
+          },
+          "seedDifference": 1.679549
+        },
+        "flank": {
+          "n": 66,
+          "measured": 8.310606,
+          "baseline": {
+            "n": 66,
+            "mae": 5.772279,
+            "bias": 5.640905,
+            "rmse": 6.040215
+          },
+          "transport": {
+            "n": 66,
+            "mae": 1.948974,
+            "bias": -1.681621,
+            "rmse": 2.754737
+          },
+          "constant": {
+            "n": 66,
+            "mae": 3.466283,
+            "bias": 3.466283,
+            "rmse": 3.811586
+          },
+          "repeat": {
+            "n": 66,
+            "mae": 2.005497,
+            "bias": -1.36212,
+            "rmse": 2.552288
+          },
+          "seedDifference": 1.623152
+        },
+        "interior": {
+          "n": 190,
+          "measured": 11.234211,
+          "baseline": {
+            "n": 190,
+            "mae": 4.576716,
+            "bias": 4.442256,
+            "rmse": 4.962717
+          },
+          "transport": {
+            "n": 190,
+            "mae": 1.955387,
+            "bias": -1.556994,
+            "rmse": 2.83534
+          },
+          "constant": {
+            "n": 190,
+            "mae": 2.079478,
+            "bias": 0.542678,
+            "rmse": 2.561869
+          },
+          "repeat": {
+            "n": 190,
+            "mae": 2.221317,
+            "bias": -1.537155,
+            "rmse": 2.854551
+          },
+          "seedDifference": 1.640989
+        }
+      },
+      "t20": {
+        "available": 226,
+        "oldSupport": 224,
+        "newSupport": 224,
+        "all": {
+          "n": 222,
+          "measured": 1.351757,
+          "baseline": {
+            "n": 222,
+            "mae": 0.655674,
+            "bias": -0.648112,
+            "rmse": 0.679388
+          },
+          "transport": {
+            "n": 222,
+            "mae": 0.336952,
+            "bias": -0.138398,
+            "rmse": 0.786595
+          },
+          "constant": {
+            "n": 222,
+            "mae": 0.139159,
+            "bias": 0.000633,
+            "rmse": 0.175349
+          },
+          "repeat": {
+            "n": 218,
+            "mae": 0.224537,
+            "bias": -0.08332,
+            "rmse": 0.368333
+          },
+          "seedDifference": 0.30536
+        },
+        "centre": {
+          "n": 90,
+          "measured": 1.229222,
+          "baseline": {
+            "n": 90,
+            "mae": 0.633974,
+            "bias": -0.631832,
+            "rmse": 0.650431
+          },
+          "transport": {
+            "n": 90,
+            "mae": 0.325247,
+            "bias": -0.175659,
+            "rmse": 0.556437
+          },
+          "constant": {
+            "n": 90,
+            "mae": 0.123167,
+            "bias": 0.123167,
+            "rmse": 0.153701
+          },
+          "repeat": {
+            "n": 89,
+            "mae": 0.232489,
+            "bias": -0.194563,
+            "rmse": 0.261784
+          },
+          "seedDifference": 0.217132
+        },
+        "flank": {
+          "n": 65,
+          "measured": 1.562154,
+          "baseline": {
+            "n": 65,
+            "mae": 0.805969,
+            "bias": -0.785982,
+            "rmse": 0.81735
+          },
+          "transport": {
+            "n": 65,
+            "mae": 0.424028,
+            "bias": -0.091227,
+            "rmse": 1.252328
+          },
+          "constant": {
+            "n": 65,
+            "mae": 0.21337,
+            "bias": -0.209764,
+            "rmse": 0.241284
+          },
+          "repeat": {
+            "n": 64,
+            "mae": 0.255346,
+            "bias": 0.054175,
+            "rmse": 0.561436
+          },
+          "seedDifference": 0.500376
+        },
+        "interior": {
+          "n": 221,
+          "measured": 1.349774,
+          "baseline": {
+            "n": 221,
+            "mae": 0.654013,
+            "bias": -0.646417,
+            "rmse": 0.67744
+          },
+          "transport": {
+            "n": 221,
+            "mae": 0.336323,
+            "bias": -0.13687,
+            "rmse": 0.787722
+          },
+          "constant": {
+            "n": 221,
+            "mae": 0.137809,
+            "bias": 0.002616,
+            "rmse": 0.173263
+          },
+          "repeat": {
+            "n": 217,
+            "mae": 0.224994,
+            "bias": -0.083126,
+            "rmse": 0.369082
+          },
+          "seedDifference": 0.305151
+        }
+      }
+    }
+  },
+  "s2": {
+    "S": [
+      -5.75,
+      1.5,
+      3.55
+    ],
+    "totals": {
+      "c80": {
+        "available": 228,
+        "oldSupport": 228,
+        "newSupport": 228,
+        "all": {
+          "n": 228,
+          "measured": 11.099211,
+          "baseline": {
+            "n": 228,
+            "mae": 5.083887,
+            "bias": 4.826355,
+            "rmse": 5.638364
+          },
+          "transport": {
+            "n": 228,
+            "mae": 2.225458,
+            "bias": -0.55934,
+            "rmse": 2.913471
+          },
+          "constant": {
+            "n": 228,
+            "mae": 2.235741,
+            "bias": 0.677678,
+            "rmse": 2.930407
+          },
+          "repeat": {
+            "n": 228,
+            "mae": 2.290879,
+            "bias": -0.306393,
+            "rmse": 3.00324
+          },
+          "seedDifference": 1.698973
+        },
+        "centre": {
+          "n": 92,
+          "measured": 12.891196,
+          "baseline": {
+            "n": 92,
+            "mae": 4.517887,
+            "bias": 4.006737,
+            "rmse": 4.944682
+          },
+          "transport": {
+            "n": 92,
+            "mae": 2.508657,
+            "bias": -1.039736,
+            "rmse": 3.382991
+          },
+          "constant": {
+            "n": 92,
+            "mae": 1.297804,
+            "bias": -1.114307,
+            "rmse": 1.561907
+          },
+          "repeat": {
+            "n": 92,
+            "mae": 2.283372,
+            "bias": -0.185963,
+            "rmse": 3.129874
+          },
+          "seedDifference": 2.016023
+        },
+        "flank": {
+          "n": 68,
+          "measured": 7.397059,
+          "baseline": {
+            "n": 68,
+            "mae": 7.17825,
+            "bias": 7.17825,
+            "rmse": 7.415647
+          },
+          "transport": {
+            "n": 68,
+            "mae": 1.817751,
+            "bias": 1.007181,
+            "rmse": 2.315599
+          },
+          "constant": {
+            "n": 68,
+            "mae": 4.37983,
+            "bias": 4.37983,
+            "rmse": 4.728895
+          },
+          "repeat": {
+            "n": 68,
+            "mae": 1.957173,
+            "bias": 0.794414,
+            "rmse": 2.496857
+          },
+          "seedDifference": 1.487918
+        },
+        "interior": {
+          "n": 228,
+          "measured": 11.099211,
+          "baseline": {
+            "n": 228,
+            "mae": 5.083887,
+            "bias": 4.826355,
+            "rmse": 5.638364
+          },
+          "transport": {
+            "n": 228,
+            "mae": 2.225458,
+            "bias": -0.55934,
+            "rmse": 2.913471
+          },
+          "constant": {
+            "n": 228,
+            "mae": 2.235741,
+            "bias": 0.677678,
+            "rmse": 2.930407
+          },
+          "repeat": {
+            "n": 228,
+            "mae": 2.290879,
+            "bias": -0.306393,
+            "rmse": 3.00324
+          },
+          "seedDifference": 1.698973
+        }
+      },
+      "t20": {
+        "available": 228,
+        "oldSupport": 223,
+        "newSupport": 225,
+        "all": {
+          "n": 220,
+          "measured": 1.201409,
+          "baseline": {
+            "n": 220,
+            "mae": 0.510787,
+            "bias": -0.493512,
+            "rmse": 0.55611
+          },
+          "transport": {
+            "n": 220,
+            "mae": 0.342924,
+            "bias": 0.040916,
+            "rmse": 0.447725
+          },
+          "constant": {
+            "n": 220,
+            "mae": 0.158633,
+            "bias": 0.15098,
+            "rmse": 0.191814
+          },
+          "repeat": {
+            "n": 215,
+            "mae": 0.251639,
+            "bias": -0.150156,
+            "rmse": 0.307017
+          },
+          "seedDifference": 0.314496
+        },
+        "centre": {
+          "n": 89,
+          "measured": 1.186742,
+          "baseline": {
+            "n": 89,
+            "mae": 0.627319,
+            "bias": -0.587929,
+            "rmse": 0.649956
+          },
+          "transport": {
+            "n": 89,
+            "mae": 0.340182,
+            "bias": -0.211137,
+            "rmse": 0.382667
+          },
+          "constant": {
+            "n": 89,
+            "mae": 0.165648,
+            "bias": 0.165648,
+            "rmse": 0.193386
+          },
+          "repeat": {
+            "n": 87,
+            "mae": 0.335485,
+            "bias": -0.287267,
+            "rmse": 0.369075
+          },
+          "seedDifference": 0.215779
+        },
+        "flank": {
+          "n": 66,
+          "measured": 1.224091,
+          "baseline": {
+            "n": 66,
+            "mae": 0.37463,
+            "bias": -0.370161,
+            "rmse": 0.440842
+          },
+          "transport": {
+            "n": 66,
+            "mae": 0.356649,
+            "bias": 0.310308,
+            "rmse": 0.478746
+          },
+          "constant": {
+            "n": 66,
+            "mae": 0.130881,
+            "bias": 0.128298,
+            "rmse": 0.159687
+          },
+          "repeat": {
+            "n": 65,
+            "mae": 0.183452,
+            "bias": -0.010568,
+            "rmse": 0.237884
+          },
+          "seedDifference": 0.359736
+        },
+        "interior": {
+          "n": 220,
+          "measured": 1.201409,
+          "baseline": {
+            "n": 220,
+            "mae": 0.510787,
+            "bias": -0.493512,
+            "rmse": 0.55611
+          },
+          "transport": {
+            "n": 220,
+            "mae": 0.342924,
+            "bias": 0.040916,
+            "rmse": 0.447725
+          },
+          "constant": {
+            "n": 220,
+            "mae": 0.158633,
+            "bias": 0.15098,
+            "rmse": 0.191814
+          },
+          "repeat": {
+            "n": 215,
+            "mae": 0.251639,
+            "bias": -0.150156,
+            "rmse": 0.307017
+          },
+          "seedDifference": 0.314496
+        }
+      }
+    }
+  }
+}

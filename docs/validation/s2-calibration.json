@@ -1,0 +1,4444 @@
+{
+  "config": {
+    "id": "epidaurus",
+    "campaign": "s2",
+    "probe": 0,
+    "temp": 14,
+    "rh": 86,
+    "sampling": "calibrated"
+  },
+  "rows": [
+    {
+      "point": 1,
+      "radius": 15,
+      "degrees": -99,
+      "raw": 1.189539,
+      "target": 1.28,
+      "radii": [
+        22
+      ],
+      "beta": 0.762207,
+      "t20": 1.279966,
+      "c80": 13.018576,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.164942,
+      "transfer": 1.439963
+    },
+    {
+      "point": 2,
+      "radius": 15,
+      "degrees": -81,
+      "raw": 1.075237,
+      "target": 1.21,
+      "radii": [
+        22
+      ],
+      "beta": 1.546875,
+      "t20": 1.209999,
+      "c80": 11.785879,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.180859,
+      "transfer": 1.610056
+    },
+    {
+      "point": 3,
+      "radius": 15,
+      "degrees": -63,
+      "raw": 1.043905,
+      "target": 1.25,
+      "radii": [
+        22
+      ],
+      "beta": 2.012695,
+      "t20": 1.250093,
+      "c80": 11.095024,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.061407,
+      "transfer": 1.210011
+    },
+    {
+      "point": 4,
+      "radius": 15,
+      "degrees": -45,
+      "raw": 1.108799,
+      "target": 0.98,
+      "radii": [
+        22
+      ],
+      "beta": -1.879883,
+      "t20": 0.979991,
+      "c80": 11.089625,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.048684,
+      "transfer": 1.189413
+    },
+    {
+      "point": 5,
+      "radius": 15,
+      "degrees": -27,
+      "raw": 1.06693,
+      "target": 0.95,
+      "radii": [
+        22
+      ],
+      "beta": -2.956055,
+      "t20": 0.950023,
+      "c80": 11.62899,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.951032,
+      "transfer": 1.110017
+    },
+    {
+      "point": 6,
+      "radius": 15,
+      "degrees": -9,
+      "raw": 1.075088,
+      "target": 1.03,
+      "radii": [
+        22
+      ],
+      "beta": -0.708984,
+      "t20": 1.030016,
+      "c80": 10.259772,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.974873,
+      "transfer": 1.089996
+    },
+    {
+      "point": 7,
+      "radius": 15,
+      "degrees": 9,
+      "raw": 1.064341,
+      "target": 1.01,
+      "radii": [
+        22
+      ],
+      "beta": -0.587891,
+      "t20": 1.010008,
+      "c80": 9.707223,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.015638,
+      "transfer": 1.06
+    },
+    {
+      "point": 8,
+      "radius": 15,
+      "degrees": 27,
+      "raw": 1.098774,
+      "target": 1.02,
+      "radii": [
+        22
+      ],
+      "beta": -0.61084,
+      "t20": 1.020018,
+      "c80": 9.672203,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.988583,
+      "transfer": 1.059945
+    },
+    {
+      "point": 9,
+      "radius": 15,
+      "degrees": 45,
+      "raw": 1.213285,
+      "target": 1.01,
+      "radii": [
+        22
+      ],
+      "beta": -1.214355,
+      "t20": 1.010009,
+      "c80": 10.182992,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.953303,
+      "transfer": 1.20999
+    },
+    {
+      "point": 10,
+      "radius": 15,
+      "degrees": 63,
+      "raw": 1.069252,
+      "target": 0.95,
+      "radii": [
+        22
+      ],
+      "beta": -0.748535,
+      "t20": 0.949945,
+      "c80": 10.077776,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.08774,
+      "transfer": 1.329975
+    },
+    {
+      "point": 11,
+      "radius": 15,
+      "degrees": 81,
+      "raw": 1.030119,
+      "target": 1.01,
+      "radii": [
+        22
+      ],
+      "beta": -0.158203,
+      "t20": 1.010018,
+      "c80": 9.860527,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.084126,
+      "transfer": 1.509961
+    },
+    {
+      "point": 12,
+      "radius": 15,
+      "degrees": 99,
+      "raw": 1.042459,
+      "target": 1.2,
+      "radii": [
+        22
+      ],
+      "beta": 0.913574,
+      "t20": 1.199782,
+      "c80": 8.742413,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.103222,
+      "transfer": 1.329867
+    },
+    {
+      "point": 13,
+      "radius": 18.5,
+      "degrees": -99,
+      "raw": 1.190494,
+      "target": 1.3,
+      "radii": [
+        25.5
+      ],
+      "beta": 1.092773,
+      "t20": 1.299998,
+      "c80": 11.939838,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.19649,
+      "transfer": 1.459992
+    },
+    {
+      "point": 14,
+      "radius": 18.5,
+      "degrees": -81,
+      "raw": 1.117965,
+      "target": 1.25,
+      "radii": [
+        25.5
+      ],
+      "beta": 1.455078,
+      "t20": 1.25,
+      "c80": 11.383781,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.199069,
+      "transfer": 1.719981
+    },
+    {
+      "point": 15,
+      "radius": 18.5,
+      "degrees": -63,
+      "raw": 1.092627,
+      "target": 1.3,
+      "radii": [
+        25.5
+      ],
+      "beta": 1.947266,
+      "t20": 1.300016,
+      "c80": 11.037705,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.059607,
+      "transfer": 1.210008
+    },
+    {
+      "point": 16,
+      "radius": 18.5,
+      "degrees": -45,
+      "raw": 0.924174,
+      "target": 1.05,
+      "radii": [
+        25.5
+      ],
+      "beta": 1,
+      "t20": 1.04927,
+      "c80": 11.188117,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.06336,
+      "transfer": 1.209978
+    },
+    {
+      "point": 17,
+      "radius": 18.5,
+      "degrees": -27,
+      "raw": 0.949007,
+      "target": 1.05,
+      "radii": [
+        25.5
+      ],
+      "beta": 1.105957,
+      "t20": 1.049987,
+      "c80": 11.52229,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.946491,
+      "transfer": 1.180009
+    },
+    {
+      "point": 18,
+      "radius": 18.5,
+      "degrees": -9,
+      "raw": 0.883106,
+      "target": 1.07,
+      "radii": [
+        25.5
+      ],
+      "beta": 1.90332,
+      "t20": 1.06999,
+      "c80": 10.838041,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.981865,
+      "transfer": 1.120024
+    },
+    {
+      "point": 19,
+      "radius": 18.5,
+      "degrees": 9,
+      "raw": 0.926411,
+      "target": 1.14,
+      "radii": [
+        25.5
+      ],
+      "beta": 1.899414,
+      "t20": 1.140013,
+      "c80": 11.497578,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.029001,
+      "transfer": 1.08002
+    },
+    {
+      "point": 20,
+      "radius": 18.5,
+      "degrees": 27,
+      "raw": 1.078996,
+      "target": 1.06,
+      "radii": [
+        25.5
+      ],
+      "beta": -0.206055,
+      "t20": 1.060005,
+      "c80": 11.693487,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.990365,
+      "transfer": 1.189984
+    },
+    {
+      "point": 21,
+      "radius": 18.5,
+      "degrees": 45,
+      "raw": 1.024697,
+      "target": 1.06,
+      "radii": [
+        25.5
+      ],
+      "beta": 0.42627,
+      "t20": 1.059999,
+      "c80": 10.941852,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.952296,
+      "transfer": 1.199929
+    },
+    {
+      "point": 22,
+      "radius": 18.5,
+      "degrees": 63,
+      "raw": 0.980516,
+      "target": 1.01,
+      "radii": [
+        25.5
+      ],
+      "beta": 0.191406,
+      "t20": 1.00988,
+      "c80": 10.846361,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.084385,
+      "transfer": 1.320233
+    },
+    {
+      "point": 23,
+      "radius": 18.5,
+      "degrees": 81,
+      "raw": 0.991633,
+      "target": 0.98,
+      "radii": [
+        25.5
+      ],
+      "beta": -0.070801,
+      "t20": 0.979977,
+      "c80": 9.862169,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.078796,
+      "transfer": 1.499934
+    },
+    {
+      "point": 24,
+      "radius": 18.5,
+      "degrees": 99,
+      "raw": 1.073081,
+      "target": 1.3,
+      "radii": [
+        25.5
+      ],
+      "beta": 1.554199,
+      "t20": 1.299989,
+      "c80": 8.434868,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.096931,
+      "transfer": 1.289993
+    },
+    {
+      "point": 25,
+      "radius": 22,
+      "degrees": -99,
+      "raw": 1.297882,
+      "target": 1.265,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": -0.367188,
+      "t20": 1.265012,
+      "c80": 10.552063,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.20688,
+      "transfer": 1.375006
+    },
+    {
+      "point": 26,
+      "radius": 22,
+      "degrees": -81,
+      "raw": 1.107367,
+      "target": 1.205,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 1.154785,
+      "t20": 1.204979,
+      "c80": 9.271852,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.255481,
+      "transfer": 1.569943
+    },
+    {
+      "point": 27,
+      "radius": 22,
+      "degrees": -63,
+      "raw": 1.06226,
+      "target": 1.21,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 1.572266,
+      "t20": 1.210018,
+      "c80": 10.558921,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.075956,
+      "transfer": 1.21502
+    },
+    {
+      "point": 28,
+      "radius": 22,
+      "degrees": -45,
+      "raw": 1.035867,
+      "target": 1.055,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 0.30127,
+      "t20": 1.054995,
+      "c80": 11.168099,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.100013,
+      "transfer": 1.129974
+    },
+    {
+      "point": 29,
+      "radius": 22,
+      "degrees": -27,
+      "raw": 0.886086,
+      "target": 1.025,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 1.862793,
+      "t20": 1.024975,
+      "c80": 11.537156,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.971615,
+      "transfer": 1.139969
+    },
+    {
+      "point": 30,
+      "radius": 22,
+      "degrees": -9,
+      "raw": 0.912522,
+      "target": 1.055,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 1.324219,
+      "t20": 1.055018,
+      "c80": 11.140743,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.98605,
+      "transfer": 1.079998
+    },
+    {
+      "point": 31,
+      "radius": 22,
+      "degrees": 9,
+      "raw": 0.926103,
+      "target": 1.07,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 0.859863,
+      "t20": 1.070184,
+      "c80": 12.255371,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.032707,
+      "transfer": 1.039911
+    },
+    {
+      "point": 32,
+      "radius": 22,
+      "degrees": 27,
+      "raw": 0.891742,
+      "target": 1.075,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 1.034668,
+      "t20": 1.075065,
+      "c80": 11.43919,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.002814,
+      "transfer": 1.054909
+    },
+    {
+      "point": 33,
+      "radius": 22,
+      "degrees": 45,
+      "raw": 1.001895,
+      "target": 1.045,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 0.541504,
+      "t20": 1.045002,
+      "c80": 11.949208,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 0.968334,
+      "transfer": 1.114812
+    },
+    {
+      "point": 34,
+      "radius": 22,
+      "degrees": 63,
+      "raw": 0.954201,
+      "target": 0.96,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 0.061523,
+      "t20": 0.959933,
+      "c80": 11.226052,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.040746,
+      "transfer": 1.305281
+    },
+    {
+      "point": 35,
+      "radius": 22,
+      "degrees": 81,
+      "raw": 0.94048,
+      "target": 1.085,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 0.814941,
+      "t20": 1.084741,
+      "c80": 9.707688,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.070319,
+      "transfer": 1.58024
+    },
+    {
+      "point": 36,
+      "radius": 22,
+      "degrees": 99,
+      "raw": 1.074989,
+      "target": 1.27,
+      "radii": [
+        15,
+        29
+      ],
+      "beta": 1.64209,
+      "t20": 1.269991,
+      "c80": 8.426534,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.067678,
+      "transfer": 1.409995
+    },
+    {
+      "point": 37,
+      "radius": 25.5,
+      "degrees": -99,
+      "raw": 1.279332,
+      "target": 1.285,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 0.058594,
+      "t20": 1.284986,
+      "c80": 9.293038,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.228799,
+      "transfer": 1.384995
+    },
+    {
+      "point": 38,
+      "radius": 25.5,
+      "degrees": -81,
+      "raw": 1.116663,
+      "target": 1.22,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 1.102539,
+      "t20": 1.220019,
+      "c80": 8.773083,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.28299,
+      "transfer": 1.559991
+    },
+    {
+      "point": 39,
+      "radius": 25.5,
+      "degrees": -63,
+      "raw": 1.009352,
+      "target": 1.29,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 2.202148,
+      "t20": 1.289954,
+      "c80": 9.60707,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.123218,
+      "transfer": 1.225053
+    },
+    {
+      "point": 40,
+      "radius": 25.5,
+      "degrees": -45,
+      "raw": 1.051757,
+      "target": 1.04,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": -0.172363,
+      "t20": 1.040005,
+      "c80": 11.351866,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.138497,
+      "transfer": 1.144995
+    },
+    {
+      "point": 41,
+      "radius": 25.5,
+      "degrees": -27,
+      "raw": 0.892582,
+      "target": 1.06,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 2.162109,
+      "t20": 1.059997,
+      "c80": 10.868155,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.033231,
+      "transfer": 1.154901
+    },
+    {
+      "point": 42,
+      "radius": 25.5,
+      "degrees": -9,
+      "raw": 0.873137,
+      "target": 1.01,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 2.018555,
+      "t20": 1.009986,
+      "c80": 10.932969,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.012417,
+      "transfer": 1.119941
+    },
+    {
+      "point": 43,
+      "radius": 25.5,
+      "degrees": 9,
+      "raw": 0.879611,
+      "target": 1.085,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 1.070313,
+      "t20": 1.084745,
+      "c80": 11.774801,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.06236,
+      "transfer": 1.099969
+    },
+    {
+      "point": 44,
+      "radius": 25.5,
+      "degrees": 27,
+      "raw": 0.885047,
+      "target": 1.05,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 0.72998,
+      "t20": 1.049916,
+      "c80": 10.932981,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.056426,
+      "transfer": 1.110121
+    },
+    {
+      "point": 45,
+      "radius": 25.5,
+      "degrees": 45,
+      "raw": 0.928781,
+      "target": 1.075,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 1.438477,
+      "t20": 1.074898,
+      "c80": 11.941072,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.010662,
+      "transfer": 1.155022
+    },
+    {
+      "point": 46,
+      "radius": 25.5,
+      "degrees": 63,
+      "raw": 0.936521,
+      "target": 0.935,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": -0.018066,
+      "t20": 0.935053,
+      "c80": 11.092312,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.01515,
+      "transfer": 1.34999
+    },
+    {
+      "point": 47,
+      "radius": 25.5,
+      "degrees": 81,
+      "raw": 0.942773,
+      "target": 1.09,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 0.733398,
+      "t20": 1.089824,
+      "c80": 9.542655,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.116098,
+      "transfer": 1.565026
+    },
+    {
+      "point": 48,
+      "radius": 25.5,
+      "degrees": 99,
+      "raw": 1.081603,
+      "target": 1.28,
+      "radii": [
+        18.5,
+        32.5
+      ],
+      "beta": 1.666016,
+      "t20": 1.279974,
+      "c80": 8.645728,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.026865,
+      "transfer": 1.359989
+    },
+    {
+      "point": 49,
+      "radius": 29,
+      "degrees": -99,
+      "raw": 1.308865,
+      "target": 1.295,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": -0.132813,
+      "t20": 1.295018,
+      "c80": 8.977228,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.239305,
+      "transfer": 1.410012
+    },
+    {
+      "point": 50,
+      "radius": 29,
+      "degrees": -81,
+      "raw": 1.187362,
+      "target": 1.245,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 0.583496,
+      "t20": 1.245028,
+      "c80": 8.399242,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.315214,
+      "transfer": 1.660068
+    },
+    {
+      "point": 51,
+      "radius": 29,
+      "degrees": -63,
+      "raw": 1.187196,
+      "target": 1.3,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 1.165527,
+      "t20": 1.299964,
+      "c80": 10.309056,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.172821,
+      "transfer": 1.240009
+    },
+    {
+      "point": 52,
+      "radius": 29,
+      "degrees": -45,
+      "raw": 1.072003,
+      "target": 1.115,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 0.714844,
+      "t20": 1.114993,
+      "c80": 11.018447,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.195275,
+      "transfer": 1.224978
+    },
+    {
+      "point": 53,
+      "radius": 29,
+      "degrees": -27,
+      "raw": 0.935788,
+      "target": 1.055,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 2.027344,
+      "t20": 1.055019,
+      "c80": 10.737476,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.105505,
+      "transfer": 1.174965
+    },
+    {
+      "point": 54,
+      "radius": 29,
+      "degrees": -9,
+      "raw": 0.875382,
+      "target": 1.09,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 3.084961,
+      "t20": 1.089979,
+      "c80": 10.559581,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.054899,
+      "transfer": 1.144962
+    },
+    {
+      "point": 55,
+      "radius": 29,
+      "degrees": 9,
+      "raw": 0.865845,
+      "target": 1.115,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 3.143555,
+      "t20": 1.114962,
+      "c80": 12.703629,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.074463,
+      "transfer": 1.124845
+    },
+    {
+      "point": 56,
+      "radius": 29,
+      "degrees": 27,
+      "raw": 0.951162,
+      "target": 1.08,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 1.273438,
+      "t20": 1.079915,
+      "c80": 12.032096,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.115227,
+      "transfer": 1.150183
+    },
+    {
+      "point": 57,
+      "radius": 29,
+      "degrees": 45,
+      "raw": 0.922638,
+      "target": 1.075,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 1.595215,
+      "t20": 1.075109,
+      "c80": 12.483647,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.057811,
+      "transfer": 1.254984
+    },
+    {
+      "point": 58,
+      "radius": 29,
+      "degrees": 63,
+      "raw": 0.892452,
+      "target": 1.05,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 1.172363,
+      "t20": 1.049717,
+      "c80": 10.768631,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.027371,
+      "transfer": 1.395017
+    },
+    {
+      "point": 59,
+      "radius": 29,
+      "degrees": 81,
+      "raw": 1.016379,
+      "target": 1.04,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 0.095703,
+      "t20": 1.040031,
+      "c80": 9.501149,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.144747,
+      "transfer": 1.554925
+    },
+    {
+      "point": 60,
+      "radius": 29,
+      "degrees": 99,
+      "raw": 1.160512,
+      "target": 1.235,
+      "radii": [
+        22,
+        36
+      ],
+      "beta": 0.693359,
+      "t20": 1.235009,
+      "c80": 8.277934,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.008404,
+      "transfer": 1.41003
+    },
+    {
+      "point": 61,
+      "radius": 32.5,
+      "degrees": -99,
+      "raw": 1.436723,
+      "target": 1.305,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": -1.213867,
+      "t20": 1.305019,
+      "c80": 8.315483,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.254027,
+      "transfer": 1.464979
+    },
+    {
+      "point": 62,
+      "radius": 32.5,
+      "degrees": -81,
+      "raw": 1.222907,
+      "target": 1.27,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 0.467773,
+      "t20": 1.269999,
+      "c80": 8.576678,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.329641,
+      "transfer": 1.715009
+    },
+    {
+      "point": 63,
+      "radius": 32.5,
+      "degrees": -63,
+      "raw": 1.141955,
+      "target": 1.295,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 1.240234,
+      "t20": 1.295013,
+      "c80": 9.813372,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.200047,
+      "transfer": 1.250154
+    },
+    {
+      "point": 64,
+      "radius": 32.5,
+      "degrees": -45,
+      "raw": 1.018079,
+      "target": 1.15,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 1.849609,
+      "t20": 1.150007,
+      "c80": 11.462802,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.23255,
+      "transfer": 1.244966
+    },
+    {
+      "point": 65,
+      "radius": 32.5,
+      "degrees": -27,
+      "raw": 0.946769,
+      "target": 1.135,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 2.044922,
+      "t20": 1.134984,
+      "c80": 10.757266,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.132444,
+      "transfer": 1.219983
+    },
+    {
+      "point": 66,
+      "radius": 32.5,
+      "degrees": -9,
+      "raw": 0.849798,
+      "target": 1.12,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 2.594727,
+      "t20": 1.120179,
+      "c80": 11.898631,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.105562,
+      "transfer": 1.164995
+    },
+    {
+      "point": 67,
+      "radius": 32.5,
+      "degrees": 9,
+      "raw": 0.787161,
+      "target": 1.17,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 2.884766,
+      "t20": 1.170316,
+      "c80": 12.708854,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.100087,
+      "transfer": 1.134995
+    },
+    {
+      "point": 68,
+      "radius": 32.5,
+      "degrees": 27,
+      "raw": 0.859872,
+      "target": 1.125,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 2.40918,
+      "t20": 1.125049,
+      "c80": 12.797899,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.147615,
+      "transfer": 1.225021
+    },
+    {
+      "point": 69,
+      "radius": 32.5,
+      "degrees": 45,
+      "raw": 0.967278,
+      "target": 1.125,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 1.230469,
+      "t20": 1.125007,
+      "c80": 12.391461,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.057412,
+      "transfer": 1.244825
+    },
+    {
+      "point": 70,
+      "radius": 32.5,
+      "degrees": 63,
+      "raw": 1.018623,
+      "target": 1.04,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 0.288574,
+      "t20": 1.040017,
+      "c80": 11.533018,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.062651,
+      "transfer": 1.389975
+    },
+    {
+      "point": 71,
+      "radius": 32.5,
+      "degrees": 81,
+      "raw": 1.072386,
+      "target": 1.025,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": -0.249512,
+      "t20": 1.024995,
+      "c80": 9.468459,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.142626,
+      "transfer": 1.624844
+    },
+    {
+      "point": 72,
+      "radius": 32.5,
+      "degrees": 99,
+      "raw": 1.173975,
+      "target": 1.365,
+      "radii": [
+        25.5,
+        39.5
+      ],
+      "beta": 1.456543,
+      "t20": 1.365011,
+      "c80": 8.289124,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.025316,
+      "transfer": 1.384996
+    },
+    {
+      "point": 73,
+      "radius": 36,
+      "degrees": -99,
+      "raw": 1.467367,
+      "target": 1.3,
+      "radii": [
+        29
+      ],
+      "beta": -1.985352,
+      "t20": 1.300021,
+      "c80": 8.041642,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.272706,
+      "transfer": 1.390021
+    },
+    {
+      "point": 74,
+      "radius": 36,
+      "degrees": -81,
+      "raw": 1.299401,
+      "target": 1.25,
+      "radii": [
+        29
+      ],
+      "beta": -0.543457,
+      "t20": 1.249977,
+      "c80": 7.759486,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.330013,
+      "transfer": 1.630068
+    },
+    {
+      "point": 75,
+      "radius": 36,
+      "degrees": -63,
+      "raw": 1.04407,
+      "target": 1.36,
+      "radii": [
+        29
+      ],
+      "beta": 2.952148,
+      "t20": 1.359962,
+      "c80": 7.881425,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.234898,
+      "transfer": 1.229968
+    },
+    {
+      "point": 76,
+      "radius": 36,
+      "degrees": -45,
+      "raw": 1.104699,
+      "target": 1.14,
+      "radii": [
+        29
+      ],
+      "beta": 0.484863,
+      "t20": 1.139989,
+      "c80": 9.338415,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.252476,
+      "transfer": 1.219983
+    },
+    {
+      "point": 77,
+      "radius": 36,
+      "degrees": -27,
+      "raw": 1.002977,
+      "target": 1.07,
+      "radii": [
+        29
+      ],
+      "beta": 0.828125,
+      "t20": 1.069997,
+      "c80": 11.111518,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.157483,
+      "transfer": 1.210018
+    },
+    {
+      "point": 78,
+      "radius": 36,
+      "degrees": -9,
+      "raw": 0.948099,
+      "target": 1.16,
+      "radii": [
+        29
+      ],
+      "beta": 1.224121,
+      "t20": 1.159939,
+      "c80": 11.321351,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.152201,
+      "transfer": 1.120001
+    },
+    {
+      "point": 79,
+      "radius": 36,
+      "degrees": 9,
+      "raw": 0.867335,
+      "target": 1.2,
+      "radii": [
+        29
+      ],
+      "beta": 3.197266,
+      "t20": 1.200001,
+      "c80": 12.166518,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.128812,
+      "transfer": 1.089991
+    },
+    {
+      "point": 80,
+      "radius": 36,
+      "degrees": 27,
+      "raw": 0.896644,
+      "target": 1.14,
+      "radii": [
+        29
+      ],
+      "beta": 2.954102,
+      "t20": 1.139965,
+      "c80": 12.196546,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.172514,
+      "transfer": 1.139965
+    },
+    {
+      "point": 81,
+      "radius": 36,
+      "degrees": 45,
+      "raw": 1.152125,
+      "target": 1.06,
+      "radii": [
+        29
+      ],
+      "beta": -1.785156,
+      "t20": 1.060014,
+      "c80": 11.822123,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.089977,
+      "transfer": 1.200008
+    },
+    {
+      "point": 82,
+      "radius": 36,
+      "degrees": 63,
+      "raw": 1.119363,
+      "target": 1.02,
+      "radii": [
+        29
+      ],
+      "beta": -0.399902,
+      "t20": 1.019874,
+      "c80": 10.650284,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.097661,
+      "transfer": 1.319979
+    },
+    {
+      "point": 83,
+      "radius": 36,
+      "degrees": 81,
+      "raw": 1.423338,
+      "target": 1.01,
+      "radii": [
+        29
+      ],
+      "beta": -2.042969,
+      "t20": 1.010118,
+      "c80": 8.21951,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.180205,
+      "transfer": 1.569958
+    },
+    {
+      "point": 84,
+      "radius": 36,
+      "degrees": 99,
+      "raw": 1.177207,
+      "target": 1.25,
+      "radii": [
+        29
+      ],
+      "beta": 0.543945,
+      "t20": 1.250007,
+      "c80": 6.896479,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.08613,
+      "transfer": 1.360024
+    },
+    {
+      "point": 85,
+      "radius": 39.5,
+      "degrees": -99,
+      "raw": 1.420134,
+      "target": 1.3,
+      "radii": [
+        32.5
+      ],
+      "beta": -1.464844,
+      "t20": 1.300005,
+      "c80": 7.632406,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.312011,
+      "transfer": 1.390025
+    },
+    {
+      "point": 86,
+      "radius": 39.5,
+      "degrees": -81,
+      "raw": 1.326693,
+      "target": 1.24,
+      "radii": [
+        32.5
+      ],
+      "beta": -1.492676,
+      "t20": 1.24,
+      "c80": 7.369059,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.315007,
+      "transfer": 1.57998
+    },
+    {
+      "point": 87,
+      "radius": 39.5,
+      "degrees": -63,
+      "raw": 1.155866,
+      "target": 1.36,
+      "radii": [
+        32.5
+      ],
+      "beta": 2.34375,
+      "t20": 1.359886,
+      "c80": 8.345125,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.284406,
+      "transfer": 1.260018
+    },
+    {
+      "point": 88,
+      "radius": 39.5,
+      "degrees": -45,
+      "raw": 1.134171,
+      "target": 1.17,
+      "radii": [
+        32.5
+      ],
+      "beta": 0.60498,
+      "t20": 1.169993,
+      "c80": 9.739849,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.296009,
+      "transfer": 1.220015
+    },
+    {
+      "point": 89,
+      "radius": 39.5,
+      "degrees": -27,
+      "raw": 0.993687,
+      "target": 1.14,
+      "radii": [
+        32.5
+      ],
+      "beta": 1.811035,
+      "t20": 1.139994,
+      "c80": 10.459517,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.259664,
+      "transfer": 1.230263
+    },
+    {
+      "point": 90,
+      "radius": 39.5,
+      "degrees": -9,
+      "raw": 0.910821,
+      "target": 1.06,
+      "radii": [
+        32.5
+      ],
+      "beta": 1.600098,
+      "t20": 1.059964,
+      "c80": 11.448203,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.217392,
+      "transfer": 1.190013
+    },
+    {
+      "point": 91,
+      "radius": 39.5,
+      "degrees": 9,
+      "raw": 0.839901,
+      "target": 1.19,
+      "radii": [
+        32.5
+      ],
+      "beta": 3.481445,
+      "t20": 1.190159,
+      "c80": 11.646484,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.176151,
+      "transfer": 1.199671
+    },
+    {
+      "point": 92,
+      "radius": 39.5,
+      "degrees": 27,
+      "raw": 0.802274,
+      "target": 1.06,
+      "radii": [
+        32.5
+      ],
+      "beta": 3.25293,
+      "t20": 1.060026,
+      "c80": 11.381743,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.219861,
+      "transfer": 1.22986
+    },
+    {
+      "point": 93,
+      "radius": 39.5,
+      "degrees": 45,
+      "raw": 0.971908,
+      "target": 1.14,
+      "radii": [
+        32.5
+      ],
+      "beta": 1.106445,
+      "t20": 1.139923,
+      "c80": 11.529299,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.188936,
+      "transfer": 1.249918
+    },
+    {
+      "point": 94,
+      "radius": 39.5,
+      "degrees": 63,
+      "raw": 1.415654,
+      "target": 1.01,
+      "radii": [
+        32.5
+      ],
+      "beta": -1.279785,
+      "t20": 1.009982,
+      "c80": 10.241487,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.146384,
+      "transfer": 1.389997
+    },
+    {
+      "point": 95,
+      "radius": 39.5,
+      "degrees": 81,
+      "raw": 1.638371,
+      "target": 1.04,
+      "radii": [
+        32.5
+      ],
+      "beta": -3.015625,
+      "t20": 1.040115,
+      "c80": 8.528094,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.272215,
+      "transfer": 1.599969,
+      "ears": [
+        1.07706,
+        1.093712
+      ]
+    },
+    {
+      "point": 96,
+      "radius": 39.5,
+      "degrees": 99,
+      "raw": 1.257797,
+      "target": 1.29,
+      "radii": [
+        32.5
+      ],
+      "beta": 0.256348,
+      "t20": 1.290023,
+      "c80": 6.474918,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.159118,
+      "transfer": 1.399988
+    },
+    {
+      "point": 97,
+      "radius": 43,
+      "degrees": -94.5,
+      "raw": 1.42116,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": -3.066406,
+      "t20": 1.199989,
+      "c80": 7.756537,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.322178,
+      "transfer": 1.560026
+    },
+    {
+      "point": 98,
+      "radius": 43,
+      "degrees": -85.5,
+      "raw": 1.330822,
+      "target": 1.31,
+      "radii": [
+        48
+      ],
+      "beta": -0.257813,
+      "t20": 1.310022,
+      "c80": 7.653894,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.236274,
+      "transfer": 1.570013
+    },
+    {
+      "point": 99,
+      "radius": 43,
+      "degrees": -76.5,
+      "raw": 1.281008,
+      "target": 1.29,
+      "radii": [
+        48
+      ],
+      "beta": 0.078125,
+      "t20": 1.290004,
+      "c80": 8.25231,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.412263,
+      "transfer": 1.569998
+    },
+    {
+      "point": 100,
+      "radius": 43,
+      "degrees": -67.5,
+      "raw": 1.237505,
+      "target": 1.54,
+      "radii": [
+        48
+      ],
+      "beta": 2.405273,
+      "t20": 1.540011,
+      "c80": 8.80449,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.277163,
+      "transfer": 1.319997
+    },
+    {
+      "point": 101,
+      "radius": 43,
+      "degrees": -58.5,
+      "raw": 1.212932,
+      "target": 1.39,
+      "radii": [
+        48
+      ],
+      "beta": 2.765625,
+      "t20": 1.39016,
+      "c80": 9.077871,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.310764,
+      "transfer": 1.350006
+    },
+    {
+      "point": 102,
+      "radius": 43,
+      "degrees": -49.5,
+      "raw": 1.083412,
+      "target": 1.39,
+      "radii": [
+        48
+      ],
+      "beta": 3.564453,
+      "t20": 1.390111,
+      "c80": 10.353876,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.358762,
+      "transfer": 1.360189
+    },
+    {
+      "point": 103,
+      "radius": 43,
+      "degrees": -40.5,
+      "raw": 1.013848,
+      "target": 1.32,
+      "radii": [
+        48
+      ],
+      "beta": 3.149414,
+      "t20": 1.319815,
+      "c80": 10.337246,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.239829,
+      "transfer": 1.350204
+    },
+    {
+      "point": 104,
+      "radius": 43,
+      "degrees": -31.5,
+      "raw": 1.023939,
+      "target": 1.29,
+      "radii": [
+        48
+      ],
+      "beta": 2.864258,
+      "t20": 1.289862,
+      "c80": 11.43049,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.296119,
+      "transfer": 1.309851
+    },
+    {
+      "point": 105,
+      "radius": 43,
+      "degrees": -22.5,
+      "raw": 0.884699,
+      "target": 1.33,
+      "radii": [
+        48
+      ],
+      "beta": 3.405273,
+      "t20": 1.329661,
+      "c80": 11.765887,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.208273,
+      "transfer": 1.279723
+    },
+    {
+      "point": 106,
+      "radius": 43,
+      "degrees": -13.5,
+      "raw": 0.852803,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": 3.362305,
+      "t20": 1.20017,
+      "c80": 12.764718,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.255287,
+      "transfer": 1.269899
+    },
+    {
+      "point": 107,
+      "radius": 43,
+      "degrees": -4.5,
+      "raw": 0.895166,
+      "target": 1.22,
+      "radii": [
+        48
+      ],
+      "beta": 3.206055,
+      "t20": 1.219976,
+      "c80": 13.555955,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.269004,
+      "transfer": 1.269905
+    },
+    {
+      "point": 108,
+      "radius": 43,
+      "degrees": 4.5,
+      "raw": 0.836118,
+      "target": 1.31,
+      "radii": [
+        48
+      ],
+      "beta": 3.537109,
+      "t20": 1.310053,
+      "c80": 13.898854,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.199707,
+      "transfer": 1.280167
+    },
+    {
+      "point": 109,
+      "radius": 43,
+      "degrees": 13.5,
+      "raw": 0.821223,
+      "target": 1.24,
+      "radii": [
+        48
+      ],
+      "beta": 3.796875,
+      "t20": 1.239664,
+      "c80": 12.597994,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.188554,
+      "transfer": 1.239664
+    },
+    {
+      "point": 110,
+      "radius": 43,
+      "degrees": 22.5,
+      "raw": 0.745155,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": 4.251953,
+      "t20": 1.199975,
+      "c80": 12.415935,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.230817,
+      "transfer": 1.340156
+    },
+    {
+      "point": 111,
+      "radius": 43,
+      "degrees": 31.5,
+      "raw": 0.804955,
+      "target": 1.24,
+      "radii": [
+        48
+      ],
+      "beta": 4.208984,
+      "t20": 1.2401,
+      "c80": 11.918076,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.201966,
+      "transfer": 1.310026
+    },
+    {
+      "point": 112,
+      "radius": 43,
+      "degrees": 40.5,
+      "raw": 0.788013,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": 3.557617,
+      "t20": 1.200223,
+      "c80": 11.491526,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.234307,
+      "transfer": 1.319891
+    },
+    {
+      "point": 113,
+      "radius": 43,
+      "degrees": 49.5,
+      "raw": 1.004925,
+      "target": 1.19,
+      "radii": [
+        48
+      ],
+      "beta": 1.362305,
+      "t20": 1.189881,
+      "c80": 12.545197,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.143261,
+      "transfer": 1.330041
+    },
+    {
+      "point": 114,
+      "radius": 43,
+      "degrees": 58.5,
+      "raw": 1.190891,
+      "target": 1.21,
+      "radii": [
+        48
+      ],
+      "beta": 0.07666,
+      "t20": 1.210199,
+      "c80": 12.546996,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.183047,
+      "transfer": 1.469964
+    },
+    {
+      "point": 115,
+      "radius": 43,
+      "degrees": 67.5,
+      "raw": 1.403712,
+      "target": 1.17,
+      "radii": [
+        48
+      ],
+      "beta": -0.766113,
+      "t20": 1.170188,
+      "c80": 10.389698,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.122255,
+      "transfer": 1.540016
+    },
+    {
+      "point": 116,
+      "radius": 43,
+      "degrees": 76.5,
+      "raw": 1.547416,
+      "target": 1.18,
+      "radii": [
+        48
+      ],
+      "beta": -1.708496,
+      "t20": 1.179878,
+      "c80": 9.551557,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.167842,
+      "transfer": 1.739807
+    },
+    {
+      "point": 117,
+      "radius": 43,
+      "degrees": 85.5,
+      "raw": 1.430294,
+      "target": 1.19,
+      "radii": [
+        48
+      ],
+      "beta": -1.202148,
+      "t20": 1.19017,
+      "c80": 7.609459,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.358639,
+      "transfer": 1.709983
+    },
+    {
+      "point": 118,
+      "radius": 43,
+      "degrees": 94.5,
+      "raw": 1.313875,
+      "target": 1.32,
+      "radii": [
+        48
+      ],
+      "beta": 0.035645,
+      "t20": 1.320112,
+      "c80": 7.086725,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.198026,
+      "transfer": 1.4999
+    },
+    {
+      "point": 119,
+      "radius": 45.5,
+      "degrees": -94.5,
+      "raw": 1.402794,
+      "target": 1.2,
+      "radii": [
+        50.5
+      ],
+      "beta": -2.414063,
+      "t20": 1.199959,
+      "c80": 7.772574,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.324495,
+      "transfer": 1.610003
+    },
+    {
+      "point": 120,
+      "radius": 45.5,
+      "degrees": -85.5,
+      "raw": 1.338811,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": -0.260742,
+      "t20": 1.310013,
+      "c80": 8.074106,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.216866,
+      "transfer": 1.579962
+    },
+    {
+      "point": 121,
+      "radius": 45.5,
+      "degrees": -76.5,
+      "raw": 1.265538,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": 0.353516,
+      "t20": 1.309972,
+      "c80": 8.09788,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.468054,
+      "transfer": 1.599974
+    },
+    {
+      "point": 122,
+      "radius": 45.5,
+      "degrees": -67.5,
+      "raw": 1.1951,
+      "target": 1.58,
+      "radii": [
+        50.5
+      ],
+      "beta": 2.40332,
+      "t20": 1.580036,
+      "c80": 8.828735,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.282219,
+      "transfer": 1.349987
+    },
+    {
+      "point": 123,
+      "radius": 45.5,
+      "degrees": -58.5,
+      "raw": 1.12816,
+      "target": 1.38,
+      "radii": [
+        50.5
+      ],
+      "beta": 2.643555,
+      "t20": 1.379942,
+      "c80": 9.124709,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.324388,
+      "transfer": 1.350062
+    },
+    {
+      "point": 124,
+      "radius": 45.5,
+      "degrees": -49.5,
+      "raw": 1.082161,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": 2.801758,
+      "t20": 1.310049,
+      "c80": 10.774227,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.374087,
+      "transfer": 1.350011
+    },
+    {
+      "point": 125,
+      "radius": 45.5,
+      "degrees": -40.5,
+      "raw": 1.022013,
+      "target": 1.32,
+      "radii": [
+        50.5
+      ],
+      "beta": 2.835938,
+      "t20": 1.319965,
+      "c80": 11.178756,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.256168,
+      "transfer": 1.309959
+    },
+    {
+      "point": 126,
+      "radius": 45.5,
+      "degrees": -31.5,
+      "raw": 0.93608,
+      "target": 1.29,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.248047,
+      "t20": 1.289943,
+      "c80": 11.89762,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.308853,
+      "transfer": 1.309865
+    },
+    {
+      "point": 127,
+      "radius": 45.5,
+      "degrees": -22.5,
+      "raw": 0.859508,
+      "target": 1.28,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.783203,
+      "t20": 1.280235,
+      "c80": 11.744773,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.220535,
+      "transfer": 1.310189
+    },
+    {
+      "point": 128,
+      "radius": 45.5,
+      "degrees": -13.5,
+      "raw": 0.862805,
+      "target": 1.25,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.885742,
+      "t20": 1.250078,
+      "c80": 13.240703,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.269817,
+      "transfer": 1.330043
+    },
+    {
+      "point": 129,
+      "radius": 45.5,
+      "degrees": -4.5,
+      "raw": 0.852436,
+      "target": 1.25,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.670898,
+      "t20": 1.249992,
+      "c80": 14.026714,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.270768,
+      "transfer": 1.280301
+    },
+    {
+      "point": 130,
+      "radius": 45.5,
+      "degrees": 4.5,
+      "raw": 0.792473,
+      "target": 1.29,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.59375,
+      "t20": 1.290004,
+      "c80": 13.50962,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.200486,
+      "transfer": 1.269979
+    },
+    {
+      "point": 131,
+      "radius": 45.5,
+      "degrees": 13.5,
+      "raw": 0.756996,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": 4.27832,
+      "t20": 1.309778,
+      "c80": 13.428295,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.198665,
+      "transfer": 1.2597
+    },
+    {
+      "point": 132,
+      "radius": 45.5,
+      "degrees": 22.5,
+      "raw": 0.738872,
+      "target": 1.24,
+      "radii": [
+        50.5
+      ],
+      "beta": 5.086914,
+      "t20": 1.239965,
+      "c80": 11.823289,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.250281,
+      "transfer": 1.310309
+    },
+    {
+      "point": 133,
+      "radius": 45.5,
+      "degrees": 31.5,
+      "raw": 0.780656,
+      "target": 1.24,
+      "radii": [
+        50.5
+      ],
+      "beta": 5.06543,
+      "t20": 1.239954,
+      "c80": 11.37244,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.20452,
+      "transfer": 1.309788
+    },
+    {
+      "point": 134,
+      "radius": 45.5,
+      "degrees": 40.5,
+      "raw": 0.847505,
+      "target": 1.21,
+      "radii": [
+        50.5
+      ],
+      "beta": 4,
+      "t20": 1.20972,
+      "c80": 12.768018,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.243292,
+      "transfer": 1.329966
+    },
+    {
+      "point": 135,
+      "radius": 45.5,
+      "degrees": 49.5,
+      "raw": 1.035471,
+      "target": 1.2,
+      "radii": [
+        50.5
+      ],
+      "beta": 1.850098,
+      "t20": 1.199997,
+      "c80": 12.39367,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.176101,
+      "transfer": 1.310224
+    },
+    {
+      "point": 136,
+      "radius": 45.5,
+      "degrees": 58.5,
+      "raw": 1.425119,
+      "target": 1.22,
+      "radii": [
+        50.5
+      ],
+      "beta": -0.770508,
+      "t20": 1.219868,
+      "c80": 12.181039,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.186207,
+      "transfer": 1.44001
+    },
+    {
+      "point": 137,
+      "radius": 45.5,
+      "degrees": 67.5,
+      "raw": 1.41045,
+      "target": 1.18,
+      "radii": [
+        50.5
+      ],
+      "beta": -1.240723,
+      "t20": 1.179988,
+      "c80": 10.098403,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.139541,
+      "transfer": 1.549793
+    },
+    {
+      "point": 138,
+      "radius": 45.5,
+      "degrees": 76.5,
+      "raw": 1.420648,
+      "target": 1.14,
+      "radii": [
+        50.5
+      ],
+      "beta": -1.617676,
+      "t20": 1.139968,
+      "c80": 9.405392,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.183189,
+      "transfer": 1.740018
+    },
+    {
+      "point": 139,
+      "radius": 45.5,
+      "degrees": 85.5,
+      "raw": 1.591965,
+      "target": 1.16,
+      "radii": [
+        50.5
+      ],
+      "beta": -2.780273,
+      "t20": 1.160035,
+      "c80": 8.609409,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.330845,
+      "transfer": 1.730034
+    },
+    {
+      "point": 140,
+      "radius": 45.5,
+      "degrees": 94.5,
+      "raw": 1.413912,
+      "target": 1.27,
+      "radii": [
+        50.5
+      ],
+      "beta": -1.446289,
+      "t20": 1.270002,
+      "c80": 7.505024,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.207388,
+      "transfer": 1.509897
+    },
+    {
+      "point": 141,
+      "radius": 48,
+      "degrees": -94.5,
+      "raw": 1.503703,
+      "target": 1.225,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -2.511719,
+      "t20": 1.225006,
+      "c80": 7.579002,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.322745,
+      "transfer": 1.589971
+    },
+    {
+      "point": 142,
+      "radius": 48,
+      "degrees": -85.5,
+      "raw": 1.350299,
+      "target": 1.285,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -0.501465,
+      "t20": 1.284985,
+      "c80": 7.834825,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.213744,
+      "transfer": 1.644992
+    },
+    {
+      "point": 143,
+      "radius": 48,
+      "degrees": -76.5,
+      "raw": 1.343765,
+      "target": 1.29,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -0.415039,
+      "t20": 1.290115,
+      "c80": 8.551565,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.483557,
+      "transfer": 1.554992
+    },
+    {
+      "point": 144,
+      "radius": 48,
+      "degrees": -67.5,
+      "raw": 1.290958,
+      "target": 1.41,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 0.952637,
+      "t20": 1.410048,
+      "c80": 9.00101,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.285314,
+      "transfer": 1.299994
+    },
+    {
+      "point": 145,
+      "radius": 48,
+      "degrees": -58.5,
+      "raw": 1.195818,
+      "target": 1.36,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 1.831055,
+      "t20": 1.359952,
+      "c80": 9.36953,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.328322,
+      "transfer": 1.35502
+    },
+    {
+      "point": 146,
+      "radius": 48,
+      "degrees": -49.5,
+      "raw": 1.190913,
+      "target": 1.28,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 0.941406,
+      "t20": 1.279983,
+      "c80": 11.340252,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.375917,
+      "transfer": 1.335018
+    },
+    {
+      "point": 147,
+      "radius": 48,
+      "degrees": -40.5,
+      "raw": 1.006226,
+      "target": 1.26,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 2.739258,
+      "t20": 1.259976,
+      "c80": 11.532089,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.262519,
+      "transfer": 1.300087
+    },
+    {
+      "point": 148,
+      "radius": 48,
+      "degrees": -31.5,
+      "raw": 0.941789,
+      "target": 1.215,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 3.446289,
+      "t20": 1.214989,
+      "c80": 11.577646,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.310997,
+      "transfer": 1.304989
+    },
+    {
+      "point": 149,
+      "radius": 48,
+      "degrees": -22.5,
+      "raw": 0.942177,
+      "target": 1.25,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 3.796875,
+      "t20": 1.249967,
+      "c80": 12.529358,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.221608,
+      "transfer": 1.274857
+    },
+    {
+      "point": 150,
+      "radius": 48,
+      "degrees": -13.5,
+      "raw": 0.913796,
+      "target": 1.235,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 3.882813,
+      "t20": 1.23483,
+      "c80": 13.202426,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.275462,
+      "transfer": 1.264884
+    },
+    {
+      "point": 151,
+      "radius": 48,
+      "degrees": -4.5,
+      "raw": 0.889627,
+      "target": 1.21,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 4.074219,
+      "t20": 1.209995,
+      "c80": 13.93262,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.272022,
+      "transfer": 1.255062
+    },
+    {
+      "point": 152,
+      "radius": 48,
+      "degrees": 4.5,
+      "raw": 0.777023,
+      "target": 1.29,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 4,
+      "t20": 1.289327,
+      "c80": 13.685354,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.20131,
+      "transfer": 1.219807
+    },
+    {
+      "point": 153,
+      "radius": 48,
+      "degrees": 13.5,
+      "raw": 0.72827,
+      "target": 1.29,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 4.043945,
+      "t20": 1.289973,
+      "c80": 13.469532,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.203292,
+      "transfer": 1.220023
+    },
+    {
+      "point": 154,
+      "radius": 48,
+      "degrees": 22.5,
+      "raw": 0.742553,
+      "target": 1.195,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 4.485352,
+      "t20": 1.195208,
+      "c80": 12.606411,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.254937,
+      "transfer": 1.284811
+    },
+    {
+      "point": 155,
+      "radius": 48,
+      "degrees": 31.5,
+      "raw": 0.771725,
+      "target": 1.23,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 4.696289,
+      "t20": 1.230025,
+      "c80": 13.116446,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.204763,
+      "transfer": 1.280029
+    },
+    {
+      "point": 156,
+      "radius": 48,
+      "degrees": 40.5,
+      "raw": 0.8143,
+      "target": 1.21,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 4.203125,
+      "t20": 1.209999,
+      "c80": 12.695083,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.243715,
+      "transfer": 1.28501
+    },
+    {
+      "point": 157,
+      "radius": 48,
+      "degrees": 49.5,
+      "raw": 1.040775,
+      "target": 1.19,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": 1.549316,
+      "t20": 1.19016,
+      "c80": 13.555103,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.185766,
+      "transfer": 1.309983
+    },
+    {
+      "point": 158,
+      "radius": 48,
+      "degrees": 58.5,
+      "raw": 1.345418,
+      "target": 1.145,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -0.878418,
+      "t20": 1.144933,
+      "c80": 12.601119,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.188098,
+      "transfer": 1.415008
+    },
+    {
+      "point": 159,
+      "radius": 48,
+      "degrees": 67.5,
+      "raw": 1.403622,
+      "target": 1.175,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -1.012695,
+      "t20": 1.175244,
+      "c80": 10.467194,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.144673,
+      "transfer": 1.475185
+    },
+    {
+      "point": 160,
+      "radius": 48,
+      "degrees": 76.5,
+      "raw": 1.47779,
+      "target": 1.025,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -2.879883,
+      "t20": 1.024977,
+      "c80": 9.753133,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.181938,
+      "transfer": 1.665063
+    },
+    {
+      "point": 161,
+      "radius": 48,
+      "degrees": 85.5,
+      "raw": 1.579492,
+      "target": 1.205,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -2.12793,
+      "t20": 1.204958,
+      "c80": 8.438356,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.324841,
+      "transfer": 1.700017
+    },
+    {
+      "point": 162,
+      "radius": 48,
+      "degrees": 94.5,
+      "raw": 1.481103,
+      "target": 1.32,
+      "radii": [
+        43,
+        53
+      ],
+      "beta": -1.469727,
+      "t20": 1.319974,
+      "c80": 7.581168,
+      "quality": [
+        "irregular",
+        "straight"
+      ],
+      "sector": 1.202321,
+      "transfer": 1.544986
+    },
+    {
+      "point": 163,
+      "radius": 50.5,
+      "degrees": -94.5,
+      "raw": 1.497433,
+      "target": 1.22,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -2.855469,
+      "t20": 1.220014,
+      "c80": 7.523776,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.304033,
+      "transfer": 1.629968
+    },
+    {
+      "point": 164,
+      "radius": 50.5,
+      "degrees": -85.5,
+      "raw": 1.427348,
+      "target": 1.29,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -1.01416,
+      "t20": 1.29001,
+      "c80": 8.097898,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.206687,
+      "transfer": 1.710075
+    },
+    {
+      "point": 165,
+      "radius": 50.5,
+      "degrees": -76.5,
+      "raw": 1.406654,
+      "target": 1.28,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -0.861328,
+      "t20": 1.279981,
+      "c80": 8.380757,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.496623,
+      "transfer": 1.555025
+    },
+    {
+      "point": 166,
+      "radius": 50.5,
+      "degrees": -67.5,
+      "raw": 1.267714,
+      "target": 1.405,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 0.9375,
+      "t20": 1.404968,
+      "c80": 8.36822,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.2961,
+      "transfer": 1.300067
+    },
+    {
+      "point": 167,
+      "radius": 50.5,
+      "degrees": -58.5,
+      "raw": 1.388649,
+      "target": 1.365,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -0.202148,
+      "t20": 1.364975,
+      "c80": 10.093339,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.321541,
+      "transfer": 1.324982
+    },
+    {
+      "point": 168,
+      "radius": 50.5,
+      "degrees": -49.5,
+      "raw": 1.298077,
+      "target": 1.29,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -0.074219,
+      "t20": 1.289987,
+      "c80": 11.472981,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.375676,
+      "transfer": 1.339977
+    },
+    {
+      "point": 169,
+      "radius": 50.5,
+      "degrees": -40.5,
+      "raw": 1.050295,
+      "target": 1.25,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 2.953125,
+      "t20": 1.250129,
+      "c80": 11.446088,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.264315,
+      "transfer": 1.304977
+    },
+    {
+      "point": 170,
+      "radius": 50.5,
+      "degrees": -31.5,
+      "raw": 0.985655,
+      "target": 1.235,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 4.043945,
+      "t20": 1.234849,
+      "c80": 11.831067,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.296107,
+      "transfer": 1.300016
+    },
+    {
+      "point": 171,
+      "radius": 50.5,
+      "degrees": -22.5,
+      "raw": 0.968529,
+      "target": 1.225,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 2.745117,
+      "t20": 1.22503,
+      "c80": 13.096636,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.230307,
+      "transfer": 1.27999
+    },
+    {
+      "point": 172,
+      "radius": 50.5,
+      "degrees": -13.5,
+      "raw": 0.909511,
+      "target": 1.215,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 3.389648,
+      "t20": 1.214998,
+      "c80": 13.855274,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.284404,
+      "transfer": 1.264933
+    },
+    {
+      "point": 173,
+      "radius": 50.5,
+      "degrees": -4.5,
+      "raw": 0.816206,
+      "target": 1.195,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 3.820313,
+      "t20": 1.194977,
+      "c80": 15.03493,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.28327,
+      "transfer": 1.26004
+    },
+    {
+      "point": 174,
+      "radius": 50.5,
+      "degrees": 4.5,
+      "raw": 0.775804,
+      "target": 1.26,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 3.864258,
+      "t20": 1.259894,
+      "c80": 14.918174,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.210298,
+      "transfer": 1.259894
+    },
+    {
+      "point": 175,
+      "radius": 50.5,
+      "degrees": 13.5,
+      "raw": 0.780671,
+      "target": 1.265,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 3.27832,
+      "t20": 1.265364,
+      "c80": 14.029318,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.211394,
+      "transfer": 1.240242
+    },
+    {
+      "point": 176,
+      "radius": 50.5,
+      "degrees": 22.5,
+      "raw": 0.758064,
+      "target": 1.19,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 4.447266,
+      "t20": 1.190029,
+      "c80": 13.807927,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.28613,
+      "transfer": 1.305056
+    },
+    {
+      "point": 177,
+      "radius": 50.5,
+      "degrees": 31.5,
+      "raw": 0.789863,
+      "target": 1.245,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 4.745117,
+      "t20": 1.245033,
+      "c80": 12.774762,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.205206,
+      "transfer": 1.27999
+    },
+    {
+      "point": 178,
+      "radius": 50.5,
+      "degrees": 40.5,
+      "raw": 1.056199,
+      "target": 1.195,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 1.922852,
+      "t20": 1.194993,
+      "c80": 13.468639,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.246474,
+      "transfer": 1.295012
+    },
+    {
+      "point": 179,
+      "radius": 50.5,
+      "degrees": 49.5,
+      "raw": 1.066981,
+      "target": 1.19,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": 0.878418,
+      "t20": 1.190022,
+      "c80": 13.992454,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.217349,
+      "transfer": 1.330001
+    },
+    {
+      "point": 180,
+      "radius": 50.5,
+      "degrees": 58.5,
+      "raw": 1.329409,
+      "target": 1.21,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -0.459473,
+      "t20": 1.209999,
+      "c80": 13.218183,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.197556,
+      "transfer": 1.40518
+    },
+    {
+      "point": 181,
+      "radius": 50.5,
+      "degrees": 67.5,
+      "raw": 1.565687,
+      "target": 1.18,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -1.452637,
+      "t20": 1.180144,
+      "c80": 10.901835,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.11822,
+      "transfer": 1.490219
+    },
+    {
+      "point": 182,
+      "radius": 50.5,
+      "degrees": 76.5,
+      "raw": 1.473052,
+      "target": 1.115,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -2.171875,
+      "t20": 1.11496,
+      "c80": 9.816332,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.17465,
+      "transfer": 1.645081
+    },
+    {
+      "point": 183,
+      "radius": 50.5,
+      "degrees": 85.5,
+      "raw": 1.549298,
+      "target": 1.21,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -1.942871,
+      "t20": 1.209999,
+      "c80": 8.610705,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.307333,
+      "transfer": 1.645062
+    },
+    {
+      "point": 184,
+      "radius": 50.5,
+      "degrees": 94.5,
+      "raw": 1.465375,
+      "target": 1.315,
+      "radii": [
+        45.5,
+        55.5
+      ],
+      "beta": -1.200195,
+      "t20": 1.314977,
+      "c80": 7.401592,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.192324,
+      "transfer": 1.539983
+    },
+    {
+      "point": 185,
+      "radius": 53,
+      "degrees": -94.5,
+      "raw": 1.506444,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": -3.543945,
+      "t20": 1.19999,
+      "c80": 7.727915,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.274036,
+      "transfer": 1.559976
+    },
+    {
+      "point": 186,
+      "radius": 53,
+      "degrees": -85.5,
+      "raw": 1.550135,
+      "target": 1.31,
+      "radii": [
+        48
+      ],
+      "beta": -2,
+      "t20": 1.310481,
+      "c80": 8.000779,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.207644,
+      "transfer": 1.570028
+    },
+    {
+      "point": 187,
+      "radius": 53,
+      "degrees": -76.5,
+      "raw": 1.57261,
+      "target": 1.29,
+      "radii": [
+        48
+      ],
+      "beta": -1.437988,
+      "t20": 1.289896,
+      "c80": 8.198191,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.486337,
+      "transfer": 1.569967
+    },
+    {
+      "point": 188,
+      "radius": 53,
+      "degrees": -67.5,
+      "raw": 1.327992,
+      "target": 1.54,
+      "radii": [
+        48
+      ],
+      "beta": 1.019531,
+      "t20": 1.540006,
+      "c80": 8.940102,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.300815,
+      "transfer": 1.320025
+    },
+    {
+      "point": 189,
+      "radius": 53,
+      "degrees": -58.5,
+      "raw": 1.308581,
+      "target": 1.39,
+      "radii": [
+        48
+      ],
+      "beta": 0.73584,
+      "t20": 1.39,
+      "c80": 10.592794,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.306687,
+      "transfer": 1.350007
+    },
+    {
+      "point": 190,
+      "radius": 53,
+      "degrees": -49.5,
+      "raw": 1.279773,
+      "target": 1.39,
+      "radii": [
+        48
+      ],
+      "beta": 1.854492,
+      "t20": 1.389986,
+      "c80": 11.080207,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.371805,
+      "transfer": 1.359976
+    },
+    {
+      "point": 191,
+      "radius": 53,
+      "degrees": -40.5,
+      "raw": 0.983546,
+      "target": 1.32,
+      "radii": [
+        48
+      ],
+      "beta": 3.525391,
+      "t20": 1.32002,
+      "c80": 12.354155,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.253678,
+      "transfer": 1.350256
+    },
+    {
+      "point": 192,
+      "radius": 53,
+      "degrees": -31.5,
+      "raw": 0.902869,
+      "target": 1.29,
+      "radii": [
+        48
+      ],
+      "beta": 4.487305,
+      "t20": 1.290036,
+      "c80": 12.324046,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.263861,
+      "transfer": 1.310094
+    },
+    {
+      "point": 193,
+      "radius": 53,
+      "degrees": -22.5,
+      "raw": 1.018545,
+      "target": 1.33,
+      "radii": [
+        48
+      ],
+      "beta": 3.845703,
+      "t20": 1.330004,
+      "c80": 13.194506,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.229421,
+      "transfer": 1.279994
+    },
+    {
+      "point": 194,
+      "radius": 53,
+      "degrees": -13.5,
+      "raw": 0.898671,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": 3.285156,
+      "t20": 1.199978,
+      "c80": 14.048917,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.269011,
+      "transfer": 1.270022
+    },
+    {
+      "point": 195,
+      "radius": 53,
+      "degrees": -4.5,
+      "raw": 0.821863,
+      "target": 1.22,
+      "radii": [
+        48
+      ],
+      "beta": 3.861328,
+      "t20": 1.219999,
+      "c80": 14.880315,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.283009,
+      "transfer": 1.270006
+    },
+    {
+      "point": 196,
+      "radius": 53,
+      "degrees": 4.5,
+      "raw": 0.824888,
+      "target": 1.31,
+      "radii": [
+        48
+      ],
+      "beta": 4.389648,
+      "t20": 1.310209,
+      "c80": 14.95589,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.210437,
+      "transfer": 1.279885
+    },
+    {
+      "point": 197,
+      "radius": 53,
+      "degrees": 13.5,
+      "raw": 0.798868,
+      "target": 1.24,
+      "radii": [
+        48
+      ],
+      "beta": 2.722656,
+      "t20": 1.239723,
+      "c80": 15.217447,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.211213,
+      "transfer": 1.239723
+    },
+    {
+      "point": 198,
+      "radius": 53,
+      "degrees": 22.5,
+      "raw": 0.740639,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": 4.791016,
+      "t20": 1.200179,
+      "c80": 15.535677,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.300856,
+      "transfer": 1.340043
+    },
+    {
+      "point": 199,
+      "radius": 53,
+      "degrees": 31.5,
+      "raw": 0.766831,
+      "target": 1.24,
+      "radii": [
+        48
+      ],
+      "beta": 4.612305,
+      "t20": 1.240039,
+      "c80": 14.23379,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.203186,
+      "transfer": 1.310103
+    },
+    {
+      "point": 200,
+      "radius": 53,
+      "degrees": 40.5,
+      "raw": 0.892567,
+      "target": 1.2,
+      "radii": [
+        48
+      ],
+      "beta": 3.703125,
+      "t20": 1.200244,
+      "c80": 14.453466,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.235148,
+      "transfer": 1.320213
+    },
+    {
+      "point": 201,
+      "radius": 53,
+      "degrees": 49.5,
+      "raw": 0.903414,
+      "target": 1.19,
+      "radii": [
+        48
+      ],
+      "beta": 2.049805,
+      "t20": 1.189997,
+      "c80": 14.200489,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.213174,
+      "transfer": 1.329956
+    },
+    {
+      "point": 202,
+      "radius": 53,
+      "degrees": 58.5,
+      "raw": 1.25197,
+      "target": 1.21,
+      "radii": [
+        48
+      ],
+      "beta": -0.216309,
+      "t20": 1.210007,
+      "c80": 13.703423,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.198133,
+      "transfer": 1.469798
+    },
+    {
+      "point": 203,
+      "radius": 53,
+      "degrees": 67.5,
+      "raw": 1.556296,
+      "target": 1.17,
+      "radii": [
+        48
+      ],
+      "beta": -1.507813,
+      "t20": 1.17002,
+      "c80": 11.197855,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.085204,
+      "transfer": 1.540154
+    },
+    {
+      "point": 204,
+      "radius": 53,
+      "degrees": 76.5,
+      "raw": 1.512855,
+      "target": 1.18,
+      "radii": [
+        48
+      ],
+      "beta": -1.529785,
+      "t20": 1.180023,
+      "c80": 9.664137,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.169941,
+      "transfer": 1.740031
+    },
+    {
+      "point": 205,
+      "radius": 53,
+      "degrees": 85.5,
+      "raw": 1.588473,
+      "target": 1.19,
+      "radii": [
+        48
+      ],
+      "beta": -2.171875,
+      "t20": 1.189976,
+      "c80": 8.482188,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.286396,
+      "transfer": 1.709977
+    },
+    {
+      "point": 206,
+      "radius": 53,
+      "degrees": 94.5,
+      "raw": 1.522962,
+      "target": 1.32,
+      "radii": [
+        48
+      ],
+      "beta": -1.514648,
+      "t20": 1.320002,
+      "c80": 7.78899,
+      "quality": [
+        "straight",
+        "straight"
+      ],
+      "sector": 1.179632,
+      "transfer": 1.500022
+    },
+    {
+      "point": 207,
+      "radius": 55.5,
+      "degrees": -94.5,
+      "raw": 1.596098,
+      "target": 1.2,
+      "radii": [
+        50.5
+      ],
+      "beta": -3.892578,
+      "t20": 1.199998,
+      "c80": 7.677265,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.269354,
+      "transfer": 1.609964
+    },
+    {
+      "point": 208,
+      "radius": 55.5,
+      "degrees": -85.5,
+      "raw": 1.566754,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": -1.700195,
+      "t20": 1.310036,
+      "c80": 7.833754,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.208714,
+      "transfer": 1.580004
+    },
+    {
+      "point": 209,
+      "radius": 55.5,
+      "degrees": -76.5,
+      "raw": 1.55185,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": -1.328613,
+      "t20": 1.310009,
+      "c80": 8.516178,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.476993,
+      "transfer": 1.600014,
+      "ears": [
+        1.458701,
+        1.184966
+      ]
+    },
+    {
+      "point": 210,
+      "radius": 55.5,
+      "degrees": -67.5,
+      "raw": 1.356748,
+      "target": 1.58,
+      "radii": [
+        50.5
+      ],
+      "beta": 1.069336,
+      "t20": 1.579967,
+      "c80": 8.917178,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.300427,
+      "transfer": 1.350024
+    },
+    {
+      "point": 211,
+      "radius": 55.5,
+      "degrees": -58.5,
+      "raw": 1.268061,
+      "target": 1.38,
+      "radii": [
+        50.5
+      ],
+      "beta": 0.967285,
+      "t20": 1.379988,
+      "c80": 10.973672,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.301511,
+      "transfer": 1.349978
+    },
+    {
+      "point": 212,
+      "radius": 55.5,
+      "degrees": -49.5,
+      "raw": 1.146261,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": 1.777832,
+      "t20": 1.309978,
+      "c80": 12.022174,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.370382,
+      "transfer": 1.350069
+    },
+    {
+      "point": 213,
+      "radius": 55.5,
+      "degrees": -40.5,
+      "raw": 1.014124,
+      "target": 1.32,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.97168,
+      "t20": 1.320055,
+      "c80": 12.301562,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.249468,
+      "transfer": 1.309959
+    },
+    {
+      "point": 214,
+      "radius": 55.5,
+      "degrees": -31.5,
+      "raw": 0.878986,
+      "target": 1.29,
+      "radii": [
+        50.5
+      ],
+      "beta": 5.052734,
+      "t20": 1.290177,
+      "c80": 13.697443,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.256082,
+      "transfer": 1.30997
+    },
+    {
+      "point": 215,
+      "radius": 55.5,
+      "degrees": -22.5,
+      "raw": 0.873139,
+      "target": 1.28,
+      "radii": [
+        50.5
+      ],
+      "beta": 4.508789,
+      "t20": 1.280001,
+      "c80": 13.657676,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.22907,
+      "transfer": 1.309921
+    },
+    {
+      "point": 216,
+      "radius": 55.5,
+      "degrees": -13.5,
+      "raw": 0.906644,
+      "target": 1.25,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.555664,
+      "t20": 1.249767,
+      "c80": 14.480416,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.262782,
+      "transfer": 1.330267
+    },
+    {
+      "point": 217,
+      "radius": 55.5,
+      "degrees": -4.5,
+      "raw": 0.809111,
+      "target": 1.25,
+      "radii": [
+        50.5
+      ],
+      "beta": 4.170898,
+      "t20": 1.25002,
+      "c80": 14.897164,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.269295,
+      "transfer": 1.280023
+    },
+    {
+      "point": 218,
+      "radius": 55.5,
+      "degrees": 4.5,
+      "raw": 0.828531,
+      "target": 1.29,
+      "radii": [
+        50.5
+      ],
+      "beta": 4.305664,
+      "t20": 1.290025,
+      "c80": 16.008661,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.210197,
+      "transfer": 1.269769
+    },
+    {
+      "point": 219,
+      "radius": 55.5,
+      "degrees": 13.5,
+      "raw": 0.768112,
+      "target": 1.31,
+      "radii": [
+        50.5
+      ],
+      "beta": 4.567383,
+      "t20": 1.309859,
+      "c80": 15.978574,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.209164,
+      "transfer": 1.259842
+    },
+    {
+      "point": 220,
+      "radius": 55.5,
+      "degrees": 22.5,
+      "raw": 0.730273,
+      "target": 1.24,
+      "radii": [
+        50.5
+      ],
+      "beta": 5.110352,
+      "t20": 1.240006,
+      "c80": 15.815096,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.302595,
+      "transfer": 1.309786
+    },
+    {
+      "point": 221,
+      "radius": 55.5,
+      "degrees": 31.5,
+      "raw": 0.79707,
+      "target": 1.24,
+      "radii": [
+        50.5
+      ],
+      "beta": 4.522461,
+      "t20": 1.239963,
+      "c80": 15.224405,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.202065,
+      "transfer": 1.310004
+    },
+    {
+      "point": 222,
+      "radius": 55.5,
+      "degrees": 40.5,
+      "raw": 1.032403,
+      "target": 1.21,
+      "radii": [
+        50.5
+      ],
+      "beta": 3.303711,
+      "t20": 1.209972,
+      "c80": 14.434077,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.234115,
+      "transfer": 1.329998
+    },
+    {
+      "point": 223,
+      "radius": 55.5,
+      "degrees": 49.5,
+      "raw": 0.898584,
+      "target": 1.2,
+      "radii": [
+        50.5
+      ],
+      "beta": 2.048828,
+      "t20": 1.199939,
+      "c80": 14.410406,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.212184,
+      "transfer": 1.310037
+    },
+    {
+      "point": 224,
+      "radius": 55.5,
+      "degrees": 58.5,
+      "raw": 1.317415,
+      "target": 1.22,
+      "radii": [
+        50.5
+      ],
+      "beta": -0.23877,
+      "t20": 1.219896,
+      "c80": 13.74807,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.198101,
+      "transfer": 1.439778
+    },
+    {
+      "point": 225,
+      "radius": 55.5,
+      "degrees": 67.5,
+      "raw": 1.443773,
+      "target": 1.18,
+      "radii": [
+        50.5
+      ],
+      "beta": -1.23877,
+      "t20": 1.179995,
+      "c80": 11.398091,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.078427,
+      "transfer": 1.550015
+    },
+    {
+      "point": 226,
+      "radius": 55.5,
+      "degrees": 76.5,
+      "raw": 1.590536,
+      "target": 1.14,
+      "radii": [
+        50.5
+      ],
+      "beta": -2.095703,
+      "t20": 1.139996,
+      "c80": 9.981764,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.169524,
+      "transfer": 1.740022
+    },
+    {
+      "point": 227,
+      "radius": 55.5,
+      "degrees": 85.5,
+      "raw": 1.605754,
+      "target": 1.16,
+      "radii": [
+        50.5
+      ],
+      "beta": -2.501953,
+      "t20": 1.159982,
+      "c80": 8.194476,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "sector": 1.284848,
+      "transfer": 1.730058
+    },
+    {
+      "point": 228,
+      "radius": 55.5,
+      "degrees": 94.5,
+      "raw": 1.578921,
+      "target": 1.27,
+      "radii": [
+        50.5
+      ],
+      "beta": -2.459961,
+      "t20": 1.269998,
+      "c80": 7.927783,
+      "quality": [
+        "irregular",
+        "straight"
+      ],
+      "sector": 1.179909,
+      "transfer": 1.510025
+    }
+  ]
+}

@@ -1,0 +1,297 @@
+{
+  "browser": "151.0.7922.34",
+  "scenes": [
+    {
+      "tick": 0,
+      "geometry": 21156,
+      "mode": "tone",
+      "stats": {
+        "growth": 0,
+        "energy": 0,
+        "rt": 0.38
+      }
+    },
+    {
+      "tick": 1200,
+      "geometry": 93082,
+      "mode": "score",
+      "stats": {
+        "growth": 1,
+        "energy": 0.0006277601526180404,
+        "rt": 1.0274915239505371
+      }
+    },
+    {
+      "tick": 1140,
+      "geometry": 71084,
+      "mode": "score",
+      "stats": {
+        "growth": 1,
+        "energy": 0.0009775545755662007,
+        "rt": 1.372807632604665
+      }
+    },
+    {
+      "tick": 1080,
+      "geometry": 7053,
+      "mode": "score",
+      "stats": {
+        "growth": 1,
+        "energy": 0.0027862243912083863,
+        "rt": 0.7391638176402211
+      }
+    },
+    {
+      "tick": 1080,
+      "geometry": 92482,
+      "mode": "silence",
+      "stats": {
+        "growth": 1,
+        "energy": 0.00045213159728163765,
+        "rt": 0.9483229468022579
+      }
+    },
+    {
+      "tick": 840,
+      "geometry": 86034,
+      "mode": "score",
+      "stats": {
+        "growth": 0.9156713450935767,
+        "energy": 0.0012764802251795718,
+        "rt": 1.0329737086590176
+      }
+    },
+    {
+      "tick": 1260,
+      "geometry": 62052,
+      "mode": "score",
+      "stats": {
+        "growth": 1,
+        "energy": 0.001220734330333572,
+        "rt": 0.6557795330098521
+      }
+    },
+    {
+      "tick": 900,
+      "geometry": 87554,
+      "mode": "score",
+      "stats": {
+        "growth": 0.9206172015491857,
+        "energy": 0.0009281632783407203,
+        "rt": 0.9764713895794858
+      }
+    }
+  ],
+  "profiles": [
+    {
+      "profile": "interactive",
+      "width": 1280,
+      "frames": 241,
+      "totalMs": 4017,
+      "fps": 60,
+      "frameP50Ms": 16.7,
+      "frameP95Ms": 16.7,
+      "frameP99Ms": 16.8,
+      "worstMs": 16.8,
+      "keyToCameraMs": 17.7,
+      "nextMeshMs": 16.8,
+      "actualResolution": [
+        1280,
+        720
+      ],
+      "triangles": 93082,
+      "heapMiB": 61.04,
+      "tickAdvance": 123,
+      "context": "running",
+      "baseLatency": 0.01,
+      "deviceLatency": 0.04,
+      "underruns": 0,
+      "deviceGPUPercentAndMiB": [
+        [
+          6,
+          11928
+        ],
+        [
+          5,
+          11934
+        ],
+        [
+          4,
+          11934
+        ],
+        [
+          5,
+          11935
+        ],
+        [
+          5,
+          11935
+        ],
+        [
+          4,
+          11943
+        ]
+      ]
+    },
+    {
+      "profile": "high",
+      "width": 1920,
+      "frames": 241,
+      "totalMs": 4016,
+      "fps": 60,
+      "frameP50Ms": 16.7,
+      "frameP95Ms": 16.8,
+      "frameP99Ms": 16.8,
+      "worstMs": 16.8,
+      "keyToCameraMs": 17.4,
+      "nextMeshMs": 104.2,
+      "actualResolution": [
+        2385,
+        1342
+      ],
+      "triangles": 202502,
+      "heapMiB": 61.04,
+      "tickAdvance": 124,
+      "context": "running",
+      "baseLatency": 0.01,
+      "deviceLatency": 0.04,
+      "underruns": 0,
+      "deviceGPUPercentAndMiB": [
+        [
+          10,
+          11929
+        ],
+        [
+          8,
+          11949
+        ],
+        [
+          11,
+          11957
+        ],
+        [
+          12,
+          11971
+        ],
+        [
+          10,
+          11983
+        ],
+        [
+          10,
+          11993
+        ]
+      ]
+    },
+    {
+      "profile": "cinematic",
+      "width": 1920,
+      "frames": 241,
+      "totalMs": 4016,
+      "fps": 60,
+      "frameP50Ms": 16.7,
+      "frameP95Ms": 16.8,
+      "frameP99Ms": 16.8,
+      "worstMs": 16.8,
+      "keyToCameraMs": 17.1,
+      "nextMeshMs": 91.5,
+      "actualResolution": [
+        3168,
+        1782
+      ],
+      "triangles": 299254,
+      "heapMiB": 61.04,
+      "tickAdvance": 124,
+      "context": "running",
+      "baseLatency": 0.01,
+      "deviceLatency": 0.04,
+      "underruns": 0,
+      "deviceGPUPercentAndMiB": [
+        [
+          9,
+          12111
+        ],
+        [
+          9,
+          12133
+        ],
+        [
+          12,
+          12150
+        ],
+        [
+          11,
+          12165
+        ],
+        [
+          20,
+          12176
+        ],
+        [
+          16,
+          12004
+        ]
+      ]
+    }
+  ],
+  "errors": [],
+  "requests": [],
+  "accessibility": [
+    {
+      "menu": "explore",
+      "overflow": [],
+      "issues": []
+    },
+    {
+      "menu": "compose",
+      "overflow": [],
+      "issues": []
+    },
+    {
+      "menu": "lab",
+      "overflow": [],
+      "issues": []
+    },
+    {
+      "menu": "archive",
+      "overflow": [],
+      "issues": []
+    },
+    {
+      "menu": "performance",
+      "overflow": [],
+      "issues": []
+    },
+    {
+      "menu": "walk",
+      "overflow": [],
+      "issues": []
+    },
+    {
+      "menu": "help",
+      "overflow": [],
+      "issues": []
+    },
+    {
+      "menu": "studies",
+      "overflow": [],
+      "issues": []
+    }
+  ],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "comparison": "Reflect / absorb · same 1200 ticks. Mean energy 0.0006 / 0.0003. Lateral bend RMS difference 0.00510.",
+  "sessionDownloadMs": 159.9,
+  "objDownloadMs": 231,
+  "pngDownloadMs": 413,
+  "classic": {
+    "tick": 1050,
+    "geometry": 93082,
+    "mode": "spectrum",
+    "stats": {
+      "growth": 1,
+      "energy": 0.0016893091310769192,
+      "rt": 1.0428514475086523
+    }
+  },
+  "fileHz": 329.96108949416345
+}

@@ -1,19 +1,92 @@
 # Cantus
 
+## Cantus Live · Architecture 2.0 RC 10 · Printed score edition
+
+**Mac handoff** · Extract `Cantus-macOS.zip`, open `Cantus Live.html` in Firefox or Chrome and choose **Create**. Start with `Try/Scan.pdf`. The [Mac instructions](docs/Mac.txt) cover Safari, the sample inputs and opening a saved design. For a Git checkout, run `npm ci --ignore-scripts` and `npm run package:mac` with Node 22.13 or later. The archive appears in `dist/`. See the [handoff](HANDOFF.md) for verification and the remaining Safari check.
+
+**Linux, macOS and Windows** · Open **Cantus Live.html** from the extracted release in a current desktop browser with JavaScript. Firefox opens this file directly, even offline. If you cloned the source, [build the HTML first](docs/Developer.md#build-the-local-document). For an editable Blender scene from a recording, see the [classic desktop setup](#classic-desktop-setup).
+
+**Safari on Mac** · With Python 3 installed, run `sh "./Start Cantus Live.command"` in the extracted folder. Choose **Create** and **Open score or recording**, or drop local files from Finder onto the designer. Drop several images or PDFs together to assemble a score. Check the page order before exporting.
+
+If Safari reports that it cannot read the file, download it locally or run `sh "./Open File in Safari.command"` and choose one file in Finder. The launcher passes the document and app once over your computer’s loopback connection, then closes. Firefox also supports multiple pages. See the [Safari test results and limits](docs/validation/Direct-import.md) for the distinction between file selection and browser automation.
+
+**Without WebGL 2** · Select **Create a building**. The CPU preview supports orbit, zoom, cutaway and the full project download. The library walk-throughs require WebGL 2.
+
+**Recording size** · For compressed audio in Create, use up to five minutes. Integer PCM WAV uses a size check based on frames and channels. Analysis supports up to eight channels and 48 million decoded samples in total. The [classic desktop workflow](#classic-desktop-setup) reads longer recordings in sections.
+
+Open **[Cantus Live](Cantus%20Live.html)** and select **Create**. Choose **Open score or recording** and select a printed PDF, a photo, several page images, a partwise MusicXML or MXL score, or a local recording. With printed music, choose **Review detected notes**. Check the markers on the original pages, correct mistakes, then choose **Rebuild design**. Files are read locally. Choose a plate and point of excitation. Compare the displacement map and building, then choose **Download project**. The same geometry supplies the GLB, dimensioned SVG plan and sections, and three layered DXF drawings. The example uses the existing Cantus adaptation of Bach’s BWV 846, Bach-Gesellschaft edition of 1866.
+
+![A hall from the Bach study](docs/validation/creator.jpg)
+
+**Cymatic hall** generates supports, bays, side partitions and a vaulted roof. Twelve other designs follow the room layout of the selected precedent. The displacement comes from a simply supported rectangular plate model. Architecture follows explicit design choices. The drawings are concept studies and need engineering review. The [optical reader](docs/validation/Printed.md) estimates pitch and rhythm from printed five-line staves. Results need checking, especially on dense and handwritten pages. See the [guide](docs/Architecture.md#create-a-building-from-sound), [plate physics and verification](docs/validation/Cymatics.md) and [export checks](docs/validation/creator-checks.json).
+
+**Epidaurus** has a separate [finite return experiment](docs/validation/Finite.md). The largest T20 errors and central-source bias fell. S1 absolute error increased slightly and the four reserved T30 readings were overpredicted. Earlier solvers and their full comparisons remain available.
+
+## Architecture library and earlier releases
+
+Open **[Cantus Live](Cantus%20Live.html)** in a recent desktop browser with WebGL 2. Choose **Library** for twelve walkable buildings. Try **Building → Grow with sound**, **Acoustics → Run wave check** or **Design → Find designs**. The **Eight studies** button opens the original instrument. Return through **Buildings**. Both workspaces share the transport and local audio engine. Sound starts on request.
+
+![The arcaded hall in the architecture workspace](docs/validation/architecture-entry.jpg)
+
+[Architecture guide, methods and limits](docs/Architecture.md) · [York calibration](docs/validation/york.json) · [Twelve-building experiments](docs/benchmarks/architecture.json)
+
+Choose **Acoustics → Survey comparison** on any of the eleven non-York sites. See the [field methods](docs/Architecture.md#field-comparisons), [measurements and source register](live/atlas/surveys.mjs) and [reproducible numerical comparisons](docs/validation/surveys.json). Five sites use two-anchor profiles. The Pantheon and Kanheri have separate spectral profiles. Hampi and Córdoba have distinct **Survey interior** states.
+
+At Epidaurus choose **Acoustics → Survey comparison → Explore uncalibrated decay**. The three-centre geometry and two scattering treatments cut mean absolute T20 error from 0.214 to 0.113 s for S1 and 0.225 to 0.117 s for S2. Some seats and independent T30 comparisons worsened. See the [methods and limitations](docs/validation/Directional.md), [combined results](docs/validation/ensemble.json) and [new Patras T30 extraction](docs/validation/patras-long.json). Run `npm run verify:risers:summary` or `npm run verify:risers` for a full ray replay. The search found no second verified indoor reverberation series in Rome or Kanheri.
+
+For the separate RC7 method choose **Acoustics → Survey comparison → Compare calibrated decay**. Calibration redistributes the late response using more distant rings of the same published map. It reduced mean absolute T20 error from 0.214 to 0.048 s for S1 and 0.225 to 0.047 s for S2. 64 of 454 readable positions got worse. **Next calibrated outlier** shows the largest residuals. Walking away restores the uncalibrated prediction. The correction performed poorly when transferred to [three independent receiver measurements](docs/validation/Bias.md#independent-balloon-experiment). No additional verified Pantheon or Kanheri reverberation acquisition was found. See the [evidence review](docs/validation/Bias.md) and [numerical results](docs/validation/calibration.json). Run `npm run verify:calibration` to reproduce the study.
+
+The [receiver study](docs/validation/Receivers.md) explains the revised high-order ray estimator, [paired results](docs/validation/local.json), [additional receiver comparison](docs/validation/Arc-protocol.md) and [independent ambient recordings](docs/validation/pantheon-ambient.json). At Epidaurus choose **Acoustics → Survey comparison → Explore the S2 map**. Compare **Adaptive footprint** with **Dense check** or use the outlier buttons. Under **Air & materials** the Pantheon and Kanheri now offer three within-octave spectral assumptions. These changes require no network access. Run `npm run verify:local` and `npm run verify:dense` to reproduce the ray comparisons.
+
+The earlier [three decay tests](docs/validation/Decay.md) include [frequency and seat predictions](docs/validation/decay.json), a comparison with separate June 2011 receiver measurements, and [stereo playback checks](docs/validation/decay-render.json). In Rome or Kanheri choose **Apply decay profile**. At Epidaurus choose **Explore the S2 map** and try **Ray sampling**. The field comparison report shows the two source maps, simulation methods and withheld regions. Rebuild it with `npm run report:survey`. Reproduce the new scores with `npm run verify:decay`.
+
+[RC4](docs/validation/Field.md) and [RC3](docs/validation/Spatial.md) remain available, including the earlier prediction errors. The current results are retrospective. Spatial interpolation of a published map does not establish the accuracy at a new microphone.
+
+![Epidaurus and the offset-source comparison](docs/validation/architecture-spatial.jpg)
+
+![Survey comparison and pre-fire T20 in Notre-Dame](docs/validation/architecture-survey.jpg)
+
+These are idealized studies. York retains a separate research profile. See the [evidence and reuse notes](docs/Architecture.md#evidence-and-reuse) before reusing that profile. The classic desktop drawing workflow still exports its two concept styles. The new family selector and GLB exports live in the browser instrument.
+
+## Original eight studies
+
+Select **Eight studies**, then **From seed** to hear Bach’s Prelude in C major and watch a hall grow. Drag to look around, walk with WASD, or choose a viewpoint. Use H to clear the screen.
+
+![A long aisle of branching supports, lit side windows and a rose at the end of the nave](docs/validation/entry.jpg)
+
+From a source checkout use Node 22.13 or newer and run `npm ci --ignore-scripts`, then `npm run build`. The generated document includes the renderer and a geometry worker, with no CDN or local server. The existing desktop application also has a **Cantus Live** button. Its original drawing and scene workflow remains available independently.
+
+The live instrument models normalized waves, a coupled nine-station structure and field-guided growth. The acoustic return uses a room approximation. It cannot predict structural safety or the measured response of a real hall. The score is a local rendering of a public-domain edition, and the autonomous mode varies the spatial response of that score.
+
+- [User guide and eight studies](docs/Guide.md)
+- [Developer guide and reproduction steps](docs/Developer.md)
+- [Research dossier and alternatives](docs/research/README.md)
+- [Architecture and fidelity](docs/architecture/README.md)
+- [Measurements](docs/benchmarks/README.md) and [validation](docs/validation/README.md)
+- [Release assessment](docs/Release.md) and [handoff](HANDOFF.md)
+
+## Classic desktop workflow
+
 Cantus turns a local recording into an editable architectural concept. Choose a vaulted or terraced hall and export layered DXF drawings, a Blender scene, an OBJ mesh and shareable JPEGs. Audio processing and rendering run on your computer.
 
 ![Two halls generated from the same Bach performance, with a frequency map showing their shared tower position](Comparison.jpg)
 
 The recording drives bay spacing, aisle width, roof height, window divisions and tower placement. The example contains only spectral measurements. Open [the illustrated guide](Guide.html) locally for the architectural precedents and design rules.
 
-## Start on Windows
+## Classic desktop setup
 
-1. Install [Python with Tk](https://www.python.org/downloads/) and [Blender](https://www.blender.org/download/). Clone this repository or extract its ZIP and keep the folder together.
-2. Double-click **Start Cantus.cmd**. The launcher uses Python 3 with Tk and starts a separate Blender process in the background. You can also run Cantus.pyw directly.
-3. Choose a WAV, FLAC or MP3, or leave the built-in example selected. Choose a style and click **Build project**. A dated folder is created under `Projects/` unless you choose another destination. Generated projects are excluded from Git.
-4. Open **Blueprint** to view the concept sheet, **3D scene** to work in Blender or **Open image** to view the JPEG. Nothing is posted.
+Extract the complete folder somewhere you can write, such as your home directory. Install [Python 3 with Tk](https://www.python.org/downloads/). On Apple Silicon, Windows x64 and Linux x64 use [Blender 5.3](https://www.blender.org/download/). On Intel Macs use the [4.5 LTS x64 build](https://download.blender.org/release/Blender4.5/) tested at 4.5.18. On Ubuntu 26.04 ARM64 run `sudo apt install blender python3-numpy python3-tk xdg-utils`. This version of Blender uses Ubuntu's own Python, even when Cantus runs in a virtual environment. It renders with CPU Cycles and may produce noisier images if the optional denoiser is missing. Run terminal commands from the extracted folder.
 
-The tested environment is Windows with Python 3.14, Tk 9 and Blender 5.3. Standard Python with Tk and a Blender 5.3 installation are the only runtime requirements. There are no pip dependencies or online services. If Blender is elsewhere, select its executable in Blender settings or set CANTUS_BLENDER. On macOS or Linux use python3 Cantus.pyw. Those platforms have not been tested.
+| System | Start the classic app | Blender location |
+| --- | --- | --- |
+| Linux desktop | `sh "./Start Cantus.command"`. On Ubuntu install `python3-tk` and `xdg-utils` if missing. | Put `blender` on PATH or choose the executable in the extracted Blender folder. |
+| macOS | Open **Start Cantus.command** in Terminal or run `python3 Cantus.pyw`. | Install **Blender.app** in Applications or your user Applications folder. You can select the app bundle directly. |
+| Windows | Double-click **Start Cantus.cmd**. | Use the standard installer or choose `blender.exe`. |
+
+On Linux and macOS, `python3 -m tkinter` should open a small test window. On any platform **Blender settings** selects a custom installation. The CLI also accepts `--blender` and the environment variable `CANTUS_BLENDER`. See the [platform verification record](docs/validation/Platforms.md) for the machines and browsers exercised.
+
+1. Choose a WAV, FLAC or MP3, or leave the built-in example selected. Choose a style and click **Build project**. A dated folder is created under `Projects/` unless you choose another destination. If the app folder is read-only, select a writable destination with **Choose folder**.
+2. Open **Blueprint** to view the concept sheet, **3D scene** to work in Blender or **Open image** to view the JPEG. On Linux the app uses `xdg-open` or `gio open`. The project folder also contains all the files.
 
 To regenerate both sample projects, run `python cantus.py --style vault --quality fine --views 3` and `python cantus.py --style terrace --quality fine --views 2`. See [Share.txt](Share.txt) for the comparison caption and alt text. Each new project includes vector drawings in DXF and SVG.
 
@@ -40,7 +113,7 @@ Files stay on this computer. The worker reads the selected recording in sections
 
 The bundled data came from a synthesized piano adaptation of J. S. Bach's Prelude in C major, BWV 846, based on the 1866 Bach-Gesellschaft edition edited by Franz Kroll. The visuals are modern design experiments. See Guide.html for the historical discussion and links.
 
-External runtime tools are open source. Python and Tk provide the local interface. Blender runs the script in its bundled Python and supplies NumPy, Audaspace, Cycles and Open Image Denoise. No external binaries, fonts, sample libraries or hosted models are included.
+Python and Tk provide the desktop interface. Blender runs the script in its bundled Python and supplies NumPy, Audaspace, Cycles and Open Image Denoise. The live document bundles the MIT-licensed Three.js renderer and retains its license notice. No hosted models, sample libraries or external fonts are required.
 
 ## Development
 

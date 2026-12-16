@@ -47,3 +47,8 @@ dist/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+node_modules/
+/Cantus.qa.html
+/Cantus Live.html
+/reports/

@@ -1,0 +1,1742 @@
+{
+  "receivers": [
+    {
+      "source": "A1",
+      "row": 5,
+      "sector": "U",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -5.6880161,
+        2.91,
+        -14.8177885
+      ],
+      "radius": 15.872,
+      "degrees": -21,
+      "distance": 15.9345061,
+      "single": {
+        "t30": 2.2930154,
+        "t20": 0.9586852,
+        "c80": 10.706225,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.8998361,
+        "t20": 0.9010899,
+        "c80": 8.8731202,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9163865,
+        "t20": 0.944004,
+        "c80": 9.5720106,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 5,
+      "sector": "Q",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -13.881964,
+        2.91,
+        -7.6948983
+      ],
+      "radius": 15.872,
+      "degrees": -61,
+      "distance": 15.9345061,
+      "single": {
+        "t30": 1.1490394,
+        "t20": 1.0718556,
+        "c80": 10.5666439,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.0125294,
+        "t20": null,
+        "c80": 9.3125285,
+        "quality": [
+          "irregular",
+          "missing"
+        ]
+      },
+      "aperture": {
+        "t30": 1.0821824,
+        "t20": 1.0418535,
+        "c80": 10.2667536,
+        "quality": [
+          "straight",
+          "straight"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 5,
+      "sector": "M",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -15.8333366,
+        2.91,
+        1.1071748
+      ],
+      "radius": 15.872,
+      "degrees": -94,
+      "distance": 15.9345061,
+      "single": {
+        "t30": 1.5160795,
+        "t20": 1.0440146,
+        "c80": 8.5639594,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 2.4071971,
+        "t20": 1.2851809,
+        "c80": 7.9958149,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.349525,
+        "t20": 1.0524667,
+        "c80": 8.6967677,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 15,
+      "sector": "U",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -8.6122986,
+        6.33,
+        -22.4358048
+      ],
+      "radius": 24.032,
+      "degrees": -21,
+      "distance": 24.5125667,
+      "single": {
+        "t30": 1.0127271,
+        "t20": 1.0053683,
+        "c80": 12.8897458,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.8405978,
+        "t20": 0.986821,
+        "c80": 11.9150903,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9210563,
+        "t20": 0.9311759,
+        "c80": 11.6754569,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 15,
+      "sector": "Q",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -21.0188608,
+        6.33,
+        -11.6509448
+      ],
+      "radius": 24.032,
+      "degrees": -61,
+      "distance": 24.5125667,
+      "single": {
+        "t30": 0.9808974,
+        "t20": 0.8195152,
+        "c80": 11.233557,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.055615,
+        "t20": 0.8709572,
+        "c80": 9.52094,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.2034988,
+        "t20": 0.9762786,
+        "c80": 10.5755674,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 15,
+      "sector": "M",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -23.9734593,
+        6.33,
+        1.6763876
+      ],
+      "radius": 24.032,
+      "degrees": -94,
+      "distance": 24.5125667,
+      "single": {
+        "t30": 1.1679201,
+        "t20": 1.6586445,
+        "c80": 6.5154083,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.6586481,
+        "t20": 1.4365775,
+        "c80": 7.8614,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.4850803,
+        "t20": 1.0999143,
+        "c80": 7.4978484,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 25,
+      "sector": "U",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -11.536581,
+        9.75,
+        -30.0538211
+      ],
+      "radius": 32.192,
+      "degrees": -21,
+      "distance": 33.2323241,
+      "single": {
+        "t30": null,
+        "t20": 0.9887557,
+        "c80": 10.4703291,
+        "quality": [
+          "irregular",
+          "partial"
+        ]
+      },
+      "pooled": {
+        "t30": 1.0250355,
+        "t20": 0.9713142,
+        "c80": 10.6750384,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9993838,
+        "t20": 0.9459792,
+        "c80": 9.992246,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 25,
+      "sector": "Q",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -28.1557576,
+        9.75,
+        -15.6069913
+      ],
+      "radius": 32.192,
+      "degrees": -61,
+      "distance": 33.2323241,
+      "single": {
+        "t30": 0.9638531,
+        "t20": 0.7692223,
+        "c80": 5.4650744,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.3331311,
+        "t20": 0.9466415,
+        "c80": 8.8992853,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.4157902,
+        "t20": 1.0799674,
+        "c80": 9.5660552,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 25,
+      "sector": "M",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -32.1135819,
+        9.75,
+        2.2456004
+      ],
+      "radius": 32.192,
+      "degrees": -94,
+      "distance": 33.2323241,
+      "single": {
+        "t30": 1.383754,
+        "t20": 1.2171251,
+        "c80": 6.4687576,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.6934128,
+        "t20": 1.2690963,
+        "c80": 5.9356987,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.6296414,
+        "t20": 1.2545712,
+        "c80": 6.1884293,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 39,
+      "sector": "U",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -16.3114756,
+        15.038,
+        -42.4928467
+      ],
+      "radius": 45.516,
+      "degrees": -21,
+      "distance": 47.4866687,
+      "single": {
+        "t30": 0.8541442,
+        "t20": 0.7326712,
+        "c80": 10.8044309,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.9867887,
+        "t20": 0.908903,
+        "c80": 12.096598,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9643568,
+        "t20": 0.944988,
+        "c80": 11.6638153,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 39,
+      "sector": "Q",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -39.8091906,
+        15.038,
+        -22.0665947
+      ],
+      "radius": 45.516,
+      "degrees": -61,
+      "distance": 47.4866687,
+      "single": {
+        "t30": 1.3441036,
+        "t20": 1.0564527,
+        "c80": 10.8774563,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.4880027,
+        "t20": 1.1786946,
+        "c80": 11.5047286,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.473361,
+        "t20": 1.2101234,
+        "c80": 10.7897972,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 39,
+      "sector": "M",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -45.4051253,
+        15.038,
+        3.1750357
+      ],
+      "radius": 45.516,
+      "degrees": -94,
+      "distance": 47.4866687,
+      "single": {
+        "t30": 1.5999027,
+        "t20": 1.4508612,
+        "c80": 6.9299687,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.3436876,
+        "t20": 1.1409728,
+        "c80": 6.6194332,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.689275,
+        "t20": 1.4131809,
+        "c80": 6.4716306,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 49,
+      "sector": "U",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -19.2357581,
+        19.458,
+        -50.110863
+      ],
+      "radius": 53.676,
+      "degrees": -21,
+      "distance": 56.6003776,
+      "single": {
+        "t30": 1.0566633,
+        "t20": 0.8445998,
+        "c80": 15.5071106,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.881274,
+        "t20": 0.8537972,
+        "c80": 10.7656376,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.1234629,
+        "t20": 1.0503837,
+        "c80": 14.4486786,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 49,
+      "sector": "Q",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -46.9460874,
+        19.458,
+        -26.0226412
+      ],
+      "radius": 53.676,
+      "degrees": -61,
+      "distance": 56.6003776,
+      "single": {
+        "t30": 1.5140456,
+        "t20": 1.3453433,
+        "c80": 11.9957651,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.5686992,
+        "t20": 1.491746,
+        "c80": 11.9711404,
+        "quality": [
+          "straight",
+          "straight"
+        ]
+      },
+      "aperture": {
+        "t30": 1.547018,
+        "t20": 1.4434659,
+        "c80": 11.7128849,
+        "quality": [
+          "straight",
+          "straight"
+        ]
+      }
+    },
+    {
+      "source": "A1",
+      "row": 49,
+      "sector": "M",
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        -53.545248,
+        19.458,
+        3.7442485
+      ],
+      "radius": 53.676,
+      "degrees": -94,
+      "distance": 56.6003776,
+      "single": {
+        "t30": 1.6011881,
+        "t20": 1.6027569,
+        "c80": 6.8215092,
+        "quality": [
+          "straight",
+          "straight"
+        ]
+      },
+      "pooled": {
+        "t30": 1.6570089,
+        "t20": 1.64599,
+        "c80": 6.7360659,
+        "quality": [
+          "straight",
+          "straight"
+        ]
+      },
+      "aperture": {
+        "t30": 1.617804,
+        "t20": 1.5853992,
+        "c80": 6.4773861,
+        "quality": [
+          "straight",
+          "straight"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 5,
+      "sector": "U",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -5.6880161,
+        2.91,
+        -14.8177885
+      ],
+      "radius": 15.872,
+      "degrees": -21,
+      "distance": 28.7696142,
+      "single": {
+        "t30": 0.9491949,
+        "t20": 1.0698544,
+        "c80": 14.5195888,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.9103748,
+        "t20": 0.6540213,
+        "c80": 9.8668687,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.8989583,
+        "t20": 0.8366803,
+        "c80": 13.3354629,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 5,
+      "sector": "Q",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -13.881964,
+        2.91,
+        -7.6948983
+      ],
+      "radius": 15.872,
+      "degrees": -61,
+      "distance": 23.3946576,
+      "single": {
+        "t30": 1.2192183,
+        "t20": 2.2277836,
+        "c80": 10.7560279,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.0181353,
+        "t20": 1.2814844,
+        "c80": 10.9122878,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.0621529,
+        "t20": 0.9044677,
+        "c80": 11.263,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 5,
+      "sector": "M",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -15.8333366,
+        2.91,
+        1.1071748
+      ],
+      "radius": 15.872,
+      "degrees": -94,
+      "distance": 16.8099262,
+      "single": {
+        "t30": 0.9664542,
+        "t20": 1.1235811,
+        "c80": 8.5577061,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.9853453,
+        "t20": 1.176186,
+        "c80": 10.5916239,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.0410587,
+        "t20": 1.1599805,
+        "c80": 10.7739353,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 15,
+      "sector": "U",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -8.6122986,
+        6.33,
+        -22.4358048
+      ],
+      "radius": 24.032,
+      "degrees": -21,
+      "distance": 36.6320702,
+      "single": {
+        "t30": 0.7690858,
+        "t20": 0.7946114,
+        "c80": 13.2367798,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.015642,
+        "t20": 0.7038326,
+        "c80": 11.4744314,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.8993556,
+        "t20": 0.7072493,
+        "c80": 10.6850804,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 15,
+      "sector": "Q",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -21.0188608,
+        6.33,
+        -11.6509448
+      ],
+      "radius": 24.032,
+      "degrees": -61,
+      "distance": 30.2882905,
+      "single": {
+        "t30": 1.0726615,
+        "t20": 0.9589555,
+        "c80": 10.1922906,
+        "quality": [
+          "straight",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.9125068,
+        "t20": 0.8742833,
+        "c80": 9.2836636,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9368563,
+        "t20": 0.9822138,
+        "c80": 9.1966011,
+        "quality": [
+          "straight",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 15,
+      "sector": "M",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -23.9734593,
+        6.33,
+        1.6763876
+      ],
+      "radius": 24.032,
+      "degrees": -94,
+      "distance": 22.7275112,
+      "single": {
+        "t30": 1.0859523,
+        "t20": 1.1989791,
+        "c80": 9.240733,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.1469835,
+        "t20": 1.6463586,
+        "c80": 8.6718098,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.1402418,
+        "t20": 1.159117,
+        "c80": 9.5158488,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 25,
+      "sector": "U",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -11.536581,
+        9.75,
+        -30.0538211
+      ],
+      "radius": 32.192,
+      "degrees": -21,
+      "distance": 44.8630186,
+      "single": {
+        "t30": 0.8472027,
+        "t20": 0.8563512,
+        "c80": 14.090947,
+        "quality": [
+          "straight",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.3224554,
+        "t20": 0.8649885,
+        "c80": 12.3789005,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.4704928,
+        "t20": 1.0240654,
+        "c80": 11.8045198,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 25,
+      "sector": "Q",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -28.1557576,
+        9.75,
+        -15.6069913
+      ],
+      "radius": 32.192,
+      "degrees": -61,
+      "distance": 38.0001984,
+      "single": {
+        "t30": 1.0410097,
+        "t20": 0.8784413,
+        "c80": 7.8097905,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.4020939,
+        "t20": 1.0454953,
+        "c80": 7.6929707,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.4140973,
+        "t20": 1.0469156,
+        "c80": 7.8665419,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 25,
+      "sector": "M",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -32.1135819,
+        9.75,
+        2.2456004
+      ],
+      "radius": 32.192,
+      "degrees": -94,
+      "distance": 30.1176013,
+      "single": {
+        "t30": 1.095608,
+        "t20": 1.3974499,
+        "c80": 9.0094155,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 2.4166221,
+        "t20": 2.6151606,
+        "c80": 8.7208536,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.7474787,
+        "t20": 1.3353408,
+        "c80": 8.8281352,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 39,
+      "sector": "U",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -16.3114756,
+        15.038,
+        -42.4928467
+      ],
+      "radius": 45.516,
+      "degrees": -21,
+      "distance": 58.6324134,
+      "single": {
+        "t30": 0.7063542,
+        "t20": 0.7731629,
+        "c80": 8.7912236,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.8678315,
+        "t20": null,
+        "c80": 10.0844384,
+        "quality": [
+          "irregular",
+          "missing"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9133126,
+        "t20": 0.9938297,
+        "c80": 10.9548346,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 39,
+      "sector": "Q",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -39.8091906,
+        15.038,
+        -22.0665947
+      ],
+      "radius": 45.516,
+      "degrees": -61,
+      "distance": 51.3197288,
+      "single": {
+        "t30": 1.0399236,
+        "t20": 1.6037664,
+        "c80": 6.9530886,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.169872,
+        "t20": 1.1546076,
+        "c80": 7.8153445,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.2458916,
+        "t20": 1.130552,
+        "c80": 7.2744761,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 39,
+      "sector": "M",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -45.4051253,
+        15.038,
+        3.1750357
+      ],
+      "radius": 45.516,
+      "degrees": -94,
+      "distance": 43.295869,
+      "single": {
+        "t30": 1.2425186,
+        "t20": 1.9012562,
+        "c80": 11.8751026,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.9192205,
+        "t20": 1.5608598,
+        "c80": 11.6563726,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.6694153,
+        "t20": 1.57032,
+        "c80": 11.6864957,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 49,
+      "sector": "U",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -19.2357581,
+        19.458,
+        -50.110863
+      ],
+      "radius": 53.676,
+      "degrees": -21,
+      "distance": 67.4465668,
+      "single": {
+        "t30": 0.7473641,
+        "t20": 0.9625575,
+        "c80": 12.587697,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.9394312,
+        "t20": 0.8780983,
+        "c80": 13.6752883,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9998827,
+        "t20": 0.8927829,
+        "c80": 13.7824144,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 49,
+      "sector": "Q",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -46.9460874,
+        19.458,
+        -26.0226412
+      ],
+      "radius": 53.676,
+      "degrees": -61,
+      "distance": 60.0070554,
+      "single": {
+        "t30": 1.3578404,
+        "t20": 1.1824833,
+        "c80": 11.2960004,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.264309,
+        "t20": 1.0895094,
+        "c80": 11.2596889,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.2765479,
+        "t20": 1.11349,
+        "c80": 11.3008737,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "source": "A2",
+      "row": 49,
+      "sector": "M",
+      "S": [
+        -5,
+        3.8,
+        13.9298241
+      ],
+      "L": [
+        -53.545248,
+        19.458,
+        3.7442485
+      ],
+      "radius": 53.676,
+      "degrees": -94,
+      "distance": 52.014998,
+      "single": {
+        "t30": 1.2044656,
+        "t20": null,
+        "c80": 10.067367,
+        "quality": [
+          "irregular",
+          "missing"
+        ]
+      },
+      "pooled": {
+        "t30": 1.6520115,
+        "t20": 3.5933594,
+        "c80": 8.9883132,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.8977631,
+        "t20": 1.5116509,
+        "c80": 11.0337975,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    }
+  ],
+  "positions": [
+    {
+      "S": [
+        0,
+        1.7,
+        0
+      ],
+      "L": [
+        5.6012911,
+        2.91,
+        -14.5918621
+      ],
+      "radius": 15.63,
+      "degrees": 21,
+      "distance": 15.6767662,
+      "single": {
+        "t30": 0.7825283,
+        "t20": 0.8150401,
+        "c80": 10.1882824,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.7286994,
+        "t20": 0.7109481,
+        "c80": 10.6584243,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.7610959,
+        "t20": 0.7443095,
+        "c80": 10.0980253,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "S": [
+        0,
+        1.7,
+        0
+      ],
+      "L": [
+        11.3781824,
+        9.408,
+        -29.6411785
+      ],
+      "radius": 31.75,
+      "degrees": 21,
+      "distance": 32.6722476,
+      "single": {
+        "t30": 0.9069364,
+        "t20": 0.8831185,
+        "c80": 12.1736756,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.8202636,
+        "t20": 0.7128894,
+        "c80": 13.0879751,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.9846009,
+        "t20": 0.975436,
+        "c80": 11.7122879,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "S": [
+        0,
+        1.7,
+        0
+      ],
+      "L": [
+        20.6419939,
+        21.668,
+        -53.7742326
+      ],
+      "radius": 57.6,
+      "degrees": 21,
+      "distance": 60.962948,
+      "single": {
+        "t30": 1.1519858,
+        "t20": 1.091902,
+        "c80": 14.4663471,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.1342115,
+        "t20": 0.887743,
+        "c80": 14.0442593,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.1337478,
+        "t20": 0.8879059,
+        "c80": 14.0633552,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    }
+  ],
+  "patras": [
+    {
+      "receiver": 3,
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        15.5705231,
+        2.91,
+        -1.3622443
+      ],
+      "radius": 15.63,
+      "degrees": 84.9999998,
+      "distance": 15.69347,
+      "single": {
+        "t30": 1.3815263,
+        "t20": 1.6511938,
+        "c80": 15.5506634,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.9610738,
+        "t20": 1.348183,
+        "c80": 16.3154017,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.3541113,
+        "t20": 1.1717093,
+        "c80": 16.6565918,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "receiver": 5,
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        20.8030815,
+        8.724,
+        -20.8030815
+      ],
+      "radius": 29.42,
+      "degrees": 45,
+      "distance": 30.2939363,
+      "single": {
+        "t30": 0.7734029,
+        "t20": 0.7830512,
+        "c80": 17.5225059,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.8349233,
+        "t20": 1.0819521,
+        "c80": 15.7167403,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.2678953,
+        "t20": 0.9343094,
+        "c80": 16.1917961,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "receiver": 7,
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        4.1477418,
+        16.364,
+        -47.4089057
+      ],
+      "radius": 47.59,
+      "degrees": 5,
+      "distance": 49.8572622,
+      "single": {
+        "t30": 0.7347171,
+        "t20": 0.4722295,
+        "c80": 20.2147358,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 0.7539206,
+        "t20": 0.5625531,
+        "c80": 19.5185405,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 0.822293,
+        "t20": 0.6270347,
+        "c80": 19.4808444,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "receiver": 8,
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        33.6512117,
+        16.364,
+        -33.6512117
+      ],
+      "radius": 47.59,
+      "degrees": 45,
+      "distance": 49.8572622,
+      "single": {
+        "t30": 0.9186803,
+        "t20": 0.5444458,
+        "c80": 20.8442953,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.1552759,
+        "t20": 0.5741796,
+        "c80": 20.5145463,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.1543661,
+        "t20": 0.5795485,
+        "c80": 20.4711423,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "receiver": 9,
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        47.4089057,
+        16.364,
+        -4.1477418
+      ],
+      "radius": 47.59,
+      "degrees": 85,
+      "distance": 49.8572622,
+      "single": {
+        "t30": 1.7788371,
+        "t20": 1.4993798,
+        "c80": 12.7376206,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "pooled": {
+        "t30": 1.6682748,
+        "t20": 1.4888688,
+        "c80": 10.0572776,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      },
+      "aperture": {
+        "t30": 1.7019726,
+        "t20": 1.5408821,
+        "c80": 11.9472819,
+        "quality": [
+          "irregular",
+          "irregular"
+        ]
+      }
+    },
+    {
+      "receiver": 10,
+      "S": [
+        0,
+        1.5,
+        0
+      ],
+      "L": [
+        40.7293506,
+        21.668,
+        -40.7293506
+      ],
+      "radius": 57.6,
+      "degrees": 45,
+      "distance": 61.0287492,
+      "single": {
+        "t30": 1.2751748,
+        "t20": null,
+        "c80": 21.9093418,
+        "quality": [
+          "irregular",
+          "missing"
+        ]
+      },
+      "pooled": {
+        "t30": 1.2530479,
+        "t20": null,
+        "c80": 20.7938592,
+        "quality": [
+          "irregular",
+          "missing"
+        ]
+      },
+      "aperture": {
+        "t30": 1.2349436,
+        "t20": null,
+        "c80": 20.846018,
+        "quality": [
+          "irregular",
+          "missing"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+CANTUS FOR MAC
+==============
+
+Extract Cantus-macOS.zip and keep the Cantus folder together. The browser
+edition creates buildings, plans and sections on Intel and Apple Silicon.
+Once the folder is on your Mac, you can use it offline.
+
+Start with a score
+------------------
+
+1. Open Cantus Live.html in Firefox or Chrome. Choose Create or Create a
+   building. This route needs no Node, Python or Blender installation.
+2. Choose Open score or recording and select Try/Scan.pdf. Review detected
+   notes should show one A4. Try/Score #1.png contains the same mark.
+3. Apply your review. Compare the plate pattern, model and blueprint.
+4. Choose Download project and expand the downloaded ZIP. Open Blueprint.svg
+   in a browser. Building.glb is the model. Plan.dxf, Section-A.dxf and
+   Section-B.dxf contain millimetre drawings. The plans are conceptual.
+5. In Cantus, open Design.json from that project to restore the building.
+   Keep the original input separately if you want to review the notes again.
+6. Try Measurement.wav from the Try folder. It is a one-second calibration
+   signal at 347 Hz. Export again to compare the second building.
+
+For compressed audio, choose a clip of up to five minutes. Use a short
+integer PCM WAV if the browser cannot read the duration. For longer
+recordings, the optional desktop workflow reads the signal in sections.
+
+Safari
+------
+
+With Python 3 installed, open Terminal in this folder and run
+
+    sh "./Start Cantus Live.command"
+
+Choose Create. Select a local file or drag it from Finder. Multiple PDF or
+image pages can be dropped together. Check their order and review the notes.
+If Safari cannot read the selection, use the single-file Finder launcher
+
+    sh "./Open File in Safari.command"
+
+The launcher opens the app and the chosen file once on this Mac and exits.
+The automated Safari picker had trouble reading disk files. The final
+physical picker and Finder drag still need testing on a Mac.
+
+Optional desktop workflow
+-------------------------
+
+For an editable Blender scene from a recording, use Python 3 with Tk and
+Blender. The tested versions are 5.3 on Apple Silicon and 4.5.18 LTS x64
+on Intel. Run sh "./Start Cantus.command" from this folder. Select the
+Blender application and a writable project folder. See Guide.html.
+
+To check the extracted files, run shasum -a 256 -c SHA256SUMS.txt here.
+Keep the original ZIP if you move between computers.
