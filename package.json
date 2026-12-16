@@ -38,7 +38,7 @@
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438",
-    "three": "0.180.0"
+    "three": "0.187.0"
   },
   "devDependencies": {
     "axe-core": "4.11.0",
