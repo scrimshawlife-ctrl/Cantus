@@ -136,7 +136,7 @@ export async function withBrowser(browser, folder, run) {
                 return call((await element(selector)) + '/click', {});
             },
             selectFile: async (selector, text) =>
-                call((await element(selector)) + '/value', { text, value: [...text] }),
+                call((await element(selector)) + '/value', { text, value: [text] }),
         });
     } finally {
         if (session)
