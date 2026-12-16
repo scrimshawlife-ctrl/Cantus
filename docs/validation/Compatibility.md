@@ -21,6 +21,8 @@ The browser harness uses [Apple's installed SafariDriver](https://developer.appl
 
 ### Direct Safari limitation
 
+The [follow-up controls](Direct-import.md) reproduced the disk-read failure outside Cantus. They also tested direct file lists and the new drop handler separately. The following observations describe the earlier build.
+
 The automated file picker remains a separate failed case. [Intel](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49720895665/job/153163921523) and [Apple Silicon](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49720895665/job/153163921497) reported the right file sizes for simple names. An independent eight-byte read returned `NotReadableError` before the parser could use the data. With `#` in filenames SafariDriver returned `One or more files could not be selected.` Repeating a synthetic file injection produced `The I/O read operation failed.` That method was stopped. Delaying picker reset and trying a size-checked second read help recoverable cases. Neither restored access on those two runners.
 
 The Finder route solves the tested import problem by reading one chosen local file before opening Safari. The filename is escaped, the bytes are encoded in an inert template, and the page removes the template on import. The existing script hash and content security policy remain intact. Neither route serves a directory or requires a persistent server. No personal files were sent to GitHub. Physical Finder interaction, permission prompts, manual Safari picker behavior and multi-image selection in Safari remain unverified.

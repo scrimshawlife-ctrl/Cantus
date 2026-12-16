@@ -37,6 +37,8 @@ This includes modules that the unit tests never load. It excludes execution in t
 
 See [native compatibility](validation/Compatibility.md) for the Firefox and Safari tests, the two launch routes, independent Blender and CAD checks and limits of each result.
 
+The [direct import checks](validation/Direct-import.md) compare Chromium, Firefox and WebKit. After `node live/build.mjs --qa` run `node live/scan-parity.mjs --firefox` with the Playwright browsers installed. Append local scans as additional arguments. The report contains names, hashes and counts. Keep personal filenames and reports private. For the release use `node live/native-flow.mjs webkit --drop` and `node live/native-flow.mjs webkit --file-list`. The `gecko` target uses Playwright Firefox. The `firefox` target uses the installed Firefox and geckodriver.
+
 Use `npx playwright install chromium` on supported hosts or point `CANTUS_CHROME` to an existing Chrome or Chromium executable. The installer in Playwright 1.56.1 rejects Ubuntu 26.04. The native CI jobs use the runner's browser. These shell examples select the browser for the current terminal session.
 
 ~~~sh

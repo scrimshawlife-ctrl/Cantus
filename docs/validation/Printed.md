@@ -23,24 +23,24 @@ The optical reader runs in a separate local worker. The design draws on the dist
 
 ## Checks on published scores
 
-These are observations on the offline Windows Chromium build. Detected symbols and flags are counts before user edits. Only staves contributing detections are counted. A flag is a review aid without a calibrated probability. Counts do not measure correctness.
+These are [matching observations across three engines](Direct-import.md) on Windows. Detected symbols and flags are counts before user edits. Only staves contributing detections are counted. A flag is a review aid without a calibrated probability. Counts do not measure correctness.
 
 | Public-domain printed source | Pages | Detected staves by page | Note candidates | Flagged |
 | --- | ---: | --- | ---: | ---: |
-| [Foster, 1848](https://tile.loc.gov/storage-services/public/music/mussm2-sm1848-440920/mussm2-sm1848-440920.pdf) | 3 | 10, 12, 12 | 810 | 680 |
-| [Bach–Gounod, Ave Maria, 1885](https://tile.loc.gov/storage-services/public/music/mussm-sm1885-20954/mussm-sm1885-20954.pdf) | 7 | 0, 11, 10, 12, 22, 0, 0 | 2,044 | 1,487 |
-| [Joplin, The Easy Winners, 1901](https://www.loc.gov/item/2023864236/) | 5 | 0, 8, 10, 11, 12 | 1,593 | 494 |
-| [Joplin, The Entertainer, 1902](https://www.loc.gov/item/2023864238/) | 6 | 0, 8, 10, 12, 12, 8 | 1,980 | 717 |
-| [Joplin, School of Ragtime, 1908](https://www.loc.gov/item/2023864271/) | 4 | 0, 6, 9, 9 | 962 | 223 |
+| [Foster, 1848](https://tile.loc.gov/storage-services/public/music/mussm2-sm1848-440920/mussm2-sm1848-440920.pdf) | 3 | 10, 12, 12 | 812 | 722 |
+| [Bach–Gounod, Ave Maria, 1885](https://tile.loc.gov/storage-services/public/music/mussm-sm1885-20954/mussm-sm1885-20954.pdf) | 7 | 0, 11, 10, 12, 23, 0, 0 | 2,080 | 1,470 |
+| [Joplin, The Easy Winners, 1901](https://www.loc.gov/item/2023864236/) | 5 | 0, 8, 10, 11, 12 | 1,603 | 506 |
+| [Joplin, The Entertainer, 1902](https://www.loc.gov/item/2023864238/) | 6 | 0, 8, 10, 12, 12, 8 | 1,959 | 732 |
+| [Joplin, School of Ragtime, 1908](https://www.loc.gov/item/2023864271/) | 4 | 0, 6, 9, 9 | 943 | 210 |
 
-The Entertainer cover was skipped. A small 634-pixel-wide image of its second page recovered eight staves but only 245 proposed notes. The full PDF page produced more. Page five of Ave Maria contains a catalogue of other pieces printed in two columns. Its music was detected too. Exclude that page for a study of Ave Maria. In School of Ragtime, disable the teaching line above the playable piano parts.
+The Entertainer cover was skipped. Page five of Ave Maria contains a catalogue of other pieces printed in two columns. Its music was detected too. Exclude that page for a study of Ave Maria. In School of Ragtime, disable the teaching line above the playable piano parts.
 
 ### Two hand-counted staff samples
 
 | Sample on PDF page 2 | Printed heads | Correct pitch | Correct pitch and length | Missed | Extra |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | The Easy Winners, first treble staff, development | 21 | 21 | 20 | 0 | 0 |
-| School of Ragtime, exercise 1, piano treble below the teaching line, separate check | 44 | 40 | 24 | 4 | 6 |
+| School of Ragtime, exercise 1, piano treble below the teaching line, separate check | 44 | 43 | 26 | 1 | 6 |
 
 The first pass on The Easy Winners found all 21 pitches, with one false detection on the final barline and ten correct lengths. Beam and barline handling was revised using that staff. The second sample was annotated before reading its predictions and was held outside those changes. Its printed chords, ties and vertical teaching guides are challenging. It was checked by the developer in this session, with no second annotator. These small samples from one composer cannot establish general accuracy.
 
@@ -52,6 +52,6 @@ Run `npm ci --ignore-scripts`, `npm test` and `npm run verify:scans` in a source
 
 For the optional staff checks download the two Library of Congress PDFs for [The Easy Winners](https://tile.loc.gov/storage-services/public/music/musihas-200033250/musihas-200033250.pdf) and [School of Ragtime](https://tile.loc.gov/storage-services/public/music/musihas-200033489/musihas-200033489.pdf). After building the QA document run `node live/scan-check.mjs path/to/winners.pdf path/to/school.pdf`. Public scans are outside the release. Browser rasterization can change individual detections.
 
-### Example in the release
+### Earlier worked example
 
 The worked example uses just the first treble staff of The Easy Winners, PDF page two. The ninth note was corrected from an eighth to a sixteenth through the review screen and the two remaining flags were checked. The 21 printed notes yielded 11 distinct frequencies and 3.25 seconds of modeled excitation. The default hall measures 24.00 m wide, 38.70 m deep and 10.58 m high. Blender 5.3 reopened the 9,510 triangles with seven materials, matching extents and zero near-zero-area faces. An independent ezdxf 1.4.3 audit found 2,127 lines in millimetres across the three cuts with no repairs. The companion A2 PDF is a print of the generated SVG. The building is a conceptual study requiring professional review for construction.

@@ -1,6 +1,14 @@
 # Cantus handoff · 15 December 2026
 
-## Intel macOS, Linux ARM64, Firefox and Safari
+## Direct import and sheet recognition
+
+Use **Create** to choose or drop a file. Drop several PDF or image pages together, then review their order and the recognized notes. If Safari cannot read a file, run `sh "./Open File in Safari.command"` from the extracted Mac kit and select the document in Finder. The launcher requires Python 3.
+
+The [new report](docs/validation/Direct-import.md) compares 32 pages in Chromium, Firefox and WebKit on Windows. Independent imports of five historical scores gave identical design inputs, GLBs and drawing sets in these engines. Results include optical errors and need review. Independent checks covered 92 model imports and 276 DXF views with repeats.
+
+The [native Safari controls](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49724668836) reproduced an unreadable disk file on a blank input before the application ran. Both final hosted attempts failed before checkout. The [private test branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/safari-launch-fcab01a) has the code at `3234381`, matching local `36cf028`. Its actual Safari dialog, Finder drop and final native platform runs remain open. The final local documentation follows the tested code. Main and deployment are unchanged.
+
+## Earlier Intel macOS, Linux ARM64, Firefox and Safari checks
 
 For Firefox, open **Cantus Live.html**, choose **Create** and then **Open score or recording**. On a Mac with Safari, extract the complete kit and run `sh "./Open File in Safari.command"` with Python 3 installed. Select one score, recording or design in Finder. Use **Review detected notes** for printed scores before rebuilding and downloading. Keep **Design.json** for repeatable work across browsers.
 
