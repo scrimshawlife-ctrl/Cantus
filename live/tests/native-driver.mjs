@@ -28,6 +28,14 @@ export async function withBrowser(browser, folder, run) {
         const app = await launchOfflineBrowser();
         try {
             const page = await app.newPage({ acceptDownloads: true });
+            if (process.env.CANTUS_TEST_GL === 'none') {
+                await page.addInitScript(() => {
+                    const context = HTMLCanvasElement.prototype.getContext;
+                    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+                        return kind === 'webgl2' ? null : context.call(this, kind, ...args);
+                    };
+                });
+            }
             page.on('download', (item) => item.saveAs(folder + '/project.zip'));
             await page.context().setOffline(true);
             return await run({

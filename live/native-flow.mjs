@@ -15,8 +15,8 @@ await mkdir(output, { recursive: true });
 async function run({ execute, navigate, click, selectFile }) {
     await navigate(pathToFileURL(resolve('Cantus Live.html')).href);
     const startup = await execute(`return {
-        name: document.querySelector('#aName')?.textContent,
-        message: document.querySelector('#loading')?.innerText,
+        name: document.querySelector('#aName')?.textContent || document.querySelector('#loading [data-do=create]')?.textContent,
+        message: document.querySelector('#loading')?.hidden ? null : document.querySelector('#loading')?.innerText,
         qa: typeof window.cantus, url: location.protocol, agent: navigator.userAgent
     }`);
     console.log('Startup', startup);

@@ -9,7 +9,14 @@ import combined from '../docs/validation/ensemble.json' with { type: 'json' };
 import { surveys } from './atlas/surveys.mjs';
 import { places } from './atlas/catalog.mjs';
 const browser = await launchOfflineBrowser();
-const qa = { browser: browser.version(), errors: [], layout: [], network: [], geometry: [], axes: [] };
+const qa = {
+    browser: browser.version(),
+    errors: [],
+    layout: [],
+    network: [],
+    geometry: [],
+    axes: [],
+};
 const root = 'reports/atlas';
 await mkdir(root, { recursive: true });
 const setup = async (w, h, entry, axe = false) => {
@@ -23,7 +30,9 @@ const setup = async (w, h, entry, axe = false) => {
         if (/^https?:/.test(req.url())) qa.network.push(req.url());
     });
     if (axe)
-        await p.addInitScript({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') });
+        await p.addInitScript({
+            path: createRequire(import.meta.url).resolve('axe-core/axe.min.js'),
+        });
     await openInstrument(p, entry);
     return p;
 };
@@ -75,6 +84,25 @@ try {
     const advice = await unsupported.locator('#loading small').innerText();
     assert.match(advice, /WebGL 2/);
     assert.doesNotMatch(advice, /\.cmd\b/);
+    const create = unsupported.locator('[data-do="create"]').first();
+    assert.ok(await create.isVisible(), 'A missing graphics driver must not block creation');
+    await create.click();
+    const thumbnail = () =>
+        unsupported.locator('#cm-world').evaluate((canvas) => {
+            const context = canvas.getContext('2d');
+            const image = context.getImageData(0, 0, canvas.width, canvas.height);
+            let painted = 0;
+            for (let i = 3; i < image.data.length; i += 4) if (image.data[i]) painted++;
+            return painted;
+        });
+    const whole = await thumbnail();
+    assert.ok(whole > 2000, 'The CPU renderer must paint the model');
+    await unsupported.locator('[data-cm=clip]').click();
+    const cut = await thumbnail();
+    assert.ok(cut > 500 && cut < whole, 'Cutaway must remove the upper part of the model');
+    const exported = unsupported.waitForEvent('download');
+    await unsupported.locator('[data-cm=glb]').click();
+    assert.equal((await readFile(await (await exported).path())).readUInt32LE(), 0x46546c67);
     await unsupported.close();
     const p = await setup(1366, 820, 'Cantus.qa.html');
     const click = (action) =>
@@ -118,7 +146,10 @@ try {
             if (!profile) {
                 if (id === 'epidaurus') await shot(p, 'spatial-comparison');
                 await click('survey-load');
-                const last = await p.locator('[data-key=probe] option').last().getAttribute('value');
+                const last = await p
+                    .locator('[data-key=probe] option')
+                    .last()
+                    .getAttribute('value');
                 await select('probe', Number(last));
                 const state = await p.evaluate(() => {
                     const s = cantus.studio;
@@ -151,7 +182,9 @@ try {
                     await click('edge-miss');
                     assert.equal((await rawParameter())[2], combined.s2.t20.worst[0]);
                     assert.match(await p.locator('#aStats').innerText(), /Uncalibrated/);
-                    await p.locator('#aStats').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+                    await p
+                        .locator('#aStats')
+                        .evaluate((el) => el.scrollIntoView({ block: 'start' }));
                     await shot(p, 'ensemble-seat');
                     await click('evidence');
                     await click('finite-map');
@@ -213,7 +246,10 @@ try {
                     assert(Math.abs(adjusted[1] - 1.638371) < 1e-5);
                     assert(Math.abs(adjusted[2] - 1.040115) < 1e-5);
                     assert.equal(adjusted[4], null);
-                    assert.match(await p.locator('#aStats').innerText(), /Map calibration inactive/);
+                    assert.match(
+                        await p.locator('#aStats').innerText(),
+                        /Map calibration inactive/,
+                    );
                     await click('calibrated-miss');
                     assert.equal(await p.evaluate(() => cantus.studio.g.probe.seat), 204);
                     assert.match(await p.locator('#aStats').innerText(), /Map calibration active/);
@@ -255,7 +291,13 @@ try {
                         const metric = s.fit.metric;
                         const value = s.solution.response[5][metric];
                         s.restore(s.snapshot());
-                        return [s.fit.kind, s.fit.id, s.c.probe, value, s.solution.response[5][metric]];
+                        return [
+                            s.fit.kind,
+                            s.fit.id,
+                            s.c.probe,
+                            value,
+                            s.solution.response[5][metric],
+                        ];
                     });
                     assert.deepEqual(profile.slice(0, 3), ['spectrum', id, 0]);
                     assert.ok(profile[3] > 0 && profile[3] === profile[4]);
@@ -523,5 +565,7 @@ try {
 } finally {
     await writeFile(root + '/browser.json', JSON.stringify(qa, null, 2));
     await browser.close();
-    console.log(JSON.stringify({ errors: qa.errors, layout: qa.layout, axes: qa.axes }).slice(0, 1100));
+    console.log(
+        JSON.stringify({ errors: qa.errors, layout: qa.layout, axes: qa.axes }).slice(0, 1100),
+    );
 }

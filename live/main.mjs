@@ -14,6 +14,7 @@ import { AudioEngine, roomAcoustics } from './audio.mjs';
 import { Nave, MeshQueue, view } from './render.mjs';
 import { meshHall } from './mesh.mjs';
 import { Studio } from './atlas/studio.mjs';
+import { Maker } from './maker/designer.mjs';
 import {
     $,
     paint,
@@ -194,7 +195,8 @@ function updateTrack() {
         $('lineage').textContent =
             message + ' · ' + pct(avg) + (change ? ' · Bay ' + number(change.bay + 1) : '');
     }
-    if (active === 'lab') diagnostic(sim, prefs, audio.stats, running ? fps : null, view3d.triangles);
+    if (active === 'lab')
+        diagnostic(sim, prefs, audio.stats, running ? fps : null, view3d.triangles);
     if (active === 'archive' && reference && $('difference')) {
         const now = summary();
         $('difference').textContent =
@@ -297,7 +299,11 @@ async function play() {
 }
 function changeStudy(id, custom = {}, start = demos[id].start, external = null) {
     stop();
-    const initial = { ...demos[id].config, profile: sim?.config.profile || 'interactive', ...custom };
+    const initial = {
+        ...demos[id].config,
+        profile: sim?.config.profile || 'interactive',
+        ...custom,
+    };
     sim = new Concert({ demo: id, initial, frames: external || [] }).run(start * HZ);
     live = !external && (initial.source === 'file' || initial.source === 'mic');
     if (initial.source !== 'file') file = null;
@@ -457,7 +463,10 @@ async function compare() {
     const token = operation;
     const other = new Concert({
         ...plan,
-        initial: { ...plan.initial, boundary: sim.config.boundary === 'absorb' ? 'reflect' : 'absorb' },
+        initial: {
+            ...plan.initial,
+            boundary: sim.config.boundary === 'absorb' ? 'reflect' : 'absorb',
+        },
         changes: plan.changes.map(({ at, patch }) => {
             const p = { ...patch };
             delete p.boundary;
@@ -695,9 +704,17 @@ function listen() {
             return;
         if (key === ' ' && e.target.closest('button')) return;
         if (
-            ['w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(
-                key,
-            )
+            [
+                'w',
+                's',
+                'a',
+                'd',
+                'arrowup',
+                'arrowdown',
+                'arrowleft',
+                'arrowright',
+                'shift',
+            ].includes(key)
         ) {
             keys.add(key);
             e.preventDefault();
@@ -865,10 +882,25 @@ async function init() {
             powerPreference: 'high-performance',
             preserveDrawingBuffer: true,
         })
-    )
-        throw Error(
-            'WebGL 2 is unavailable. Enable graphics acceleration or open this file in another browser. For the desktop Blender workflow, see Guide.html in the Cantus folder.',
-        );
+    ) {
+        const home = $('loading');
+        for (const child of home.parentElement.children) child.hidden = child !== home;
+        home.setAttribute('role', 'region');
+        home.setAttribute('aria-label', 'Create a building');
+        home.querySelector('small').textContent =
+            'WebGL 2 is unavailable. You can still open a score or recording, explore a 3D model and download the drawings. Enable graphics acceleration for walk-throughs.';
+        const create = document.createElement('button');
+        create.className = 'pill';
+        create.dataset.do = 'create';
+        create.textContent = 'Create a building';
+        let maker;
+        create.onclick = () => {
+            maker ??= new Maker(download);
+            maker.show();
+        };
+        home.append(create);
+        return;
+    }
     view3d = new Nave(canvas);
     studio = new Studio(view3d.renderer, {
         audio,

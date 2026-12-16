@@ -3,6 +3,7 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { materials } from '../atlas/catalog.mjs';
 import { limit } from './plate.mjs';
+import { SoftwarePreview } from './software-preview.mjs';
 
 export function renderField(canvas, r, p, rows, printing = false) {
     const box = canvas.getBoundingClientRect(),
@@ -69,15 +70,16 @@ export function renderField(canvas, r, p, rows, printing = false) {
 }
 export class Preview {
     constructor(canvas) {
-        const renderer = (this.renderer = new T.WebGLRenderer({
-            canvas,
-            alpha: true,
-            antialias: true,
-            preserveDrawingBuffer: true,
-        }));
-        renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = T.PCFSoftShadowMap;
+        const options = { alpha: true, antialias: true, preserveDrawingBuffer: true };
+        const context = canvas.getContext('webgl2', options);
+        if (context) {
+            const renderer = (this.renderer = new T.WebGLRenderer({ canvas, context, ...options }));
+            renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = T.PCFSoftShadowMap;
+        } else {
+            this.renderer = new SoftwarePreview(canvas);
+        }
         this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 2000);
         const scene = (this.scene = new T.Scene());
         this.object = new T.Group();
@@ -108,7 +110,10 @@ export class Preview {
     }
     draw() {
         if (this.model && this.renderer.domElement.clientWidth)
-            this.renderer.render(this.scene, this.camera);
+            this.renderer.render(
+                this.renderer instanceof SoftwarePreview ? this.object : this.scene,
+                this.camera,
+            );
     }
     resize() {
         const canvas = this.renderer.domElement,
@@ -172,6 +177,7 @@ export class Preview {
             mesh.castShadow = true;
             mesh.receiveShadow = true;
             this.object.add(mesh);
+            if (this.renderer instanceof SoftwarePreview) continue;
             const outline = new T.LineSegments(
                 new T.EdgesGeometry(geo, 32),
                 new T.LineBasicMaterial({ color: 0x463a2f, transparent: true, opacity: 0.21 }),
