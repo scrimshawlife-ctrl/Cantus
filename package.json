@@ -38,11 +38,11 @@
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438",
-    "three": "0.180.0"
+    "three": "0.187.0"
   },
   "devDependencies": {
     "axe-core": "4.11.0",
-    "esbuild": "0.25.12",
-    "playwright": "1.56.1"
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0"
   }
 }
