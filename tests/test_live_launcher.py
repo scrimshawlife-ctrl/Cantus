@@ -1,5 +1,6 @@
 """The Safari launch path must expose only the single release document."""
 
+import base64
 import queue
 import tempfile
 import threading
@@ -14,6 +15,23 @@ import start_live
 
 
 class LauncherTests(unittest.TestCase):
+    def test_selected_file_is_local_inert_and_recoverable(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "Music #1 & 夢.pdf"
+            file.write_bytes(b"</template><script>alert(1)</script>" + bytes(range(256)) * 2000)
+            page = b"<body>\n<script>studio()</script></body>"
+            response = b"".join(start_live.document(page, file))
+            self.assertIn(b"Music #1 &amp; ", response)
+            self.assertNotIn(str(folder).encode(), response)
+            self.assertNotIn(b"alert(1)", response)
+            self.assertEqual(response.count(b"<script>"), 1)
+            self.assertEqual(response.count(b"</template>"), 1)
+            encoded = response.split(b"</template>")[0].split(b">")[-1]
+            self.assertEqual(base64.b64decode(encoded, validate=True), file.read_bytes())
+            self.assertEqual(b"".join(start_live.document(page, None)), page)
+            with self.assertRaises(ValueError):
+                b"".join(start_live.document(page, Path(folder)))
+
     def test_launch_without_dns(self):
         def opened(_url):
             raise StopIteration

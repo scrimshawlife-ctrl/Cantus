@@ -45,7 +45,8 @@ export async function withBrowser(browser, folder, run) {
                 });
             }
             page.on('download', (item) => item.saveAs(folder + '/project.zip'));
-            if (browser === 'webkit') {
+            const localPages = browser === 'webkit' || process.argv[3] === '--selected';
+            if (localPages) {
                 // WebKit's emulated offline mode also rejects reads from local Blob objects.
                 // Block every network request except the initial one-use document.
                 await page.route(/^https?:/, (route) =>
@@ -64,7 +65,7 @@ export async function withBrowser(browser, folder, run) {
                 click: (key) => page.locator(key).first().click(),
                 navigate: async (url) => {
                     await page.goto(url);
-                    if (browser !== 'webkit') await page.context().setOffline(true);
+                    if (!localPages) await page.context().setOffline(true);
                 },
                 selectFile: (key, file) => page.locator(key).setInputFiles(file),
             });

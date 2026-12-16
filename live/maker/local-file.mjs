@@ -26,3 +26,23 @@ async function read(blob, asText) {
 }
 export const localBytes = (blob) => read(blob, false);
 export const localText = (file) => read(file, true);
+
+// The optional Finder launcher sends one selected input in the document.
+// Consume it once without requesting a browser file handle or a second URL.
+export function takeSelection() {
+    const node = document.querySelector('template#cantus-input');
+    if (!node || location.hostname !== '127.0.0.1') return;
+    node.remove();
+    const name = node.dataset.name;
+    const data = node.content.textContent;
+    const bytes = Uint8Array.fromBase64
+        ? Uint8Array.fromBase64(data)
+        : Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    return {
+        name,
+        size: bytes.byteLength,
+        arrayBuffer: async () => bytes.buffer,
+        text: async () => new TextDecoder().decode(bytes),
+        imageData: data,
+    };
+}

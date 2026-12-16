@@ -7,7 +7,7 @@ import { materials, response, defaults, laboratory } from './plate.mjs';
 import { families, generate, designDefaults } from './building.mjs';
 import { sections, sheet, dxf, schedule } from './drawings.mjs';
 import { Preview, renderField } from './preview.mjs';
-import { localBytes, localText } from './local-file.mjs';
+import { localBytes, localText, takeSelection } from './local-file.mjs';
 
 const pct = (n) => Math.round(100 * n) + '%';
 const slider = (name, label, a, b, step, unit = '') =>
@@ -97,9 +97,9 @@ export class Maker {
             clearTimeout(this.pending);
             this.pending = setTimeout(() => this.rebuild(), 70);
         });
-        el('file').onchange = async (e) => {
-            const files = Array.from(e.target.files),
-                file = files[0];
+        el('file').onchange = (e) => this.loadFiles(Array.from(e.target.files));
+        this.loadFiles = async (files) => {
+            const file = files[0];
             if (!file) return;
             if (this.pending) this.rebuild();
             this.manual = null;
@@ -166,7 +166,7 @@ export class Maker {
                 );
             } finally {
                 // Keep file access alive through asynchronous reads. Reset for reselection.
-                e.target.value = '';
+                el('file').value = '';
                 this.controller = null;
                 this.buttons('abort').hidden = true;
                 this.lock(false);
@@ -194,6 +194,8 @@ export class Maker {
         if (!this.preview) this.preview = new Preview(this.el('world'));
         this.needsFit = true;
         this.rebuild();
+        const file = takeSelection();
+        if (file) this.loadFiles([file]);
     }
     lock(on) {
         this.busy = on;

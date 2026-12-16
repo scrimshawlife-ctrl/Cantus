@@ -10,7 +10,8 @@ import { withBrowser, until } from './tests/native-driver.mjs';
 import { inputs, verifyProject } from './tests/native-project.mjs';
 
 const browser = process.argv[2];
-const output = resolve('reports/native', browser);
+const selected = process.argv[3] === '--selected';
+const output = resolve('reports/native', browser + (selected ? '-selected' : ''));
 await mkdir(output, { recursive: true });
 // SafariDriver has its own sandbox. Use real, project-local source documents
 // instead of another process's private Darwin temporary directory.
@@ -18,9 +19,9 @@ const folder = await realpath(
     await mkdtemp(join(browser === 'safari' ? output : tmpdir(), 'Cantus-')),
 );
 
-async function openPage(navigate) {
+async function openPage(navigate, file) {
     const page = resolve('Cantus Live.html');
-    if (browser !== 'safari' && process.env.CANTUS_TEST_LOOPBACK !== '1')
+    if (!file && browser !== 'safari' && process.env.CANTUS_TEST_LOOPBACK !== '1')
         return navigate(pathToFileURL(page).href);
     // Exercise the Mac launcher's single-response server, including shutdown.
     const server = spawn(
@@ -28,8 +29,9 @@ async function openPage(navigate) {
         [
             '-B',
             '-c',
-            'import start_live, pathlib, sys; start_live.serve(pathlib.Path(sys.argv[1]), lambda url: print(url, flush=True))',
+            'import start_live, pathlib, sys; start_live.serve(pathlib.Path(sys.argv[1]), lambda url: print(url, flush=True), source=pathlib.Path(sys.argv[2]) if sys.argv[2] else None)',
             page,
+            file || '',
         ],
         { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] },
     );
@@ -49,17 +51,25 @@ async function openPage(navigate) {
 }
 
 async function run({ execute, navigate, click, selectFile }) {
-    await openPage(navigate);
-    const startup = await execute(`return {
+    async function start(file) {
+        await openPage(navigate, file);
+        const startup = await execute(`return {
         name: document.querySelector('#aName')?.textContent || document.querySelector('#loading [data-do=create]')?.textContent,
         message: document.querySelector('#loading')?.hidden ? null : document.querySelector('#loading')?.innerText,
         qa: typeof window.cantus, url: location.protocol, agent: navigator.userAgent
     }`);
-    console.log('Startup', startup);
-    assert.equal(startup.qa, 'undefined');
-    assert.ok(startup.name, startup.message || 'No workspace on this page');
-    await click('[data-do="create"]');
-    await execute(`
+        console.log('Startup', startup);
+        assert.equal(startup.qa, 'undefined');
+        assert.ok(startup.name, startup.message || 'No workspace on this page');
+        if (file) {
+            assert.equal(
+                await execute(
+                    'return !!document.querySelector("#cm[open]") && !document.getElementById("cantus-input")',
+                ),
+                true,
+            );
+        } else await click('[data-do="create"]');
+        await execute(`
         window.testErrors = [];
         window.readProbe = {};
         document.querySelector('#cm-file').addEventListener('change', (event) => {
@@ -84,10 +94,13 @@ async function run({ execute, navigate, click, selectFile }) {
             return original.call(URL, blob);
         };
     `);
+    }
+    if (!selected) await start();
     async function upload(name, bytes, expected) {
         const file = join(folder, name);
         await writeFile(file, bytes);
-        await selectFile('#cm-file', file);
+        if (selected) await start(file);
+        else await selectFile('#cm-file', file);
         await until(async () => {
             const state = await execute(`return [
                 document.querySelector('#cm-label').textContent,
@@ -218,7 +231,7 @@ async function run({ execute, navigate, click, selectFile }) {
             }
         }
     }
-    if (browser === 'safari') await series('Calibration', plain);
+    if (browser === 'safari' && !selected) await series('Calibration', plain);
     await series('calibration #1', rows);
     if (failures.length) throw new AggregateError(failures, 'Project validation failed');
     assert.equal(rows.length, 5);

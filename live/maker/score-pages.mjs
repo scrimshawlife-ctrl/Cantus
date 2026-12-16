@@ -22,7 +22,12 @@ function localWorker(code) {
     }
 }
 function pageCanvas(width, height, ratio = Infinity) {
-    const scale = Math.min(1900 / width, 3200 / height, Math.sqrt(6000000 / (width * height)), ratio);
+    const scale = Math.min(
+        1900 / width,
+        3200 / height,
+        Math.sqrt(6000000 / (width * height)),
+        ratio,
+    );
     if (!(scale > 0 && Number.isFinite(scale) && width * scale >= 90 && height * scale >= 44))
         throw Error('This page is too narrow for staff detection.');
     const canvas = document.createElement('canvas');
@@ -36,7 +41,16 @@ function pageCanvas(width, height, ratio = Infinity) {
 async function imageSource(file) {
     let bitmap;
     try {
-        bitmap = await createImageBitmap(file);
+        if (file.imageData) {
+            const type = file.name
+                .split('.')
+                .pop()
+                .toLowerCase()
+                .replace(/^(jpg|jfif)$/, 'jpeg');
+            bitmap = new Image();
+            bitmap.src = 'data:image/' + type + ';base64,' + file.imageData;
+            await bitmap.decode();
+        } else bitmap = await createImageBitmap(file);
     } catch {
         throw Error('Cannot decode this picture. Try an upright PNG or JPEG.');
     }
@@ -46,7 +60,7 @@ async function imageSource(file) {
         view.ctx.drawImage(bitmap, 0, 0, view.canvas.width, view.canvas.height);
         return { ...view, lowResolution: view.scale > 1.5 };
     } finally {
-        bitmap.close();
+        bitmap.close?.();
     }
 }
 function thumbnail(canvas) {
@@ -145,7 +159,8 @@ async function pdfPages(file, consume, remaining, signal) {
             verbosity: 0,
         });
         const pdf = await waitFor(job.promise);
-        if (pdf.numPages > remaining) throw Error('Select up to ' + maxPages + ' pages per import.');
+        if (pdf.numPages > remaining)
+            throw Error('Select up to ' + maxPages + ' pages per import.');
         for (let n = 1; n <= pdf.numPages; n++) {
             signal.throwIfAborted();
             const page = await waitFor(pdf.getPage(n));

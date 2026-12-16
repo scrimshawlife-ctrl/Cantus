@@ -979,4 +979,10 @@ async function init() {
         };
     requestAnimationFrame(animate);
 }
-init().catch(failure);
+init()
+    .then(() => {
+        if (!document.getElementById('cantus-input')) return;
+        if (studio) return studio.act('create');
+        $('loading').querySelector('[data-do="create"]').click();
+    })
+    .catch(failure);
