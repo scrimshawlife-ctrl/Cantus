@@ -121,7 +121,7 @@ async function run({ execute, navigate, click, selectFile }) {
     const archives = async () =>
         safariDownloads
             ? (await readdir(downloads)).filter((name) =>
-                  /^Cantus-hall-Project(?: \d+)?\.zip$/.test(name),
+                  /^Cantus-hall-Project(?:[ -]\d+| \(\d+\))?\.zip$/i.test(name),
               )
             : [];
     let diskCount = 0;
@@ -159,10 +159,25 @@ async function run({ execute, navigate, click, selectFile }) {
             await rm(path);
             diskCount++;
         } else if (safariDownloads) {
-            const name = (await archives()).find((file) => !before.has(file));
-            if (name) {
-                assert.ok((await readFile(join(downloads, name))).equals(bytes));
-                diskCount++;
+            // Safari saves asynchronously. Move our verified test download out of
+            // the way on hosted runners so the next save has the same basename.
+            const name = await until(
+                async () => {
+                    const found = (await archives()).find((file) => !before.has(file));
+                    if (!found) return false;
+                    const data = await readFile(join(downloads, found));
+                    if (data.length !== bytes.length) return false;
+                    assert.ok(data.equals(bytes), 'Safari download differs from the exported ZIP');
+                    return found;
+                },
+                'Safari ZIP in Downloads',
+                15000,
+            );
+            diskCount++;
+            console.log('Verified Safari download', diskCount, name);
+            if (process.env.RUNNER_ENVIRONMENT === 'github-hosted') {
+                const { rename } = await import('node:fs/promises');
+                await rename(join(downloads, name), join(folder, 'checked-' + diskCount + '.zip'));
             }
         }
         return bytes;
@@ -240,6 +255,7 @@ async function run({ execute, navigate, click, selectFile }) {
     assert.deepEqual(await execute('return testErrors'), []);
     const count = 2 * (plain.length + rows.length);
     console.log('Matching on-disk ZIP downloads', diskCount, 'of', count);
+    if (safariDownloads || browser !== 'safari') assert.equal(diskCount, count);
     await writeFile(join(output, 'checks.json'), JSON.stringify(rows, null, 2));
     console.log(
         'Verified five formats,',
