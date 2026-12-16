@@ -54,6 +54,11 @@
 #cm .cm-open:hover {
     background: #e7ece2;
 }
+#cm .cm-open.receiving {
+    outline: 3px dashed #0e5751;
+    outline-offset: 3px;
+    background: #d6ede4;
+}
 #cm button:focus-visible,
 #cm input:focus-visible,
 #cm select:focus-visible,

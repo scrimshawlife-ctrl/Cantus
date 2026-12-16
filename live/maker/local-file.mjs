@@ -16,7 +16,7 @@ async function read(blob, asText) {
             reader.onerror = () =>
                 reject(
                     Error(
-                        'The browser could not read this file. Select a local copy or try Firefox.',
+                        'The browser could not read this file. Drop a downloaded copy into the designer or use Open File in Safari.command on Mac.',
                         { cause: reader.error },
                     ),
                 );

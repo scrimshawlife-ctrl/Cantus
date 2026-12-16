@@ -23,6 +23,7 @@ jobs:
         include:
           - { os: macos-15, browser: safari }
           - { os: macos-15-intel, browser: safari }
+          - { os: macos-26, browser: safari }
           - { os: macos-15-intel, browser: firefox }
           - { os: ubuntu-26.04-arm, browser: firefox }
     steps:
@@ -52,6 +53,11 @@ jobs:
               node live/native-flow.mjs safari --selected ;;
             *) node live/native-flow.mjs safari ;;
           esac
+      - name: Exercise Safari input and drop events without opening a preselected source
+        if: matrix.browser == 'safari'
+        run: |
+          node live/native-flow.mjs safari --file-list
+          node live/native-flow.mjs safari --drop
       - name: Run installed Firefox with Mozilla WebDriver
         if: matrix.browser == 'firefox'
         shell: bash

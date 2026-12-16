@@ -8,10 +8,16 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { withBrowser, until } from './tests/native-driver.mjs';
 import { inputs, verifyProject } from './tests/native-project.mjs';
+import { deliver } from './tests/file-events.mjs';
 
 const browser = process.argv[2];
 const selected = process.argv[3] === '--selected';
-const output = resolve('reports/native', browser + (selected ? '-selected' : ''));
+const events = process.argv[3] === '--file-list' || process.argv[3] === '--drop';
+const drop = process.argv[3] === '--drop';
+const output = resolve(
+    'reports/native',
+    browser + (selected ? '-selected' : events ? (drop ? '-drop' : '-list') : ''),
+);
 await mkdir(output, { recursive: true });
 // SafariDriver has its own sandbox. Use real, project-local source documents
 // instead of another process's private Darwin temporary directory.
@@ -100,6 +106,7 @@ async function run({ execute, navigate, click, selectFile }) {
         const file = join(folder, name);
         await writeFile(file, bytes);
         if (selected) await start(file);
+        else if (events) await deliver(execute, [{ name, bytes: await readFile(file) }], drop);
         else await selectFile('#cm-file', file);
         await until(async () => {
             const state = await execute(`return [
@@ -246,7 +253,7 @@ async function run({ execute, navigate, click, selectFile }) {
             }
         }
     }
-    if (browser === 'safari' && !selected) await series('Calibration', plain);
+    if (browser === 'safari' && !selected && !events) await series('Calibration', plain);
     await series('calibration #1', rows);
     if (failures.length) throw new AggregateError(failures, 'Project validation failed');
     assert.equal(rows.length, 5);

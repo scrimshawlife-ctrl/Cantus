@@ -19,7 +19,7 @@ function html() {
     <div class="cm-body"><aside>
         <h3><span>01</span> Excitation</h3>
         <label class="cm-open">Open score or recording<input id="cm-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp,.avif,application/pdf,image/png,image/jpeg,image/webp,.xml,.musicxml,.mxl,.json,audio/*,.wav,.flac,.mp3,.m4a,.ogg"></label>
-        <p>Open a printed PDF or score image, MusicXML, MXL, audio or design JSON. Files stay on this device.</p>
+        <p>Choose or drop a PDF, score image, MusicXML, MXL, recording or design JSON here. Files stay on this device.</p>
         <div class="cm-signal"><strong id="cm-label"></strong><span id="cm-info"></span><button data-cm="demo">Bach example</button> <button data-cm="lab">Use a test frequency</button></div>
         <button data-cm="review" hidden>Review detected notes</button>
         <button data-cm="manual" hidden>Mark the new score manually</button>
@@ -86,7 +86,8 @@ export class Maker {
         box.addEventListener('keydown', (e) => e.stopPropagation());
         box.addEventListener('click', (e) => {
             const button = e.target.closest('[data-cm]');
-            if (button) this.action(button.dataset.cm).catch((err) => this.message(err.message, true));
+            if (button)
+                this.action(button.dataset.cm).catch((err) => this.message(err.message, true));
         });
         box.addEventListener('input', (e) => {
             if (!e.target.name) return;
@@ -97,10 +98,29 @@ export class Maker {
             clearTimeout(this.pending);
             this.pending = setTimeout(() => this.rebuild(), 70);
         });
-        el('file').onchange = (e) => this.loadFiles(Array.from(e.target.files));
+        const picker = el('file');
+        picker.onchange = () => this.loadFiles(Array.from(picker.files));
+        // The drag data store is readable only during drop. Retain Files before
+        // awaiting the first read, including every page of a multi-image score.
+        const zone = picker.closest('.cm-open');
+        box.addEventListener('dragover', (e) => {
+            if (!e.dataTransfer?.types.includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = this.busy ? 'none' : 'copy';
+            zone.classList.toggle('receiving', !this.busy);
+        });
+        box.addEventListener('dragleave', (e) => {
+            if (!box.contains(e.relatedTarget)) zone.classList.remove('receiving');
+        });
+        box.addEventListener('drop', (e) => {
+            zone.classList.remove('receiving');
+            if (!e.dataTransfer?.files.length) return;
+            e.preventDefault();
+            this.loadFiles(Array.from(e.dataTransfer.files));
+        });
         this.loadFiles = async (files) => {
             const file = files[0];
-            if (!file) return;
+            if (!file || this.busy) return;
             if (this.pending) this.rebuild();
             this.manual = null;
             this.buttons('manual').hidden = true;
@@ -113,7 +133,11 @@ export class Maker {
                     label = file.name;
                 if (files.length > 1 || isPrinted(file)) {
                     this.buttons('abort').hidden = false;
-                    pages = await readPrinted(files, (text) => this.message(text), controller.signal);
+                    pages = await readPrinted(
+                        files,
+                        (text) => this.message(text),
+                        controller.signal,
+                    );
                     controller.signal.throwIfAborted();
                     if (files.length > 1) label += ' + ' + (files.length - 1);
                     if (!pages.some((p) => p.rows.length)) {
@@ -177,6 +201,7 @@ export class Maker {
         box.addEventListener('cancel', () => this.controller?.abort());
         box.addEventListener('close', () => {
             if (box.open) return;
+            zone.classList.remove('receiving');
             this.controller?.abort();
             this.manual = null;
             this.buttons('manual').hidden = true;
@@ -313,7 +338,11 @@ export class Maker {
             : model.title;
         const [w, h, d] = model.bounds.size;
         el('size').textContent = plate
-            ? 'First mode ' + firstHz.toFixed(2) + ' Hz · principal drive ' + driveHz.toFixed(2) + ' Hz'
+            ? 'First mode ' +
+              firstHz.toFixed(2) +
+              ' Hz · principal drive ' +
+              driveHz.toFixed(2) +
+              ' Hz'
             : [w, d, h].map((v) => v.toFixed(2)).join(' × ') + ' m  ·  W × D × H';
         this.message(
             'Plate model · ' +
@@ -405,7 +434,8 @@ export class Maker {
             const json = JSON.stringify(data, null, 2);
             if (key === 'svg') save(this.svg, 'Blueprint.svg', 'image/svg+xml');
             else if (key === 'json') save(json, 'Design.json', 'application/json');
-            else if (key === 'glb') save(await this.preview.glb(), 'Building.glb', 'model/gltf-binary');
+            else if (key === 'glb')
+                save(await this.preview.glb(), 'Building.glb', 'model/gltf-binary');
             else {
                 const files = Object.fromEntries(
                     views.map((v, i) => [
@@ -424,7 +454,9 @@ export class Maker {
                     files['Plate.png'] = new Uint8Array(await localBytes(png));
                     const n = r.summary.N + 1;
                     const responseCSV = Array.from({ length: n }, (_, j) =>
-                        Array.from(r.field.subarray(j * n, j * n + n), (v) => v.toFixed(7)).join(','),
+                        Array.from(r.field.subarray(j * n, j * n + n), (v) => v.toFixed(7)).join(
+                            ',',
+                        ),
                     ).join('\n');
                     Object.assign(files, {
                         'Design.json': strToU8(json),
