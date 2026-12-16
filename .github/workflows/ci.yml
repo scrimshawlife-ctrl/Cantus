@@ -55,12 +55,22 @@ jobs:
           npm ci --ignore-scripts
           npm test
           npm run build
-      - name: Install Chromium on Linux
-        if: runner.os == 'Linux'
-        run: npx playwright install --with-deps --only-shell chromium
-      - name: Install Chromium on macOS
-        if: runner.os == 'macOS'
-        run: npx playwright install --only-shell chromium
+      - name: Select the runner's Chrome for offline testing
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          # This Playwright version cannot install its browser on Ubuntu 26.04.
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            chrome="$(command -v google-chrome)"
+            if ! command -v xvfb-run || ! command -v xauth; then
+              sudo apt-get update
+              sudo apt-get install -y xvfb xauth
+            fi
+          else
+            chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          fi
+          "$chrome" --version
+          printf 'CANTUS_CHROME=%s\n' "$chrome" >> "$GITHUB_ENV"
       - name: Check the desktop launcher, Tk previews and Blender selection
         if: runner.os != 'Windows'
         shell: bash
@@ -72,11 +82,12 @@ jobs:
           else
             python tests/smoke_desktop.py
           fi
-      - name: Exercise printed scores, recordings, exports and the architecture library
+      - name: Exercise printed scores, recordings and all design exports
         if: runner.os != 'Windows'
-        run: |
-          npm run verify:imports
-          npm run verify:architecture
+        run: npm run verify:imports
+      - name: Exercise all twelve rooms and the release document
+        if: runner.os != 'Windows'
+        run: npm run verify:architecture
 
   render:
     name: Blender 5.3 (${{ matrix.os }})
