@@ -59,7 +59,8 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          # This Playwright version cannot install its browser on Ubuntu 26.04.
+          # Playwright 1.56.1 could not install its browser on Ubuntu 26.04.
+          # The jobs keep using the runner's Chrome.
           if [[ "$RUNNER_OS" == Linux ]]; then
             chrome="$(command -v google-chrome)"
             echo 'CANTUS_TEST_GL=software' >> "$GITHUB_ENV"
