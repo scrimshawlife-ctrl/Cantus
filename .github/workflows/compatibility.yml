@@ -66,8 +66,10 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then
             export LIBGL_ALWAYS_SOFTWARE=1
             xvfb-run -a -s '-screen 0 1440x1000x24' node live/native-flow.mjs firefox
+            xvfb-run -a -s '-screen 0 1440x1000x24' node live/native-flow.mjs firefox --drop
           else
             node live/native-flow.mjs firefox
+            node live/native-flow.mjs firefox --drop
           fi
 
   desktop:

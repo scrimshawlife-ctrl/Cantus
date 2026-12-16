@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { withBrowser, until } from './tests/native-driver.mjs';
 import { inputs, verifyProject } from './tests/native-project.mjs';
-import { deliver } from './tests/file-events.mjs';
+import { checkBatch, deliver } from './tests/file-events.mjs';
 
 const browser = process.argv[2];
 const selected = process.argv[3] === '--selected';
@@ -102,6 +102,7 @@ async function run({ execute, navigate, click, selectFile }) {
     `);
     }
     if (!selected) await start();
+    if (events) await checkBatch(execute, drop);
     async function upload(name, bytes, expected) {
         const file = join(folder, name);
         await writeFile(file, bytes);
