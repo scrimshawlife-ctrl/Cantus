@@ -5,8 +5,9 @@ import subprocess
 import sys
 import time
 import webbrowser
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from socketserver import TCPServer
 
 
 def serve(page, opened, timeout=90):
@@ -34,9 +35,10 @@ def serve(page, opened, timeout=90):
             self.wfile.write(data)
             served = True
 
-    with HTTPServer(("127.0.0.1", 0), Document) as server:
+    # HTTPServer does a reverse DNS lookup on bind. This page needs no hostname.
+    with TCPServer(("127.0.0.1", 0), Document) as server:
         server.timeout = 0.5
-        opened(f"http://127.0.0.1:{server.server_port}{route}")
+        opened(f"http://127.0.0.1:{server.server_address[1]}{route}")
         deadline = time.monotonic() + timeout
         while not served:
             if time.monotonic() >= deadline:

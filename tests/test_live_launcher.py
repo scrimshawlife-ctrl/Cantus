@@ -5,6 +5,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
@@ -13,6 +14,16 @@ import start_live
 
 
 class LauncherTests(unittest.TestCase):
+    def test_launch_without_dns(self):
+        def opened(_url):
+            raise StopIteration
+
+        with (
+            patch("socket.getfqdn", side_effect=AssertionError("Unexpected DNS lookup")),
+            self.assertRaises(StopIteration),
+        ):
+            start_live.serve(Path(__file__), opened)
+
     def test_only_the_selected_html_can_be_fetched_once(self):
         with tempfile.TemporaryDirectory(prefix="Cantus # ") as folder:
             root = Path(folder)
