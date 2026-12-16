@@ -35,6 +35,8 @@ This includes modules that the unit tests never load. It excludes execution in t
 
 ## Reproduce graphics and audio tests
 
+See [native compatibility](validation/Compatibility.md) for the Firefox and Safari tests, the two launch routes, independent Blender and CAD checks and limits of each result.
+
 Use `npx playwright install chromium` on supported hosts or point `CANTUS_CHROME` to an existing Chrome or Chromium executable. The installer in Playwright 1.56.1 rejects Ubuntu 26.04. The native CI jobs use the runner's browser. These shell examples select the browser for the current terminal session.
 
 ~~~sh

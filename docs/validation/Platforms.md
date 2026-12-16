@@ -1,5 +1,7 @@
 # Linux, macOS and Windows checks
 
+This record describes an earlier build. The [subsequent compatibility review](Compatibility.md) covers Intel Macs, Linux ARM64, Safari and Firefox.
+
 Use the [desktop setup](../../README.md#classic-desktop-setup) to launch a release. The [native workflow runs](https://github.com/scrimshawlife-ctrl/Cantus/actions/workflows/ci.yml?query=branch%3Atest%2Fplatforms-641b110) include separate browser and Blender jobs. A successful render by itself does not exercise PDF import.
 
 ## Native results

@@ -1,6 +1,16 @@
 # Cantus handoff · 15 December 2026
 
-## Linux and macOS
+## Intel macOS, Linux ARM64, Firefox and Safari
+
+For Firefox, open **Cantus Live.html**, choose **Create** and then **Open score or recording**. On a Mac with Safari, extract the complete kit and run `sh "./Open File in Safari.command"` with Python 3 installed. Select one score, recording or design in Finder. Use **Review detected notes** for printed scores before rebuilding and downloading. Keep **Design.json** for repeatable work across browsers.
+
+The [compatibility report](docs/validation/Compatibility.md) covers [native browser and desktop verification](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49722336412), [CI](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49722336362), the [findings](docs/Quality.md) and [conventions](docs/Maintenance.md). Safari on Intel and Apple Silicon and Firefox on Intel and ARM Linux each produced ten verified project downloads. Independent read-back in Blender and ezdxf covered 37 models and 111 drawings, including repeat checks. The design remains a concept study.
+
+SafariDriver could not read files selected in Safari's web control in the [earlier run](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49720895665). The Mac launcher transfers one selected file through a one-use loopback document instead. The automated tests use real file paths after the system selection step. Finder clicks and operating-system permissions still need a manual check. Use Firefox for batch page images. CPU rendering supports design and export. Interactive walk-throughs need WebGL 2.
+
+The local branch is `maintenance/cantus-cross-browser`. The verified source at `c5fc56d` shares its Git tree with [the private launcher branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/safari-launch-fcab01a) at `c81e67e`. Its parent work is preserved on `test/platforms-641b110`. Documentation follows locally. Main is unchanged.
+
+## Earlier Linux and macOS review
 
 Start with **Cantus Live.html** for PDF, image, MusicXML or audio input. Choose **Create** and then **Open score or recording**. Select **Download project** to save the GLB, concept plan, sections, DXFs and supporting data. The [classic desktop setup](README.md#classic-desktop-setup) uses Python with Tk and Blender 5.3. In the extracted folder run `sh "./Start Cantus.command"` on Linux or macOS. Windows retains its existing launcher.
 

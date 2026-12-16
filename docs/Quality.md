@@ -6,6 +6,21 @@ The first pass ran from `53d9878` through `757c5b3`. The [room panel review](val
 
 The [platform review](validation/Platforms.md) starts at `641b110` and covers Linux and macOS as well as Windows.
 
+## Browser and processor compatibility
+
+The [new checks](validation/Compatibility.md) start at `fcab01a`. The package supports the complete creation path on machines without a working GPU. The renderer is the only new computation on that path. Geometry, plate equations and export units are unchanged.
+
+| Priority | Finding and cost | Effort / risk | Decision and regression check |
+| --- | --- | --- | --- |
+| Fix now | Firefox on an Intel Mac had no WebGL 2. An Intel Safari context could not report shader precision. Either condition blocked all imports. | M / medium | `1665f9d` and `f531654`. Use the CPU rasterizer for the original triangles. Test both conditions, clipping and GLB output with `live/atlas-browser.mjs` and `live/native-flow.mjs`. |
+| Fix now | SafariDriver stayed on a resource page after file navigation. A reverse DNS lookup delayed the local launcher. | S / low | `9cafa40` and `6854009`. One loopback response, random address, no DNS, no directory. Test neighbor files, DNS and shutdown in `test_live_launcher.py`. |
+| Fix now | Resetting a file input before the read ended could release access. Direct WebKit reads could throw `NotReadableError`. | S / medium | `f17150c` and `64b495d`. Hold the selection and verify the size of FileReader recovery. `live/scan-check.mjs` exercises both failures and the [browser matrix](validation/Compatibility.md) records the remaining direct-picker failure. |
+| Fix now | Under SafariDriver even a separate eight-byte file read failed in the page. Filenames containing `#` were rejected by the driver. | M / medium | `4825e2a`. Use Finder to choose a document before Safari opens. Keep the ordinary picker test separate. Test markup isolation and all five input types through the launcher. |
+| Fix now | Ubuntu ARM Blender had no system NumPy or Open Image Denoise. Both could prevent rendering. | S / low | `9cbd24e` and `baad964`. Install the distribution package and test both Cycles options. Verify both styles and PCM in Blender. |
+| Fix in this pass | A WebKit port omitted Web Audio, blocking WAV analysis. | S / medium | `ba7be0d`. Read integer RIFF PCM when Web Audio is missing. Check native sampling rate, antiphase stereo, bit widths, padding, bounds and silence in `pcm.test.mjs`. |
+| Defer | The automated Safari picker cannot read the selected file. | External | The two controlled reads failed before parsing. Keep that route visible as unverified. The Finder launcher works with one file per opening. Physical Finder interaction, privacy dialogs and multiple-image selection in Safari require a Mac user session. |
+| Accept | A CPU preview can take longer to orbit, lacks cast shadows and cannot show a walk-through. | Low | Maintain orbit, zoom, cutaway and equivalent model and drawing output. Walk-throughs continue to require WebGL 2. |
+
 ## Fix now
 
 | ID and location | Evidence and cost | Effort / risk | Status and permanent check |

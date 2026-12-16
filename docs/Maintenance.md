@@ -16,6 +16,14 @@ This pass covers the offline browser application, the classic Python and Blender
 
 Browser paths above are relative to `live/`. The renderer, web workers and command-line tools use shared numerical code. Dependencies on validation JSON are intentional. A file can be loaded by the build, a worker, a CLI or a Blender entry point without appearing in the main screen's imports.
 
+## Browser and platform conventions
+
+- Use [the compatibility checks](validation/Compatibility.md) for creation and export changes. Test the release document with its normal user controls. Exercise the ordinary file picker and the optional local launcher as separate entry points. A WebKit port alone cannot establish a Safari result.
+- Keep raw inputs local. `start_live.py` serves a single response at a random loopback address. Only an explicitly selected file may be included, as inert base64 with an escaped basename. The URL never carries a path or file data. The document removes the template before import. Keep the script hash and the network policy intact.
+- Both entry points feed `Maker.loadFiles`. Preserve normal asynchronous cancellation, size bounds, reset after completion and retention of the last successful design if import fails. The browser analyzes recordings without requiring playback.
+- Check shader capabilities before constructing a renderer. The preview can change how it paints. It must leave geometry and coordinates unchanged. Rebuild the cuts from the positions in the GLB and verify files after reloading a design.
+- Treat distribution Blender, the GUI interpreter and bundled Blender as distinct runtimes. Check the rendering features available in the process actually doing the work. Never enable arbitrary user startup scripts to make system packages visible.
+
 ## Room panels
 
 Keep `shell`, `title`, `details`, `fmt` and `metrics` available from `live/atlas/interface.mjs`. The dispatcher selects the requested panel. `panel-controls.mjs` builds shared markup, `panel-evidence.mjs` presents survey records and `panel-physics.mjs` renders Explore, Acoustics and the metrics. Studio handles events, changes the listener pose and refreshes the open panel. Preserve the `data-key` and `data-do` values used by Studio and the browser tests.

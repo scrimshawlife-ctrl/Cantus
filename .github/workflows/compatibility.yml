@@ -43,6 +43,7 @@ jobs:
         run: |
           /usr/bin/safaridriver --version
           sudo /usr/bin/safaridriver --enable
+          node live/safari-access.mjs
           case "$GITHUB_REF_NAME" in
             test/safari-launch-*)
               test -x "Open File in Safari.command"
