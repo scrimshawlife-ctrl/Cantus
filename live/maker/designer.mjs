@@ -7,6 +7,7 @@ import { materials, response, defaults, laboratory } from './plate.mjs';
 import { families, generate, designDefaults } from './building.mjs';
 import { sections, sheet, dxf, schedule } from './drawings.mjs';
 import { Preview, renderField } from './preview.mjs';
+import { localBytes, localText } from './local-file.mjs';
 
 const pct = (n) => Math.round(100 * n) + '%';
 const slider = (name, label, a, b, step, unit = '') =>
@@ -125,7 +126,7 @@ export class Maker {
                     drive = printedDrive(pages);
                 } else if (/\.json$/i.test(file.name)) {
                     if (file.size > 8e6) throw Error('Design file too large.');
-                    const text = await file.text();
+                    const text = await localText(file);
                     controller.signal.throwIfAborted();
                     const q = JSON.parse(text);
                     if (q.schema !== 'cantus-plate-1')
@@ -418,7 +419,7 @@ export class Maker {
                             blob ? ok(blob) : fail(Error('Plate image could not be encoded.')),
                         ),
                     );
-                    files['Plate.png'] = new Uint8Array(await png.arrayBuffer());
+                    files['Plate.png'] = new Uint8Array(await localBytes(png));
                     const n = r.summary.N + 1;
                     const responseCSV = Array.from({ length: n }, (_, j) =>
                         Array.from(r.field.subarray(j * n, j * n + n), (v) => v.toFixed(7)).join(','),

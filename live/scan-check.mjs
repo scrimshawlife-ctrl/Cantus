@@ -106,6 +106,23 @@ try {
     assert.equal(a.drive.seconds, 0.5);
     assert.deepEqual(a.drive.scan.skipped, [1]);
     assert.equal(a.drive.scan.uncertain, 1);
+    // WebKit can reject a selected File's direct read with NotReadableError.
+    // Exercise the second API with the picker, PDF worker and original bytes.
+    await picker.evaluate((input) => {
+        input.addEventListener(
+            'change',
+            () => {
+                const file = input.files[0];
+                file.arrayBuffer = async () => {
+                    throw new DOMException('The I/O read operation failed.', 'NotReadableError');
+                };
+            },
+            { capture: true, once: true },
+        );
+    });
+    const recovered = await upload({ ...pdf(blank, chart), name: 'Recovered.pdf' });
+    assert.equal(await p.locator('#cm-label').textContent(), 'Recovered.pdf', await status());
+    assert.deepEqual(recovered.drive, a.drive);
     const review = async () => {
         await button('review').click();
         await p.locator('#cs[open]').waitFor();
@@ -155,7 +172,7 @@ try {
     assert.match(text('Blueprint.svg'), /Printed score/i);
     const json = JSON.parse(text('Design.json'));
     assert.deepEqual(json.drive, changed.drive);
-    assert.doesNotMatch(text('Design.json'), /preview|data:image|test\.pdf|anchors/);
+    assert.doesNotMatch(text('Design.json'), /preview|data:image|test\.pdf|Recovered\.pdf|anchors/);
     const model = generate(response(json.plate, json.drive), json.design);
     const cuts = sections(model);
     for (const [i, key] of ['Plan', 'Section-A', 'Section-B'].entries())

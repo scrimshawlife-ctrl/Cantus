@@ -2,6 +2,7 @@ import { demonstrationForces } from '../audio.mjs';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { spectrum, slots, limit } from './plate.mjs';
 import { pcm } from './pcm.mjs';
+import { localBytes, localText } from './local-file.mjs';
 
 const list = (el, name) => Array.from(el?.children ?? []).filter((c) => c.localName === name);
 const child = (el, name) => list(el, name)[0];
@@ -261,19 +262,20 @@ export async function readDrive(file, progress) {
     if (/\.(xml|musicxml|mxl)$/i.test(file.name)) {
         if (file.size > 16e6) throw Error('Choose a smaller score.');
         return /\.mxl$/i.test(file.name)
-            ? compressedScore(new Uint8Array(await file.arrayBuffer()))
-            : musicXML(await file.text());
+            ? compressedScore(new Uint8Array(await localBytes(file)))
+            : musicXML(await localText(file));
     }
     if (/\.(mid|midi)$/i.test(file.name))
         throw Error('MIDI input is unsupported. Choose a printed score, MusicXML or audio.');
     if (typeof OfflineAudioContext === 'undefined') {
-        const { channels, rate } = pcm(await file.arrayBuffer());
+        const { channels, rate } = pcm(await localBytes(file));
         return audioSpectrum(channels, rate, progress);
     }
     const ctx = new OfflineAudioContext(1, 1, 24000);
+    const bytes = await localBytes(file);
     let wave;
     try {
-        wave = await ctx.decodeAudioData(await file.arrayBuffer());
+        wave = await ctx.decodeAudioData(bytes);
     } catch {
         throw Error('Cannot decode this file. Try PCM WAV or MusicXML.');
     }

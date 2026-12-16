@@ -1,3 +1,5 @@
+import { localBytes } from './local-file.mjs';
+
 const maxPages = 48;
 const maxBytes = 120 * 1024 * 1024;
 export const isPrinted = (file) =>
@@ -93,7 +95,7 @@ async function pdfPages(file, consume, remaining, signal) {
     // Map.getOrInsertComputed, including Playwright's Chromium 141.
     const [{ getDocument, PDFWorker }, bytes] = await Promise.all([
         import('pdfjs-dist/legacy/build/pdf.mjs'),
-        file.arrayBuffer(),
+        localBytes(file),
     ]);
     const data = new Uint8Array(bytes);
     signal.throwIfAborted();
