@@ -1,0 +1,713 @@
+{
+  "mode": "other",
+  "run": "primary",
+  "seed": 846,
+  "rays": 16384,
+  "receivers": [
+    {
+      "source": "A1",
+      "row": 5,
+      "sector": "U",
+      "y": 2.91,
+      "distance": 15.934506,
+      "t20": 0.830542,
+      "t30": 0.959571,
+      "c80": 9.995355,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 5,
+      "sector": "Q",
+      "y": 2.91,
+      "distance": 15.934506,
+      "t20": 0.962932,
+      "t30": 1.036098,
+      "c80": 10.797902,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 5,
+      "sector": "M",
+      "y": 2.91,
+      "distance": 15.934506,
+      "t20": 0.979865,
+      "t30": 1.057834,
+      "c80": 8.984689,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 15,
+      "sector": "U",
+      "y": 6.33,
+      "distance": 24.512567,
+      "t20": 0.95895,
+      "t30": 1.054321,
+      "c80": 11.17409,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 15,
+      "sector": "Q",
+      "y": 6.33,
+      "distance": 24.512567,
+      "t20": 1.087685,
+      "t30": 1.206225,
+      "c80": 10.595436,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 15,
+      "sector": "M",
+      "y": 6.33,
+      "distance": 24.512567,
+      "t20": 1.106785,
+      "t30": 1.223486,
+      "c80": 7.72874,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 25,
+      "sector": "U",
+      "y": 9.75,
+      "distance": 33.232324,
+      "t20": 1.026919,
+      "t30": 1.152634,
+      "c80": 10.381577,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 25,
+      "sector": "Q",
+      "y": 9.75,
+      "distance": 33.232324,
+      "t20": 1.157685,
+      "t30": 1.370223,
+      "c80": 9.845607,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 25,
+      "sector": "M",
+      "y": 9.75,
+      "distance": 33.232324,
+      "t20": 1.257967,
+      "t30": 1.329955,
+      "c80": 6.664316,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 39,
+      "sector": "U",
+      "y": 15.038,
+      "distance": 47.486669,
+      "t20": 1.07924,
+      "t30": 1.27259,
+      "c80": 12.828013,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 39,
+      "sector": "Q",
+      "y": 15.038,
+      "distance": 47.486669,
+      "t20": 1.222785,
+      "t30": 1.483693,
+      "c80": 10.961726,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 39,
+      "sector": "M",
+      "y": 15.038,
+      "distance": 47.486669,
+      "t20": 1.336639,
+      "t30": 1.376943,
+      "c80": 6.792096,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 49,
+      "sector": "U",
+      "y": 19.458,
+      "distance": 56.600378,
+      "t20": 1.14466,
+      "t30": 1.309017,
+      "c80": 13.532794,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 49,
+      "sector": "Q",
+      "y": 19.458,
+      "distance": 56.600378,
+      "t20": 1.316113,
+      "t30": 1.558362,
+      "c80": 11.435995,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A1",
+      "row": 49,
+      "sector": "M",
+      "y": 19.458,
+      "distance": 56.600378,
+      "t20": 1.458562,
+      "t30": 1.443226,
+      "c80": 6.639036,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 5,
+      "sector": "U",
+      "y": 2.91,
+      "distance": 28.769614,
+      "t20": 0.803126,
+      "t30": 0.889985,
+      "c80": 12.847316,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 5,
+      "sector": "Q",
+      "y": 2.91,
+      "distance": 23.394658,
+      "t20": 0.812527,
+      "t30": 0.826862,
+      "c80": 10.307373,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 5,
+      "sector": "M",
+      "y": 2.91,
+      "distance": 16.809926,
+      "t20": 0.952033,
+      "t30": 0.945085,
+      "c80": 10.043412,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 15,
+      "sector": "U",
+      "y": 6.33,
+      "distance": 36.63207,
+      "t20": 0.854602,
+      "t30": 0.972967,
+      "c80": 11.94747,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 15,
+      "sector": "Q",
+      "y": 6.33,
+      "distance": 30.28829,
+      "t20": 0.869318,
+      "t30": 1.014986,
+      "c80": 9.313925,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 15,
+      "sector": "M",
+      "y": 6.33,
+      "distance": 22.727511,
+      "t20": 1.094561,
+      "t30": 1.134877,
+      "c80": 9.40808,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 25,
+      "sector": "U",
+      "y": 9.75,
+      "distance": 44.863019,
+      "t20": 0.981909,
+      "t30": 1.07439,
+      "c80": 11.905233,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 25,
+      "sector": "Q",
+      "y": 9.75,
+      "distance": 38.000198,
+      "t20": 0.998351,
+      "t30": 1.18924,
+      "c80": 7.286089,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 25,
+      "sector": "M",
+      "y": 9.75,
+      "distance": 30.117601,
+      "t20": 1.299478,
+      "t30": 1.358929,
+      "c80": 8.517894,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 39,
+      "sector": "U",
+      "y": 15.038,
+      "distance": 58.632413,
+      "t20": 1.105652,
+      "t30": 1.163741,
+      "c80": 11.81848,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 39,
+      "sector": "Q",
+      "y": 15.038,
+      "distance": 51.319729,
+      "t20": 1.128776,
+      "t30": 1.348192,
+      "c80": 7.267406,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 39,
+      "sector": "M",
+      "y": 15.038,
+      "distance": 43.295869,
+      "t20": 1.383006,
+      "t30": 1.466267,
+      "c80": 11.337144,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 49,
+      "sector": "U",
+      "y": 19.458,
+      "distance": 67.446567,
+      "t20": 1.162822,
+      "t30": 1.222541,
+      "c80": 12.990687,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 49,
+      "sector": "Q",
+      "y": 19.458,
+      "distance": 60.007055,
+      "t20": 1.126159,
+      "t30": 1.424301,
+      "c80": 9.741377,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "source": "A2",
+      "row": 49,
+      "sector": "M",
+      "y": 19.458,
+      "distance": 52.014998,
+      "t20": 1.447161,
+      "t30": 1.519824,
+      "c80": 11.013449,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    }
+  ],
+  "balloon": [
+    {
+      "receiver": 1,
+      "x": 6.7,
+      "h": 1.2,
+      "y": 19.016,
+      "distance": 56.220105,
+      "t20": 1.122896,
+      "t30": 1.388939,
+      "c80": 14.019153,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 2,
+      "x": 6.7,
+      "h": 1.2,
+      "y": 19.016,
+      "distance": 51.56077,
+      "t20": 1.260192,
+      "t30": 1.413687,
+      "c80": 12.527992,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 3,
+      "x": 6.7,
+      "h": 1.2,
+      "y": 10.776,
+      "distance": 31.82655,
+      "t20": 1.176638,
+      "t30": 1.413936,
+      "c80": 10.681138,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 1,
+      "x": 5,
+      "h": 1.2,
+      "y": 19.016,
+      "distance": 56.042932,
+      "t20": 1.203457,
+      "t30": 1.500852,
+      "c80": 13.800848,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 2,
+      "x": 5,
+      "h": 1.2,
+      "y": 19.016,
+      "distance": 52.59319,
+      "t20": 1.314373,
+      "t30": 1.430291,
+      "c80": 12.126859,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "receiver": 3,
+      "x": 5,
+      "h": 1.2,
+      "y": 10.776,
+      "distance": 32.864424,
+      "t20": 1.205877,
+      "t30": 1.408259,
+      "c80": 10.338403,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 1,
+      "x": 6.7,
+      "h": 0.8,
+      "y": 18.616,
+      "distance": 56.096769,
+      "t20": 1.133732,
+      "t30": 1.455047,
+      "c80": 12.904179,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 2,
+      "x": 6.7,
+      "h": 0.8,
+      "y": 18.616,
+      "distance": 51.42626,
+      "t20": 1.24207,
+      "t30": 1.517112,
+      "c80": 11.248908,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 3,
+      "x": 6.7,
+      "h": 0.8,
+      "y": 10.376,
+      "distance": 31.712277,
+      "t20": 1.181776,
+      "t30": 1.40793,
+      "c80": 10.636748,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 1,
+      "x": 6.7,
+      "h": 1.5,
+      "y": 19.316,
+      "distance": 56.314295,
+      "t20": 1.13775,
+      "t30": 1.427052,
+      "c80": 12.898931,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 2,
+      "x": 6.7,
+      "h": 1.5,
+      "y": 19.316,
+      "distance": 51.663455,
+      "t20": 1.239736,
+      "t30": 1.493375,
+      "c80": 11.38969,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "receiver": 3,
+      "x": 6.7,
+      "h": 1.5,
+      "y": 11.076,
+      "distance": 31.915277,
+      "t20": 1.178014,
+      "t30": 1.393099,
+      "c80": 11.040086,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    }
+  ],
+  "june": [
+    {
+      "y": 2.91,
+      "distance": 15.676766,
+      "t20": 0.785551,
+      "t30": 0.885358,
+      "c80": 10.400757,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "y": 9.408,
+      "distance": 32.672248,
+      "t20": 0.958666,
+      "t30": 1.109663,
+      "c80": 11.090581,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "y": 21.668,
+      "distance": 60.962948,
+      "t20": 1.113783,
+      "t30": 1.253346,
+      "c80": 12.304516,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    }
+  ],
+  "monitor": [
+    {
+      "receiver": 3,
+      "y": 2.91,
+      "distance": 15.69347,
+      "t20": 0.993852,
+      "t30": 1.042433,
+      "c80": 17.813422,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "priorT30": 1.354111
+    },
+    {
+      "receiver": 5,
+      "y": 8.724,
+      "distance": 30.293936,
+      "t20": 1.013327,
+      "t30": 1.025697,
+      "c80": 16.919104,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "priorT30": 1.267895
+    },
+    {
+      "receiver": 7,
+      "y": 16.364,
+      "distance": 49.857262,
+      "t20": 0.812977,
+      "t30": 1.056701,
+      "c80": 19.030417,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "priorT30": 0.822293
+    },
+    {
+      "receiver": 8,
+      "y": 16.364,
+      "distance": 49.857262,
+      "t20": 0.930127,
+      "t30": 1.181934,
+      "c80": 19.314329,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "priorT30": 1.154366
+    },
+    {
+      "receiver": 9,
+      "y": 15.922,
+      "distance": 49.727278,
+      "t20": 1.564155,
+      "t30": 1.585794,
+      "c80": 12.66514,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "priorT30": 1.701973
+    },
+    {
+      "receiver": 10,
+      "y": 21.668,
+      "distance": 61.028749,
+      "t20": null,
+      "t30": 1.497675,
+      "c80": 19.592684,
+      "quality": [
+        "irregular",
+        "missing"
+      ],
+      "priorT30": 1.234944
+    }
+  ]
+}

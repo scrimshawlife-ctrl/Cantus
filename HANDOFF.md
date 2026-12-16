@@ -1,0 +1,48 @@
+# Cantus handoff · 15 December 2026
+
+## Room panels and listener height
+
+On `maintenance/cantus-quality` the panel review started at `757c5b3`. The York correction is `008c945`, the characterization tests are `75dcb4f` and the panel refactor is `b65d9c3`. See the [comparison and reproduction steps](docs/validation/Panels.md), [findings](docs/Quality.md) and [module boundaries](docs/Maintenance.md). Earlier sections below describe their respective snapshots.
+
+In York, open Acoustics and select Centre, then R02, then Centre again. The listener should move from 1.6 m to 1.2 m and back. Only R02 should activate the survey microphone. The other eleven buildings retain the same panel output. The solver, model formats, geometry and dependencies are unchanged.
+
+After `npm ci --ignore-scripts` run `npm run build` to create **Cantus Live.html**. Use `npm run verify:architecture` for the room interactions and `npm run verify:imports` for file input. All 137 Node tests and 13 Python tests passed locally. The initial release checks passed in Chromium 141 and 151 on Windows. An [extra assertion](docs/validation/Panels.md#extra-rome-assertion) failed in both browsers because it expected a fitting button without a local measurement. The check was stopped. Hosted CI, other operating systems and physical devices were outside this run. The numerical geometry work in `east.mjs` remains deferred.
+
+## Maintenance after RC10
+
+Branch `maintenance/cantus-quality` starts from `53d9878`. The reviewed code ends at `65d4dfd`. Start with [the maintenance guide](docs/Maintenance.md), [findings and deferrals](docs/Quality.md) and [validation evidence](docs/validation/Quality.md).
+
+The six corrected failures concerned CAD rounding and label matches, CSV time coverage, cancellation, failed room restores, rejected plate inputs and PDF compatibility. Design formats, acoustic evidence and the package lock are unchanged. The two experimental refactor copies were removed. `live/atlas/study-actions.mjs` selects survey records and seats. The controller remains responsible for visible changes.
+
+The full unit suites passed with 130 JavaScript tests and 13 Python methods. Both classic Blender styles rendered. Chromium 141 and 151 passed the import checks. The reviewed example's ten outputs matched byte for byte. Use `npm run verify:imports` after `npm ci --ignore-scripts`. Use `npm run verify:architecture` for room changes. The checked-out source builds its own Cantus Live.html. The earlier release archives remain historical.
+
+The compatible PDF renderer adds about 108 KB. Real drawing fixtures increase Python test time. The main remaining maintenance costs are the large panel renderer and geometry builders. The existing scientific and optical limits still apply. Hosted CI and non-Windows execution were not verified. No remote changes were made.
+
+## Architecture 2.0 RC 10
+
+Open **Cantus Live.html → Create → Open score or recording**. PDF, PNG and JPEG scores go straight to the plate calculation. Check clefs, signatures, pitches and note lengths in **Review detected notes**. Local page recognition, correction controls and error cases are described in [Printed scores](docs/validation/Printed.md). Run `npm run verify:scans` from a checkout after `npm ci --ignore-scripts` with Node 22.13 or newer and Chromium available. All PDF.js code and the notation reader are bundled into the single offline HTML file. Original pages remain outside the exported project.
+
+## Architecture 2.0 RC 9
+
+Open **Cantus Live.html → Create**. The main workflow and sources are in [Cymatics](docs/validation/Cymatics.md) and `live/maker`. Run `npm run verify:creator` after installation for a real browser import, project reload and export of every type. The optional Blender and CAD checks read the generated files. The source package includes an example from the existing 1866 Bach adaptation.
+
+The [finite return study](docs/validation/Finite.md) is a separate option in the Epidaurus survey. The calculation does not determine the architectural mapping. Keep combined RC8 available to reproduce the previous study. The four reserved T30 readings remain overpredicted. The two indoor sites still lack a second verified reverberation series.
+
+## Architecture 2.0 RC 1
+
+The default entry point is the twelve-building workspace. See [Architecture](docs/Architecture.md) for the scope, tests, source records and limits. New modules are under `live/atlas`. Original replay uses `?studies` or the Eight studies button. Architecture snapshots have their own version. The numerical York check needs a separate study archive. The earlier guide, release notes and benchmark records below describe the original workspaces. Retain f89add6 as the previous baseline.
+
+## Original 1.0 RC 1 handoff
+
+Start with [release status](docs/Release.md), [test evidence](docs/validation/README.md), [reproduction](docs/Developer.md) and [the shared contracts](docs/architecture/README.md). The private upstream is [scrimshawlife-ctrl/Cantus](https://github.com/scrimshawlife-ctrl/Cantus). Main at audit was ad2ccecfe96646b64c5206592849a9f5ba845ba9. Development is local on feature/resonant-architecture. The delivered bundle identifies its exact head via `git bundle list-heads Cantus.bundle`. The previous source and hosted repository are unchanged.
+
+## Resume locally
+
+1. Clone the feature branch from the included bundle into a fresh folder or use the supplied working sources. Run `git status -sb` and verify the branch tip. Recheck remote changes before integration. Do not publish private example measurements.
+2. Rebuild with `npm ci --ignore-scripts` and `npm run build`. Run `npm test`, `npm run bench`, `npm run verify`, `npm run verify:audio` and `node live/soak.mjs` using Chromium. Keep QA HTML and temporary reports outside public distributions. Run Python tests and both Blender styles as described in CONTRIBUTING.
+3. Compare the cumulative chamber stock, branch histories, modal response, field residuals and export counts to [simulation evidence](docs/benchmarks/simulation.json). Keep 30 Hz time semantics and validate any change to descriptor packing or basis ordering with an archive migration.
+4. Before public release, run independent human listening, comfort, accessibility and physical-input trials. Compare chamber transitions at fixed listener height. Inspect contact and closure at intermediate stock and revisit the fixed route graph for stronger spatial variety. Measure frame and audio behavior on integrated graphics and a second browser.
+
+A reference regression was a long-decay instability in an earlier audio design. Retain the impulse-tail checks and the independent bounded delay lines. Another was a partially measured history that could stall comparison after silence. Keep interval validation and the no-progress exit. Local sessions and exports deserve the same privacy handling as audio measurements.
+
+Rollback uses a fresh checkout of the recorded main commit, or simply continues the classic desktop pipeline. The live module is independent from classic geometry. No migration of original projects, workstation settings or remote services is required.

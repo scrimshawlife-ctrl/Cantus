@@ -1,0 +1,3218 @@
+{
+  "mode": "s2",
+  "run": "primary",
+  "seed": 846,
+  "rays": 16384,
+  "campaign": "s2",
+  "source": [
+    -5.75,
+    1.5,
+    3.55
+  ],
+  "rows": [
+    {
+      "point": 1,
+      "radius": 15,
+      "degrees": -99,
+      "y": 2.168,
+      "distance": 9.169227,
+      "t20": 1.243955,
+      "t30": 1.230026,
+      "c80": 15.124702,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 2,
+      "radius": 15,
+      "degrees": -81,
+      "y": 2.168,
+      "distance": 10.834909,
+      "t20": 1.06782,
+      "t30": 1.176473,
+      "c80": 14.464086,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 3,
+      "radius": 15,
+      "degrees": -63,
+      "y": 2.168,
+      "distance": 12.874882,
+      "t20": 1.067026,
+      "t30": 1.191864,
+      "c80": 13.91932,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 4,
+      "radius": 15,
+      "degrees": -45,
+      "y": 2.168,
+      "distance": 14.981394,
+      "t20": 1.202574,
+      "t30": 1.236286,
+      "c80": 13.234658,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 5,
+      "radius": 15,
+      "degrees": -27,
+      "y": 2.168,
+      "distance": 16.961429,
+      "t20": 1.20642,
+      "t30": 1.239024,
+      "c80": 12.941159,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 6,
+      "radius": 15,
+      "degrees": -9,
+      "y": 2.168,
+      "distance": 18.689973,
+      "t20": 1.174791,
+      "t30": 1.224633,
+      "c80": 12.268866,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 7,
+      "radius": 15,
+      "degrees": 9,
+      "y": 2.168,
+      "distance": 20.081957,
+      "t20": 1.16487,
+      "t30": 1.255387,
+      "c80": 11.698041,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 8,
+      "radius": 15,
+      "degrees": 27,
+      "y": 2.168,
+      "distance": 21.078823,
+      "t20": 1.173873,
+      "t30": 1.266412,
+      "c80": 11.496944,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 9,
+      "radius": 15,
+      "degrees": 45,
+      "y": 2.168,
+      "distance": 21.642412,
+      "t20": 1.152079,
+      "t30": 1.229152,
+      "c80": 10.892364,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 10,
+      "radius": 15,
+      "degrees": 63,
+      "y": 2.168,
+      "distance": 21.752238,
+      "t20": 1.072618,
+      "t30": 1.174085,
+      "c80": 11.463445,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 11,
+      "radius": 15,
+      "degrees": 81,
+      "y": 2.168,
+      "distance": 21.404386,
+      "t20": 1.105039,
+      "t30": 1.18604,
+      "c80": 11.233876,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 12,
+      "radius": 15,
+      "degrees": 99,
+      "y": 2.168,
+      "distance": 20.611336,
+      "t20": 1.15687,
+      "t30": 1.235789,
+      "c80": 10.011438,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 13,
+      "radius": 18.5,
+      "degrees": -99,
+      "y": 3.536,
+      "distance": 12.703619,
+      "t20": 1.332396,
+      "t30": 1.295521,
+      "c80": 14.364689,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 14,
+      "radius": 18.5,
+      "degrees": -81,
+      "y": 3.536,
+      "distance": 14.229451,
+      "t20": 1.298892,
+      "t30": 1.278302,
+      "c80": 13.889472,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 15,
+      "radius": 18.5,
+      "degrees": -63,
+      "y": 3.536,
+      "distance": 16.190439,
+      "t20": 1.279488,
+      "t30": 1.287112,
+      "c80": 14.177849,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 16,
+      "radius": 18.5,
+      "degrees": -45,
+      "y": 3.536,
+      "distance": 18.28939,
+      "t20": 1.066971,
+      "t30": 1.189977,
+      "c80": 12.970319,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 17,
+      "radius": 18.5,
+      "degrees": -27,
+      "y": 3.536,
+      "distance": 20.310281,
+      "t20": 1.187175,
+      "t30": 1.223475,
+      "c80": 12.105589,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 18,
+      "radius": 18.5,
+      "degrees": -9,
+      "y": 3.536,
+      "distance": 22.102301,
+      "t20": 1.049842,
+      "t30": 1.18787,
+      "c80": 12.205569,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 19,
+      "radius": 18.5,
+      "degrees": 9,
+      "y": 3.536,
+      "distance": 23.560021,
+      "t20": 1.056189,
+      "t30": 1.239915,
+      "c80": 12.151926,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 20,
+      "radius": 18.5,
+      "degrees": 27,
+      "y": 3.536,
+      "distance": 24.610577,
+      "t20": 1.179162,
+      "t30": 1.309112,
+      "c80": 11.699732,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 21,
+      "radius": 18.5,
+      "degrees": 45,
+      "y": 3.536,
+      "distance": 25.206661,
+      "t20": 1.103169,
+      "t30": 1.25272,
+      "c80": 12.000584,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 22,
+      "radius": 18.5,
+      "degrees": 63,
+      "y": 3.536,
+      "distance": 25.322985,
+      "t20": 1.101034,
+      "t30": 1.230387,
+      "c80": 11.407589,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 23,
+      "radius": 18.5,
+      "degrees": 81,
+      "y": 3.536,
+      "distance": 24.954732,
+      "t20": 1.1582,
+      "t30": 1.241113,
+      "c80": 10.780614,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 24,
+      "radius": 18.5,
+      "degrees": 99,
+      "y": 3.536,
+      "distance": 24.117283,
+      "t20": 1.202341,
+      "t30": 1.257693,
+      "c80": 9.929729,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 25,
+      "radius": 22,
+      "degrees": -99,
+      "y": 4.904,
+      "distance": 16.338054,
+      "t20": 1.388859,
+      "t30": 1.335125,
+      "c80": 13.74403,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 26,
+      "radius": 22,
+      "degrees": -81,
+      "y": 4.904,
+      "distance": 17.770822,
+      "t20": 1.351797,
+      "t30": 1.32794,
+      "c80": 13.474306,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 27,
+      "radius": 22,
+      "degrees": -63,
+      "y": 5.246,
+      "distance": 19.727802,
+      "t20": 1.244165,
+      "t30": 1.291954,
+      "c80": 12.914565,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 28,
+      "radius": 22,
+      "degrees": -45,
+      "y": 5.246,
+      "distance": 21.80022,
+      "t20": 1.212278,
+      "t30": 1.276423,
+      "c80": 12.346935,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 29,
+      "radius": 22,
+      "degrees": -27,
+      "y": 5.246,
+      "distance": 23.833026,
+      "t20": 1.181081,
+      "t30": 1.231991,
+      "c80": 12.083702,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 30,
+      "radius": 22,
+      "degrees": -9,
+      "y": 5.246,
+      "distance": 25.659238,
+      "t20": 1.146337,
+      "t30": 1.243577,
+      "c80": 12.220774,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 31,
+      "radius": 22,
+      "degrees": 9,
+      "y": 5.246,
+      "distance": 27.157915,
+      "t20": 1.142201,
+      "t30": 1.296344,
+      "c80": 12.587313,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 32,
+      "radius": 22,
+      "degrees": 27,
+      "y": 5.246,
+      "distance": 28.244156,
+      "t20": 1.179184,
+      "t30": 1.32135,
+      "c80": 12.058752,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 33,
+      "radius": 22,
+      "degrees": 45,
+      "y": 5.246,
+      "distance": 28.86253,
+      "t20": 1.183295,
+      "t30": 1.309343,
+      "c80": 11.919005,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 34,
+      "radius": 22,
+      "degrees": 63,
+      "y": 5.246,
+      "distance": 28.983366,
+      "t20": 1.112317,
+      "t30": 1.285355,
+      "c80": 11.707378,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 35,
+      "radius": 22,
+      "degrees": 81,
+      "y": 4.904,
+      "distance": 28.558229,
+      "t20": 1.181908,
+      "t30": 1.305496,
+      "c80": 10.901446,
+      "quality": [
+        "irregular",
+        "straight"
+      ]
+    },
+    {
+      "point": 36,
+      "radius": 22,
+      "degrees": 99,
+      "y": 4.904,
+      "distance": 27.68939,
+      "t20": 1.239649,
+      "t30": 1.288814,
+      "c80": 10.43874,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 37,
+      "radius": 25.5,
+      "degrees": -99,
+      "y": 6.272,
+      "distance": 20.018115,
+      "t20": 1.421202,
+      "t30": 1.347899,
+      "c80": 13.606329,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 38,
+      "radius": 25.5,
+      "degrees": -81,
+      "y": 6.614,
+      "distance": 21.465108,
+      "t20": 1.343332,
+      "t30": 1.33572,
+      "c80": 11.796435,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 39,
+      "radius": 25.5,
+      "degrees": -63,
+      "y": 6.614,
+      "distance": 23.301831,
+      "t20": 1.257434,
+      "t30": 1.316602,
+      "c80": 12.393203,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 40,
+      "radius": 25.5,
+      "degrees": -45,
+      "y": 6.614,
+      "distance": 25.352132,
+      "t20": 1.234844,
+      "t30": 1.290231,
+      "c80": 12.40146,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 41,
+      "radius": 25.5,
+      "degrees": -27,
+      "y": 6.614,
+      "distance": 27.390729,
+      "t20": 1.218148,
+      "t30": 1.270752,
+      "c80": 12.357239,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 42,
+      "radius": 25.5,
+      "degrees": -9,
+      "y": 6.614,
+      "distance": 29.240632,
+      "t20": 1.174446,
+      "t30": 1.275751,
+      "c80": 12.424797,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 43,
+      "radius": 25.5,
+      "degrees": 9,
+      "y": 6.614,
+      "distance": 30.76952,
+      "t20": 1.18682,
+      "t30": 1.310682,
+      "c80": 13.204615,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 44,
+      "radius": 25.5,
+      "degrees": 27,
+      "y": 6.614,
+      "distance": 31.882871,
+      "t20": 1.227761,
+      "t30": 1.340693,
+      "c80": 12.76469,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 45,
+      "radius": 25.5,
+      "degrees": 45,
+      "y": 6.614,
+      "distance": 32.518437,
+      "t20": 1.205658,
+      "t30": 1.339812,
+      "c80": 12.398476,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 46,
+      "radius": 25.5,
+      "degrees": 63,
+      "y": 6.614,
+      "distance": 32.642773,
+      "t20": 1.149063,
+      "t30": 1.336682,
+      "c80": 11.972008,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 47,
+      "radius": 25.5,
+      "degrees": 81,
+      "y": 6.614,
+      "distance": 32.249497,
+      "t20": 1.155223,
+      "t30": 1.321522,
+      "c80": 11.443632,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 48,
+      "radius": 25.5,
+      "degrees": 99,
+      "y": 6.272,
+      "distance": 31.305018,
+      "t20": 1.24493,
+      "t30": 1.306426,
+      "c80": 10.468935,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 49,
+      "radius": 29,
+      "degrees": -99,
+      "y": 7.982,
+      "distance": 23.813387,
+      "t20": 1.441029,
+      "t30": 1.360569,
+      "c80": 11.844199,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 50,
+      "radius": 29,
+      "degrees": -81,
+      "y": 7.982,
+      "distance": 25.129606,
+      "t20": 1.377642,
+      "t30": 1.357032,
+      "c80": 11.541551,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 51,
+      "radius": 29,
+      "degrees": -63,
+      "y": 7.982,
+      "distance": 26.925959,
+      "t20": 1.289683,
+      "t30": 1.34357,
+      "c80": 12.318893,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 52,
+      "radius": 29,
+      "degrees": -45,
+      "y": 7.982,
+      "distance": 28.956079,
+      "t20": 1.251802,
+      "t30": 1.302138,
+      "c80": 12.274997,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 53,
+      "radius": 29,
+      "degrees": -27,
+      "y": 7.982,
+      "distance": 30.995705,
+      "t20": 1.243493,
+      "t30": 1.29085,
+      "c80": 12.477514,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 54,
+      "radius": 29,
+      "degrees": -9,
+      "y": 7.982,
+      "distance": 32.861459,
+      "t20": 1.193586,
+      "t30": 1.305723,
+      "c80": 12.749289,
+      "quality": [
+        "irregular",
+        "straight"
+      ]
+    },
+    {
+      "point": 55,
+      "radius": 29,
+      "degrees": 9,
+      "y": 7.982,
+      "distance": 34.412458,
+      "t20": 1.196539,
+      "t30": 1.328241,
+      "c80": 13.661498,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 56,
+      "radius": 29,
+      "degrees": 27,
+      "y": 7.982,
+      "distance": 35.546384,
+      "t20": 1.255851,
+      "t30": 1.354536,
+      "c80": 12.93281,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 57,
+      "radius": 29,
+      "degrees": 45,
+      "y": 7.982,
+      "distance": 36.195231,
+      "t20": 1.234544,
+      "t30": 1.363691,
+      "c80": 12.668384,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 58,
+      "radius": 29,
+      "degrees": 63,
+      "y": 7.982,
+      "distance": 36.322289,
+      "t20": 1.167806,
+      "t30": 1.362308,
+      "c80": 12.223788,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 59,
+      "radius": 29,
+      "degrees": 81,
+      "y": 7.982,
+      "distance": 35.920541,
+      "t20": 1.179518,
+      "t30": 1.351024,
+      "c80": 11.091203,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 60,
+      "radius": 29,
+      "degrees": 99,
+      "y": 7.982,
+      "distance": 35.012363,
+      "t20": 1.269671,
+      "t30": 1.318764,
+      "c80": 10.074983,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 61,
+      "radius": 32.5,
+      "degrees": -99,
+      "y": 9.35,
+      "distance": 27.537097,
+      "t20": 1.429105,
+      "t30": 1.34943,
+      "c80": 11.355272,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 62,
+      "radius": 32.5,
+      "degrees": -81,
+      "y": 9.35,
+      "distance": 28.818158,
+      "t20": 1.439961,
+      "t30": 1.382172,
+      "c80": 11.658523,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 63,
+      "radius": 32.5,
+      "degrees": -63,
+      "y": 9.35,
+      "distance": 30.582383,
+      "t20": 1.307199,
+      "t30": 1.349861,
+      "c80": 12.156151,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 64,
+      "radius": 32.5,
+      "degrees": -45,
+      "y": 9.35,
+      "distance": 32.594804,
+      "t20": 1.261445,
+      "t30": 1.313462,
+      "c80": 12.290127,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 65,
+      "radius": 32.5,
+      "degrees": -27,
+      "y": 9.35,
+      "distance": 34.633197,
+      "t20": 1.238279,
+      "t30": 1.30472,
+      "c80": 12.485166,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 66,
+      "radius": 32.5,
+      "degrees": -9,
+      "y": 9.35,
+      "distance": 36.509988,
+      "t20": 1.189147,
+      "t30": 1.295981,
+      "c80": 13.093055,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 67,
+      "radius": 32.5,
+      "degrees": 9,
+      "y": 9.35,
+      "distance": 38.077736,
+      "t20": 1.195602,
+      "t30": 1.31193,
+      "c80": 13.353516,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 68,
+      "radius": 32.5,
+      "degrees": 27,
+      "y": 9.35,
+      "distance": 39.227748,
+      "t20": 1.258797,
+      "t30": 1.349459,
+      "c80": 13.03663,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 69,
+      "radius": 32.5,
+      "degrees": 45,
+      "y": 9.35,
+      "distance": 39.887135,
+      "t20": 1.242475,
+      "t30": 1.345955,
+      "c80": 12.985954,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 70,
+      "radius": 32.5,
+      "degrees": 63,
+      "y": 9.35,
+      "distance": 40.016365,
+      "t20": 1.156468,
+      "t30": 1.373724,
+      "c80": 12.430627,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 71,
+      "radius": 32.5,
+      "degrees": 81,
+      "y": 9.35,
+      "distance": 39.607869,
+      "t20": 1.145609,
+      "t30": 1.343167,
+      "c80": 10.90631,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 72,
+      "radius": 32.5,
+      "degrees": 99,
+      "y": 9.35,
+      "distance": 38.68577,
+      "t20": 1.284918,
+      "t30": 1.308912,
+      "c80": 9.892989,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 73,
+      "radius": 36,
+      "degrees": -99,
+      "y": 10.718,
+      "distance": 31.268977,
+      "t20": 1.437137,
+      "t30": 1.344575,
+      "c80": 11.313602,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 74,
+      "radius": 36,
+      "degrees": -81,
+      "y": 11.06,
+      "distance": 32.621163,
+      "t20": 1.422805,
+      "t30": 1.352634,
+      "c80": 10.861049,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 75,
+      "radius": 36,
+      "degrees": -63,
+      "y": 11.06,
+      "distance": 34.354357,
+      "t20": 1.305619,
+      "t30": 1.322131,
+      "c80": 11.217038,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 76,
+      "radius": 36,
+      "degrees": -45,
+      "y": 11.06,
+      "distance": 36.346291,
+      "t20": 1.233011,
+      "t30": 1.292068,
+      "c80": 11.262239,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 77,
+      "radius": 36,
+      "degrees": -27,
+      "y": 11.06,
+      "distance": 38.377699,
+      "t20": 1.229078,
+      "t30": 1.300932,
+      "c80": 11.608782,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 78,
+      "radius": 36,
+      "degrees": -9,
+      "y": 11.06,
+      "distance": 40.258513,
+      "t20": 1.163801,
+      "t30": 1.279938,
+      "c80": 11.9046,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 79,
+      "radius": 36,
+      "degrees": 9,
+      "y": 11.06,
+      "distance": 41.836295,
+      "t20": 1.143293,
+      "t30": 1.280514,
+      "c80": 12.306924,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 80,
+      "radius": 36,
+      "degrees": 27,
+      "y": 11.06,
+      "distance": 42.997115,
+      "t20": 1.235852,
+      "t30": 1.34243,
+      "c80": 12.352509,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 81,
+      "radius": 36,
+      "degrees": 45,
+      "y": 11.06,
+      "distance": 43.663913,
+      "t20": 1.216837,
+      "t30": 1.348449,
+      "c80": 12.052377,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 82,
+      "radius": 36,
+      "degrees": 63,
+      "y": 11.06,
+      "distance": 43.794695,
+      "t20": 1.14699,
+      "t30": 1.374099,
+      "c80": 11.41338,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 83,
+      "radius": 36,
+      "degrees": 81,
+      "y": 11.06,
+      "distance": 43.381404,
+      "t20": 1.137554,
+      "t30": 1.329947,
+      "c80": 9.389701,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 84,
+      "radius": 36,
+      "degrees": 99,
+      "y": 10.718,
+      "distance": 42.373988,
+      "t20": 1.293852,
+      "t30": 1.301962,
+      "c80": 9.924244,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 85,
+      "radius": 39.5,
+      "degrees": -99,
+      "y": 12.428,
+      "distance": 35.111347,
+      "t20": 1.403145,
+      "t30": 1.309942,
+      "c80": 10.580496,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 86,
+      "radius": 39.5,
+      "degrees": -81,
+      "y": 12.428,
+      "distance": 36.339384,
+      "t20": 1.406037,
+      "t30": 1.329162,
+      "c80": 10.629551,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 87,
+      "radius": 39.5,
+      "degrees": -63,
+      "y": 12.428,
+      "distance": 38.051519,
+      "t20": 1.28581,
+      "t30": 1.310155,
+      "c80": 11.125972,
+      "quality": [
+        "irregular",
+        "straight"
+      ]
+    },
+    {
+      "point": 88,
+      "radius": 39.5,
+      "degrees": -45,
+      "y": 12.428,
+      "distance": 40.030501,
+      "t20": 1.218692,
+      "t30": 1.28754,
+      "c80": 11.173707,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 89,
+      "radius": 39.5,
+      "degrees": -27,
+      "y": 12.428,
+      "distance": 42.059408,
+      "t20": 1.213818,
+      "t30": 1.287405,
+      "c80": 11.363929,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 90,
+      "radius": 39.5,
+      "degrees": -9,
+      "y": 12.428,
+      "distance": 43.946252,
+      "t20": 1.163895,
+      "t30": 1.275251,
+      "c80": 11.846233,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 91,
+      "radius": 39.5,
+      "degrees": 9,
+      "y": 12.428,
+      "distance": 45.534533,
+      "t20": 1.151667,
+      "t30": 1.280321,
+      "c80": 12.290964,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 92,
+      "radius": 39.5,
+      "degrees": 27,
+      "y": 12.428,
+      "distance": 46.705933,
+      "t20": 1.213957,
+      "t30": 1.338914,
+      "c80": 12.417217,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 93,
+      "radius": 39.5,
+      "degrees": 45,
+      "y": 12.428,
+      "distance": 47.379822,
+      "t20": 1.208104,
+      "t30": 1.34584,
+      "c80": 11.966952,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 94,
+      "radius": 39.5,
+      "degrees": 63,
+      "y": 12.428,
+      "distance": 47.512078,
+      "t20": 1.134944,
+      "t30": 1.360355,
+      "c80": 11.305742,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 95,
+      "radius": 39.5,
+      "degrees": 81,
+      "y": 12.428,
+      "distance": 47.094221,
+      "t20": 1.099568,
+      "t30": 1.294275,
+      "c80": 8.468301,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "ears": [
+        1.043423,
+        1.127898
+      ]
+    },
+    {
+      "point": 96,
+      "radius": 39.5,
+      "degrees": 99,
+      "y": 12.428,
+      "distance": 46.15324,
+      "t20": 1.303467,
+      "t30": 1.270777,
+      "c80": 9.068034,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 97,
+      "radius": 43,
+      "degrees": -94.5,
+      "y": 13.312,
+      "distance": 38.952011,
+      "t20": 1.417486,
+      "t30": 1.324708,
+      "c80": 11.237082,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 98,
+      "radius": 43,
+      "degrees": -85.5,
+      "y": 13.312,
+      "distance": 39.562183,
+      "t20": 1.419315,
+      "t30": 1.330499,
+      "c80": 10.903275,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 99,
+      "radius": 43,
+      "degrees": -76.5,
+      "y": 13.312,
+      "distance": 40.306604,
+      "t20": 1.377262,
+      "t30": 1.313866,
+      "c80": 10.890458,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 100,
+      "radius": 43,
+      "degrees": -67.5,
+      "y": 13.312,
+      "distance": 41.160213,
+      "t20": 1.314403,
+      "t30": 1.306712,
+      "c80": 11.385802,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 101,
+      "radius": 43,
+      "degrees": -58.5,
+      "y": 13.312,
+      "distance": 42.09604,
+      "t20": 1.240546,
+      "t30": 1.279366,
+      "c80": 11.479434,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 102,
+      "radius": 43,
+      "degrees": -49.5,
+      "y": 13.312,
+      "distance": 43.086472,
+      "t20": 1.189601,
+      "t30": 1.267163,
+      "c80": 11.491398,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 103,
+      "radius": 43,
+      "degrees": -40.5,
+      "y": 13.312,
+      "distance": 44.104288,
+      "t20": 1.220054,
+      "t30": 1.288696,
+      "c80": 11.837878,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 104,
+      "radius": 43,
+      "degrees": -31.5,
+      "y": 13.312,
+      "distance": 45.123429,
+      "t20": 1.229776,
+      "t30": 1.283556,
+      "c80": 11.93831,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 105,
+      "radius": 43,
+      "degrees": -22.5,
+      "y": 13.312,
+      "distance": 46.119538,
+      "t20": 1.217149,
+      "t30": 1.288836,
+      "c80": 12.118402,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 106,
+      "radius": 43,
+      "degrees": -13.5,
+      "y": 13.312,
+      "distance": 47.070311,
+      "t20": 1.192964,
+      "t30": 1.276717,
+      "c80": 12.486915,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 107,
+      "radius": 43,
+      "degrees": -4.5,
+      "y": 13.312,
+      "distance": 47.9557,
+      "t20": 1.178063,
+      "t30": 1.290375,
+      "c80": 12.839944,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 108,
+      "radius": 43,
+      "degrees": 4.5,
+      "y": 13.312,
+      "distance": 48.758027,
+      "t20": 1.174413,
+      "t30": 1.295618,
+      "c80": 13.094318,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 109,
+      "radius": 43,
+      "degrees": 13.5,
+      "y": 13.312,
+      "distance": 49.462022,
+      "t20": 1.206276,
+      "t30": 1.323097,
+      "c80": 13.274994,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 110,
+      "radius": 43,
+      "degrees": 22.5,
+      "y": 13.312,
+      "distance": 50.054827,
+      "t20": 1.233636,
+      "t30": 1.362773,
+      "c80": 13.447378,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 111,
+      "radius": 43,
+      "degrees": 31.5,
+      "y": 13.312,
+      "distance": 50.525983,
+      "t20": 1.248828,
+      "t30": 1.352594,
+      "c80": 13.194388,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 112,
+      "radius": 43,
+      "degrees": 40.5,
+      "y": 13.312,
+      "distance": 50.8674,
+      "t20": 1.231474,
+      "t30": 1.340224,
+      "c80": 12.807506,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 113,
+      "radius": 43,
+      "degrees": 49.5,
+      "y": 13.312,
+      "distance": 51.073335,
+      "t20": 1.196165,
+      "t30": 1.335791,
+      "c80": 12.694657,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 114,
+      "radius": 43,
+      "degrees": 58.5,
+      "y": 13.312,
+      "distance": 51.140373,
+      "t20": 1.145099,
+      "t30": 1.349959,
+      "c80": 12.266082,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 115,
+      "radius": 43,
+      "degrees": 67.5,
+      "y": 13.312,
+      "distance": 51.067407,
+      "t20": 1.127115,
+      "t30": 1.345469,
+      "c80": 11.800861,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 116,
+      "radius": 43,
+      "degrees": 76.5,
+      "y": 13.312,
+      "distance": 50.85564,
+      "t20": 1.07894,
+      "t30": 1.296785,
+      "c80": 9.543216,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 117,
+      "radius": 43,
+      "degrees": 85.5,
+      "y": 13.312,
+      "distance": 50.508589,
+      "t20": 1.163737,
+      "t30": 1.293229,
+      "c80": 9.918713,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 118,
+      "radius": 43,
+      "degrees": 94.5,
+      "y": 13.312,
+      "distance": 50.032094,
+      "t20": 1.259438,
+      "t30": 1.272763,
+      "c80": 9.716914,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 119,
+      "radius": 45.5,
+      "degrees": -94.5,
+      "y": 14.638,
+      "distance": 41.731749,
+      "t20": 1.398013,
+      "t30": 1.306014,
+      "c80": 11.055909,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 120,
+      "radius": 45.5,
+      "degrees": -85.5,
+      "y": 14.638,
+      "distance": 42.334752,
+      "t20": 1.417721,
+      "t30": 1.329145,
+      "c80": 11.028233,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 121,
+      "radius": 45.5,
+      "degrees": -76.5,
+      "y": 14.638,
+      "distance": 43.071383,
+      "t20": 1.37276,
+      "t30": 1.312135,
+      "c80": 11.050943,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 122,
+      "radius": 45.5,
+      "degrees": -67.5,
+      "y": 14.638,
+      "distance": 43.917285,
+      "t20": 1.308145,
+      "t30": 1.290358,
+      "c80": 11.378152,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 123,
+      "radius": 45.5,
+      "degrees": -58.5,
+      "y": 14.638,
+      "distance": 44.846084,
+      "t20": 1.234519,
+      "t30": 1.253319,
+      "c80": 11.625462,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 124,
+      "radius": 45.5,
+      "degrees": -49.5,
+      "y": 14.638,
+      "distance": 45.830599,
+      "t20": 1.186388,
+      "t30": 1.246545,
+      "c80": 11.766503,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 125,
+      "radius": 45.5,
+      "degrees": -40.5,
+      "y": 14.638,
+      "distance": 46.843863,
+      "t20": 1.206873,
+      "t30": 1.270259,
+      "c80": 12.000542,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 126,
+      "radius": 45.5,
+      "degrees": -31.5,
+      "y": 14.638,
+      "distance": 47.8599,
+      "t20": 1.229031,
+      "t30": 1.27872,
+      "c80": 12.106787,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 127,
+      "radius": 45.5,
+      "degrees": -22.5,
+      "y": 14.638,
+      "distance": 48.854296,
+      "t20": 1.218831,
+      "t30": 1.279765,
+      "c80": 12.33141,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 128,
+      "radius": 45.5,
+      "degrees": -13.5,
+      "y": 14.638,
+      "distance": 49.804577,
+      "t20": 1.187469,
+      "t30": 1.263169,
+      "c80": 12.790654,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 129,
+      "radius": 45.5,
+      "degrees": -4.5,
+      "y": 14.638,
+      "distance": 50.690457,
+      "t20": 1.169183,
+      "t30": 1.262053,
+      "c80": 12.915574,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 130,
+      "radius": 45.5,
+      "degrees": 4.5,
+      "y": 14.638,
+      "distance": 51.493979,
+      "t20": 1.158909,
+      "t30": 1.292223,
+      "c80": 13.12903,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 131,
+      "radius": 45.5,
+      "degrees": 13.5,
+      "y": 14.638,
+      "distance": 52.199583,
+      "t20": 1.198908,
+      "t30": 1.30317,
+      "c80": 13.459648,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 132,
+      "radius": 45.5,
+      "degrees": 22.5,
+      "y": 14.638,
+      "distance": 52.794133,
+      "t20": 1.246162,
+      "t30": 1.345185,
+      "c80": 13.458066,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 133,
+      "radius": 45.5,
+      "degrees": 31.5,
+      "y": 14.638,
+      "distance": 53.266921,
+      "t20": 1.231307,
+      "t30": 1.331652,
+      "c80": 13.408576,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 134,
+      "radius": 45.5,
+      "degrees": 40.5,
+      "y": 14.638,
+      "distance": 53.609653,
+      "t20": 1.203228,
+      "t30": 1.30476,
+      "c80": 13.169711,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 135,
+      "radius": 45.5,
+      "degrees": 49.5,
+      "y": 14.638,
+      "distance": 53.816435,
+      "t20": 1.19194,
+      "t30": 1.317561,
+      "c80": 12.801443,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 136,
+      "radius": 45.5,
+      "degrees": 58.5,
+      "y": 14.638,
+      "distance": 53.883756,
+      "t20": 1.155768,
+      "t30": 1.328217,
+      "c80": 12.314105,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 137,
+      "radius": 45.5,
+      "degrees": 67.5,
+      "y": 14.638,
+      "distance": 53.810481,
+      "t20": 1.122961,
+      "t30": 1.315182,
+      "c80": 11.847661,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 138,
+      "radius": 45.5,
+      "degrees": 76.5,
+      "y": 14.638,
+      "distance": 53.597846,
+      "t20": 1.075422,
+      "t30": 1.268547,
+      "c80": 9.785928,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 139,
+      "radius": 45.5,
+      "degrees": 85.5,
+      "y": 14.638,
+      "distance": 53.249462,
+      "t20": 1.168951,
+      "t30": 1.279977,
+      "c80": 10.067524,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 140,
+      "radius": 45.5,
+      "degrees": 94.5,
+      "y": 14.638,
+      "distance": 52.771326,
+      "t20": 1.281201,
+      "t30": 1.270334,
+      "c80": 9.935449,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 141,
+      "radius": 48,
+      "degrees": -94.5,
+      "y": 15.964,
+      "distance": 44.517806,
+      "t20": 1.397175,
+      "t30": 1.288067,
+      "c80": 10.982488,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 142,
+      "radius": 48,
+      "degrees": -85.5,
+      "y": 15.964,
+      "distance": 45.114441,
+      "t20": 1.411593,
+      "t30": 1.311145,
+      "c80": 11.144778,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 143,
+      "radius": 48,
+      "degrees": -76.5,
+      "y": 15.964,
+      "distance": 45.844108,
+      "t20": 1.358356,
+      "t30": 1.285174,
+      "c80": 11.201213,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 144,
+      "radius": 48,
+      "degrees": -67.5,
+      "y": 15.964,
+      "distance": 46.683073,
+      "t20": 1.293366,
+      "t30": 1.263299,
+      "c80": 11.487826,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 145,
+      "radius": 48,
+      "degrees": -58.5,
+      "y": 15.964,
+      "distance": 47.605487,
+      "t20": 1.226768,
+      "t30": 1.221914,
+      "c80": 11.92652,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 146,
+      "radius": 48,
+      "degrees": -49.5,
+      "y": 15.964,
+      "distance": 48.584566,
+      "t20": 1.196645,
+      "t30": 1.222365,
+      "c80": 12.008637,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 147,
+      "radius": 48,
+      "degrees": -40.5,
+      "y": 15.964,
+      "distance": 49.593582,
+      "t20": 1.201956,
+      "t30": 1.24602,
+      "c80": 12.074769,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 148,
+      "radius": 48,
+      "degrees": -31.5,
+      "y": 15.964,
+      "distance": 50.606648,
+      "t20": 1.213063,
+      "t30": 1.261957,
+      "c80": 12.198818,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 149,
+      "radius": 48,
+      "degrees": -22.5,
+      "y": 15.964,
+      "distance": 51.599314,
+      "t20": 1.189502,
+      "t30": 1.260927,
+      "c80": 12.557571,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 150,
+      "radius": 48,
+      "degrees": -13.5,
+      "y": 15.964,
+      "distance": 52.548969,
+      "t20": 1.195953,
+      "t30": 1.256182,
+      "c80": 12.910994,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 151,
+      "radius": 48,
+      "degrees": -4.5,
+      "y": 15.964,
+      "distance": 53.435122,
+      "t20": 1.1802,
+      "t30": 1.271311,
+      "c80": 13.245992,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 152,
+      "radius": 48,
+      "degrees": 4.5,
+      "y": 15.964,
+      "distance": 54.239572,
+      "t20": 1.170986,
+      "t30": 1.276258,
+      "c80": 13.520485,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 153,
+      "radius": 48,
+      "degrees": 13.5,
+      "y": 15.964,
+      "distance": 54.946499,
+      "t20": 1.202592,
+      "t30": 1.284752,
+      "c80": 13.598946,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 154,
+      "radius": 48,
+      "degrees": 22.5,
+      "y": 15.964,
+      "distance": 55.542522,
+      "t20": 1.228776,
+      "t30": 1.319492,
+      "c80": 13.548074,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 155,
+      "radius": 48,
+      "degrees": 31.5,
+      "y": 15.964,
+      "distance": 56.016705,
+      "t20": 1.21922,
+      "t30": 1.304106,
+      "c80": 13.497488,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 156,
+      "radius": 48,
+      "degrees": 40.5,
+      "y": 15.964,
+      "distance": 56.360571,
+      "t20": 1.20035,
+      "t30": 1.280097,
+      "c80": 13.425948,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 157,
+      "radius": 48,
+      "degrees": 49.5,
+      "y": 15.964,
+      "distance": 56.568085,
+      "t20": 1.187137,
+      "t30": 1.289765,
+      "c80": 12.781324,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 158,
+      "radius": 48,
+      "degrees": 58.5,
+      "y": 15.964,
+      "distance": 56.635653,
+      "t20": 1.166753,
+      "t30": 1.287482,
+      "c80": 12.312135,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 159,
+      "radius": 48,
+      "degrees": 67.5,
+      "y": 15.964,
+      "distance": 56.56211,
+      "t20": 1.130653,
+      "t30": 1.274268,
+      "c80": 12.004867,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 160,
+      "radius": 48,
+      "degrees": 76.5,
+      "y": 15.964,
+      "distance": 56.348724,
+      "t20": 1.101182,
+      "t30": 1.255369,
+      "c80": 10.415091,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 161,
+      "radius": 48,
+      "degrees": 85.5,
+      "y": 15.964,
+      "distance": 55.999192,
+      "t20": 1.184808,
+      "t30": 1.267275,
+      "c80": 10.175214,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 162,
+      "radius": 48,
+      "degrees": 94.5,
+      "y": 15.964,
+      "distance": 55.519652,
+      "t20": 1.270149,
+      "t30": 1.252631,
+      "c80": 9.708135,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 163,
+      "radius": 50.5,
+      "degrees": -94.5,
+      "y": 17.29,
+      "distance": 47.309067,
+      "t20": 1.39188,
+      "t30": 1.269005,
+      "c80": 10.921984,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 164,
+      "radius": 50.5,
+      "degrees": -85.5,
+      "y": 17.29,
+      "distance": 47.900009,
+      "t20": 1.386586,
+      "t30": 1.283461,
+      "c80": 10.925674,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 165,
+      "radius": 50.5,
+      "degrees": -76.5,
+      "y": 17.29,
+      "distance": 48.623421,
+      "t20": 1.340193,
+      "t30": 1.256211,
+      "c80": 11.05966,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 166,
+      "radius": 50.5,
+      "degrees": -67.5,
+      "y": 17.29,
+      "distance": 49.456114,
+      "t20": 1.29168,
+      "t30": 1.243908,
+      "c80": 11.603128,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 167,
+      "radius": 50.5,
+      "degrees": -58.5,
+      "y": 17.29,
+      "distance": 50.372713,
+      "t20": 1.235588,
+      "t30": 1.196692,
+      "c80": 11.808625,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 168,
+      "radius": 50.5,
+      "degrees": -49.5,
+      "y": 17.29,
+      "distance": 51.346791,
+      "t20": 1.211571,
+      "t30": 1.193454,
+      "c80": 11.943907,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 169,
+      "radius": 50.5,
+      "degrees": -40.5,
+      "y": 17.29,
+      "distance": 52.351845,
+      "t20": 1.202573,
+      "t30": 1.205569,
+      "c80": 12.102633,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 170,
+      "radius": 50.5,
+      "degrees": -31.5,
+      "y": 17.29,
+      "distance": 53.362086,
+      "t20": 1.18695,
+      "t30": 1.229967,
+      "c80": 12.354233,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 171,
+      "radius": 50.5,
+      "degrees": -22.5,
+      "y": 17.29,
+      "distance": 54.353038,
+      "t20": 1.199337,
+      "t30": 1.268984,
+      "c80": 12.79889,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 172,
+      "radius": 50.5,
+      "degrees": -13.5,
+      "y": 17.29,
+      "distance": 55.30198,
+      "t20": 1.200758,
+      "t30": 1.268537,
+      "c80": 13.086958,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 173,
+      "radius": 50.5,
+      "degrees": -4.5,
+      "y": 17.29,
+      "distance": 56.188243,
+      "t20": 1.194979,
+      "t30": 1.256804,
+      "c80": 13.544027,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 174,
+      "radius": 50.5,
+      "degrees": 4.5,
+      "y": 17.29,
+      "distance": 56.993411,
+      "t20": 1.19069,
+      "t30": 1.251956,
+      "c80": 13.789173,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 175,
+      "radius": 50.5,
+      "degrees": 13.5,
+      "y": 17.29,
+      "distance": 57.701436,
+      "t20": 1.196682,
+      "t30": 1.272582,
+      "c80": 13.803744,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 176,
+      "radius": 50.5,
+      "degrees": 22.5,
+      "y": 17.29,
+      "distance": 58.298709,
+      "t20": 1.20116,
+      "t30": 1.291116,
+      "c80": 13.808225,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 177,
+      "radius": 50.5,
+      "degrees": 31.5,
+      "y": 17.29,
+      "distance": 58.774095,
+      "t20": 1.220989,
+      "t30": 1.280343,
+      "c80": 13.735062,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 178,
+      "radius": 50.5,
+      "degrees": 40.5,
+      "y": 17.29,
+      "distance": 59.118945,
+      "t20": 1.199072,
+      "t30": 1.259252,
+      "c80": 13.393168,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 179,
+      "radius": 50.5,
+      "degrees": 49.5,
+      "y": 17.29,
+      "distance": 59.327097,
+      "t20": 1.186134,
+      "t30": 1.252182,
+      "c80": 12.915543,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 180,
+      "radius": 50.5,
+      "degrees": 58.5,
+      "y": 17.29,
+      "distance": 59.39488,
+      "t20": 1.164542,
+      "t30": 1.242191,
+      "c80": 12.468731,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 181,
+      "radius": 50.5,
+      "degrees": 67.5,
+      "y": 17.29,
+      "distance": 59.321103,
+      "t20": 1.145545,
+      "t30": 1.236674,
+      "c80": 12.035374,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 182,
+      "radius": 50.5,
+      "degrees": 76.5,
+      "y": 17.29,
+      "distance": 59.107062,
+      "t20": 1.105739,
+      "t30": 1.221976,
+      "c80": 10.173597,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 183,
+      "radius": 50.5,
+      "degrees": 85.5,
+      "y": 17.29,
+      "distance": 58.756535,
+      "t20": 1.192964,
+      "t30": 1.236955,
+      "c80": 10.033159,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 184,
+      "radius": 50.5,
+      "degrees": 94.5,
+      "y": 17.29,
+      "distance": 58.275787,
+      "t20": 1.302111,
+      "t30": 1.246405,
+      "c80": 10.00203,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 185,
+      "radius": 53,
+      "degrees": -94.5,
+      "y": 18.616,
+      "distance": 50.104662,
+      "t20": 1.381777,
+      "t30": 1.246019,
+      "c80": 10.91088,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 186,
+      "radius": 53,
+      "degrees": -85.5,
+      "y": 18.616,
+      "distance": 50.690487,
+      "t20": 1.390174,
+      "t30": 1.270425,
+      "c80": 11.016331,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 187,
+      "radius": 53,
+      "degrees": -76.5,
+      "y": 18.616,
+      "distance": 51.408253,
+      "t20": 1.338153,
+      "t30": 1.244731,
+      "c80": 11.01757,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 188,
+      "radius": 53,
+      "degrees": -67.5,
+      "y": 18.616,
+      "distance": 52.235253,
+      "t20": 1.315532,
+      "t30": 1.229995,
+      "c80": 11.628309,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 189,
+      "radius": 53,
+      "degrees": -58.5,
+      "y": 18.616,
+      "distance": 53.146538,
+      "t20": 1.256128,
+      "t30": 1.170224,
+      "c80": 11.850951,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 190,
+      "radius": 53,
+      "degrees": -49.5,
+      "y": 18.616,
+      "distance": 54.116008,
+      "t20": 1.211063,
+      "t30": 1.15866,
+      "c80": 12.120242,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 191,
+      "radius": 53,
+      "degrees": -40.5,
+      "y": 18.616,
+      "distance": 55.117371,
+      "t20": 1.213409,
+      "t30": 1.186265,
+      "c80": 12.368235,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 192,
+      "radius": 53,
+      "degrees": -31.5,
+      "y": 18.616,
+      "distance": 56.124933,
+      "t20": 1.194204,
+      "t30": 1.20839,
+      "c80": 12.636242,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 193,
+      "radius": 53,
+      "degrees": -22.5,
+      "y": 18.616,
+      "distance": 57.114208,
+      "t20": 1.19344,
+      "t30": 1.241096,
+      "c80": 13.039055,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 194,
+      "radius": 53,
+      "degrees": -13.5,
+      "y": 18.616,
+      "distance": 58.062383,
+      "t20": 1.199732,
+      "t30": 1.22667,
+      "c80": 13.448311,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 195,
+      "radius": 53,
+      "degrees": -4.5,
+      "y": 18.616,
+      "distance": 58.948636,
+      "t20": 1.206142,
+      "t30": 1.245258,
+      "c80": 13.705179,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 196,
+      "radius": 53,
+      "degrees": 4.5,
+      "y": 18.616,
+      "distance": 59.754358,
+      "t20": 1.199573,
+      "t30": 1.243663,
+      "c80": 13.962942,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 197,
+      "radius": 53,
+      "degrees": 13.5,
+      "y": 18.616,
+      "distance": 60.463296,
+      "t20": 1.195091,
+      "t30": 1.263332,
+      "c80": 14.083794,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 198,
+      "radius": 53,
+      "degrees": 22.5,
+      "y": 18.616,
+      "distance": 61.06164,
+      "t20": 1.214251,
+      "t30": 1.279817,
+      "c80": 14.168534,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 199,
+      "radius": 53,
+      "degrees": 31.5,
+      "y": 18.616,
+      "distance": 61.538068,
+      "t20": 1.221521,
+      "t30": 1.260733,
+      "c80": 13.851915,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 200,
+      "radius": 53,
+      "degrees": 40.5,
+      "y": 18.616,
+      "distance": 61.883777,
+      "t20": 1.209018,
+      "t30": 1.236501,
+      "c80": 13.611991,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 201,
+      "radius": 53,
+      "degrees": 49.5,
+      "y": 18.616,
+      "distance": 62.092489,
+      "t20": 1.177853,
+      "t30": 1.232937,
+      "c80": 13.073888,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 202,
+      "radius": 53,
+      "degrees": 58.5,
+      "y": 18.616,
+      "distance": 62.16046,
+      "t20": 1.161482,
+      "t30": 1.218983,
+      "c80": 12.514587,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 203,
+      "radius": 53,
+      "degrees": 67.5,
+      "y": 18.616,
+      "distance": 62.086478,
+      "t20": 1.141372,
+      "t30": 1.206744,
+      "c80": 12.089346,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 204,
+      "radius": 53,
+      "degrees": 76.5,
+      "y": 18.616,
+      "distance": 61.871863,
+      "t20": 1.112079,
+      "t30": 1.192124,
+      "c80": 10.138157,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "ears": [
+        1.022301,
+        1.063247
+      ]
+    },
+    {
+      "point": 205,
+      "radius": 53,
+      "degrees": 85.5,
+      "y": 18.616,
+      "distance": 61.520466,
+      "t20": 1.230628,
+      "t30": 1.221842,
+      "c80": 10.518404,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 206,
+      "radius": 53,
+      "degrees": 94.5,
+      "y": 18.616,
+      "distance": 61.038671,
+      "t20": 1.309658,
+      "t30": 1.221693,
+      "c80": 9.757125,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 207,
+      "radius": 55.5,
+      "degrees": -94.5,
+      "y": 19.942,
+      "distance": 52.903904,
+      "t20": 1.399005,
+      "t30": 1.237848,
+      "c80": 11.130772,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 208,
+      "radius": 55.5,
+      "degrees": -85.5,
+      "y": 19.942,
+      "distance": 53.485107,
+      "t20": 1.392707,
+      "t30": 1.263474,
+      "c80": 11.022329,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 209,
+      "radius": 55.5,
+      "degrees": -76.5,
+      "y": 19.942,
+      "distance": 54.197753,
+      "t20": 1.358413,
+      "t30": 1.245332,
+      "c80": 11.237243,
+      "quality": [
+        "irregular",
+        "irregular"
+      ],
+      "ears": [
+        1.403071,
+        1.226396
+      ]
+    },
+    {
+      "point": 210,
+      "radius": 55.5,
+      "degrees": -67.5,
+      "y": 19.942,
+      "distance": 55.019566,
+      "t20": 1.331297,
+      "t30": 1.213876,
+      "c80": 11.695972,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 211,
+      "radius": 55.5,
+      "degrees": -58.5,
+      "y": 19.942,
+      "distance": 55.925981,
+      "t20": 1.280076,
+      "t30": 1.154607,
+      "c80": 11.981781,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 212,
+      "radius": 55.5,
+      "degrees": -49.5,
+      "y": 19.942,
+      "distance": 56.891197,
+      "t20": 1.236992,
+      "t30": 1.139007,
+      "c80": 12.229398,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 213,
+      "radius": 55.5,
+      "degrees": -40.5,
+      "y": 19.942,
+      "distance": 57.889119,
+      "t20": 1.241782,
+      "t30": 1.165255,
+      "c80": 12.536292,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 214,
+      "radius": 55.5,
+      "degrees": -31.5,
+      "y": 19.942,
+      "distance": 58.894147,
+      "t20": 1.227108,
+      "t30": 1.201264,
+      "c80": 12.894521,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 215,
+      "radius": 55.5,
+      "degrees": -22.5,
+      "y": 19.942,
+      "distance": 59.881795,
+      "t20": 1.222054,
+      "t30": 1.221391,
+      "c80": 13.381029,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 216,
+      "radius": 55.5,
+      "degrees": -13.5,
+      "y": 19.942,
+      "distance": 60.829173,
+      "t20": 1.213982,
+      "t30": 1.20864,
+      "c80": 13.664563,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 217,
+      "radius": 55.5,
+      "degrees": -4.5,
+      "y": 19.942,
+      "distance": 61.715323,
+      "t20": 1.215124,
+      "t30": 1.202056,
+      "c80": 13.993591,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 218,
+      "radius": 55.5,
+      "degrees": 4.5,
+      "y": 19.942,
+      "distance": 62.52147,
+      "t20": 1.213086,
+      "t30": 1.230024,
+      "c80": 14.187216,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 219,
+      "radius": 55.5,
+      "degrees": 13.5,
+      "y": 19.942,
+      "distance": 63.231173,
+      "t20": 1.215613,
+      "t30": 1.253378,
+      "c80": 14.465974,
+      "quality": [
+        "straight",
+        "straight"
+      ]
+    },
+    {
+      "point": 220,
+      "radius": 55.5,
+      "degrees": 22.5,
+      "y": 19.942,
+      "distance": 63.830438,
+      "t20": 1.235884,
+      "t30": 1.27128,
+      "c80": 14.43628,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 221,
+      "radius": 55.5,
+      "degrees": 31.5,
+      "y": 19.942,
+      "distance": 64.307775,
+      "t20": 1.218865,
+      "t30": 1.276643,
+      "c80": 14.086834,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 222,
+      "radius": 55.5,
+      "degrees": 40.5,
+      "y": 19.942,
+      "distance": 64.654238,
+      "t20": 1.20283,
+      "t30": 1.252742,
+      "c80": 13.848662,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 223,
+      "radius": 55.5,
+      "degrees": 49.5,
+      "y": 19.942,
+      "distance": 64.863445,
+      "t20": 1.17526,
+      "t30": 1.20224,
+      "c80": 13.178346,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 224,
+      "radius": 55.5,
+      "degrees": 58.5,
+      "y": 19.942,
+      "distance": 64.931583,
+      "t20": 1.15063,
+      "t30": 1.189247,
+      "c80": 12.591619,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 225,
+      "radius": 55.5,
+      "degrees": 67.5,
+      "y": 19.942,
+      "distance": 64.85742,
+      "t20": 1.147041,
+      "t30": 1.173591,
+      "c80": 12.063843,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    },
+    {
+      "point": 226,
+      "radius": 55.5,
+      "degrees": 76.5,
+      "y": 19.942,
+      "distance": 64.642297,
+      "t20": 1.108206,
+      "t30": 1.167214,
+      "c80": 10.577614,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 227,
+      "radius": 55.5,
+      "degrees": 85.5,
+      "y": 19.942,
+      "distance": 64.290137,
+      "t20": 1.170426,
+      "t30": 1.193806,
+      "c80": 10.052475,
+      "quality": [
+        "irregular",
+        "irregular"
+      ]
+    },
+    {
+      "point": 228,
+      "radius": 55.5,
+      "degrees": 94.5,
+      "y": 19.942,
+      "distance": 63.807429,
+      "t20": 1.32514,
+      "t30": 1.233941,
+      "c80": 10.087911,
+      "quality": [
+        "straight",
+        "irregular"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# Cantus quality findings
+
+The first pass ran from `53d9878` through `757c5b3`. The [room panel review](validation/Panels.md) continues from that point through code change `b65d9c3`. Findings are ordered first by potential data loss or incorrect output, then by repeated change cost. Effort estimates use S for a focused edit and M for a change with several consumers or test environments. Risk estimates describe changing the code.
+
+[Target conventions and boundaries](Maintenance.md) · [Verification record](validation/Quality.md)
+
+## Fix now
+
+| ID and location | Evidence and cost | Effort / risk | Status and permanent check |
+| --- | --- | --- | --- |
+| YORK · `live/atlas/interface.mjs` and `studio.mjs` | Centre and R02 occupy the same floor position. The selectors identified both at once, obscuring the 0.4 m difference and making it difficult to move back. | S / low | Fixed in `008c945`. Match all three coordinates, refresh the panel after selecting a microphone and keep the station selectable. `live/tests/york-panel.test.mjs` covers all eleven microphones. `live/atlas-browser.mjs` checks the round trip. The renderer now lives in `panel-physics.mjs`. |
+| DIM · `check_project.py` | A fractional scale could invalidate an otherwise complete Blender run. A dimension embedded in a longer string could pass. | S / low | Fixed in `2b32fe7`. Match the two exact A-DIMS labels with the writer's order of multiplication. `tests/test_project_check.py` checks both styles at seven scales and two corrupt labels. |
+| CANCEL · `live/maker/designer.mjs` | A delayed file read could commit after Close or Escape and replace a previous design on reopening. | M / medium | Fixed in `4e3a923`. The close action aborts synchronously, a stale close event cannot abort a reopened workspace and asynchronous reads check cancellation before committing. `live/maker-check.mjs` gates real reads across four input types. |
+| RESTORE · `live/atlas/studio.mjs` | A rejected fit changed view and feedback before validation. The room and displayed controls could disagree. | S / low | Fixed in `63abc29`. `live/tests/studio.test.mjs` checks 24 invalid cases, no loads and a valid restore. |
+| CSV · `check_project.py` | Checking just the final timestamp and row count accepted internal gaps, overlaps, non-finite values and shifted boundaries. Analysis and geometry schedules could disagree. | S / medium | Fixed in `2b624fc`. Stream the two CSVs, check the time grid and report the interval. `tests/test_project_check.py` covers twenty corruptions and a valid 1 ms example. |
+| BAND · `live/maker/designer.mjs` | A valid score outside the plate bandwidth replaced the active source, disabled export and discarded the editable page. | M / medium | Fixed in `e07821f`. Calculate response, geometry, sections and SVG before installing the source. A rejected review remains editable. `live/scan-check.mjs` compares the old model, label, notes and downloaded design. |
+| PDF · `live/build.mjs` and `live/maker/score-pages.mjs` | A valid PDF failed on the lockfile's Chromium 141 because PDF.js used [a newer Map method](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Map/getOrInsertComputed). The installed Chromium 151 concealed the failure. | S / medium | Fixed in `65d4dfd`. Both sides use the compatibility entry points from the same PDF.js version. A separate offline browser realm in `live/scan-check.mjs` lacks the map additions. Both browser versions also exercised real PDFs. |
+
+## Fix in this pass
+
+| Area | Decision, cost and evidence | Effort / risk | Status |
+| --- | --- | --- | --- |
+| Room panels · `live/atlas/interface.mjs` | A 472-line function mixed room controls, survey claims, device permissions and design results. Moving it was initially deferred until a comparison could detect changes to displayed evidence. | M / medium | Characterized in `75dcb4f` and separated in `b65d9c3`. All 1,241 rendered strings and 190 browser states matched the corrected version. The dispatcher now spans 23 lines. |
+| Atlas controls | `Studio.act` mixed device permission, movement and UI effects with ranked seats and fitted profiles. A room change crossed unrelated control paths. Added tests before changing the dispatch. | M / medium | `168ef91` then `afbd1b6`. Pure selections in `live/atlas/study-actions.mjs`. Explicit microphone permission, unchanged commands and exports. |
+| Dead weight | Stale imports and unused geometry calculations made current inputs hard to identify. Verified private scope with AST binding checks, repository search and inspection of module exports, build strings, worker entry points, CLI usage, config and tests. | S / low | `5df93c9`. Removed 25 unused bindings including private `rim` in buildings, `forestBay`'s unused final argument, two temporary geometry values, unused callback and loop bindings and imports. Other local functions named rim are used. No file, package, assertion or public export removed. |
+| PDF lifecycle | Importing Studio eagerly initialized PDF.js in Node, even in unrelated tests. The browser build emitted a Node compatibility advisory. | S / low | `3f7dfb2`. Initialize on a PDF request. The code stays inside the offline HTML. |
+| Automation | The workflow depended on the runner's Node, left the timing sample off and never opened the importer. Dependabot covered Python and Actions only. Several setup pages disagreed about supported Node versions. | S / medium | `0f45479`. Explicit Node 26, timing sample, Linux Chromium import checks, one shared QA build, monthly npm review and consistent minimum of 22.13. The [setup action](https://github.com/actions/setup-node/releases/tag/v7.2.0) is pinned by SHA. The browser commands ran locally. Hosted runners remain unverified. |
+
+## Defer with reasons
+
+| Location | Cost if left | Effort / risk | Reason |
+| --- | --- | --- | --- |
+| `live/atlas/east.mjs` | Survey-specific geometry remains difficult to isolate. | M / high | The panel comparisons cover controls and displayed evidence. Moving numerical constructors still needs separate surface-by-surface comparisons of coordinates, winding and materials. |
+| `live/maker/heads.mjs` and `staff.mjs` | Dense chords, lyrics and small scans still produce false positives or omissions. | M / high | Detection thresholds affect the generated building. Keep the [optical validation](validation/Printed.md) and manual review with a separate holdout before changing the algorithm. |
+| `live/maker/designer.mjs` and `live/atlas/studio.mjs` | Control normalization still spans DOM inputs, validation and geometry. A lost graphics context during preview installation is outside the tested rollback paths. | M / high | An alternative file schema or fully transactional renderer would cross the compatibility boundary. Keep existing JSON validation before control normalization. |
+| JS and Python toolchain | No project type checker, JS lint config or CI coverage budget. Two unused-variable advisories remain in local research scripts. | M / medium | A repository-wide typing or lint migration adds dependencies and needs separate review. `byBand` and `tail` intentionally exclude fields during rest destructuring in `patras-check.mjs` and `york-check.mjs`. Removing the exclusions changes output. |
+| Lockfiles | Several direct dependencies trail the registry. Future runtime shifts can outpace local testing. | M / medium | Keep the measured baseline while adding monitoring. A runtime or framework upgrade requires review. No matching advisory required an immediate replacement. |
+| `live/browser.mjs`, long simulations and device checks | Real-time thresholds and fixed presentation delays may be noisy on slow or throttled devices. | M / medium | No intermittent application failure was observed. Replacing timing assertions or changing measurement protocols without a reproducible failure could hide regressions. |
+
+## Accept as is
+
+- **Architecture settings.** Thirteen non-merge changes to `catalog.mjs` suggest attention, but the module scored 429 on the churn measure. After warmup a local batch of 50,000 calls took about 82 ms. Hoisting all tables would couple defaults to a cached list of places for little demonstrated gain. S effort, medium risk.
+- **Separate desktop and live exporters.** They serve different project formats and units. Combining them would cross public format boundaries. High effort and high risk.
+- **Reproducibility files.** Benchmark scripts, digitizers, bundled examples and reference JSON have CLI, study or historical consumers outside the import graph. Keep them. Removing them would hinder reproduction. Low edit effort, high impact.
+- **Local security model.** The app reads files locally. It has no account service or deployment in scope. Preserve the document policy, offline workers, device permission checks, Blender isolation and private diagnostics. A tracked-file and history scan found no candidate requiring rotation. The scan is limited to the patterns in the verification record.

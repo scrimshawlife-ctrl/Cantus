@@ -1,0 +1,86 @@
+# Developer guide
+
+See [maintenance conventions](Maintenance.md) for the current module boundaries and [verification](validation/Quality.md) for measured results.
+
+## Build the local document
+
+The source repository contains the classic app and the new instrument. The release ZIP includes the built HTML and is ready to open. An optional Git bundle contains the baseline and local development history. To recover the source from it, run `git clone -b feature/resonant-architecture Cantus.bundle Cantus`. The local bundle is sufficient for checkout. Its remote points to a local file until changed deliberately.
+
+Use Node 22.13 or later. CI selects Node 26. The validation machine used Node 26.13.1 and npm 11.20.0. Install the locked dependencies from the project directory.
+
+~~~sh
+npm ci --ignore-scripts
+npm run build
+npm test
+npm run bench
+~~~
+
+The build script bundles the application, worker sources, PDF decoders and license notices into one offline document and sets its script digest in the document policy. It never loads a CDN. The installer has no project lifecycle scripts. The plain Node suite does not need a graphics device. The timing probe is opt-in. In PowerShell, run `$env:CANTUS_FIELD_BENCH = '1'` before `npm test` to include it. The baseline Blender instructions remain in [CONTRIBUTING](../CONTRIBUTING.md).
+
+Open **Cantus Live.html** locally. For browsers requiring localhost for media devices, first copy just that HTML to an empty directory, change into that directory and run `python -m http.server 8077 --bind 127.0.0.1`. Open [the loopback document](http://127.0.0.1:8077/Cantus%20Live.html) and stop the process with Ctrl+C when finished. Keep private files, repositories and projects outside that directory.
+
+## Check reader and room changes
+
+For a quick check of the [room panels and York listener heights](validation/Panels.md), run `node --test live/tests/panels.test.mjs live/tests/york-panel.test.mjs`. The browser check also moves between Centre and R02 using the actual selectors.
+
+Run `npm run verify:imports` to build the QA document once and exercise both the MusicXML, recording and project checks and the direct PDF and image checks in Chromium. The checks may write to reports/creator. Use `npm run verify:creator` or `npm run verify:scans` for one suite. Run `npm run verify:architecture` to exercise all twelve rooms and accessibility checks. The [architecture guide](Architecture.md) lists the slower checks against numerical reference data.
+
+For coverage on Node 26, set CANTUS_FIELD_BENCH as above. Use the following command to measure the unit tests.
+
+~~~sh
+node --test --experimental-test-coverage --test-coverage-include="live/**/*.mjs" --test-coverage-exclude="live/tests/**" --test-coverage-include-all live/tests/*.test.mjs
+~~~
+
+This includes modules that the unit tests never load. It excludes execution in the browser and separate worker processes. With the optional coverage.py tool, run `python -m coverage run --source=engine,cantus,check_project -m unittest discover -s tests` followed by `python -m coverage report`. Python coverage excludes Blender and the desktop window.
+
+## Reproduce graphics and audio tests
+
+Install the Playwright Chromium browser with `npx playwright install chromium` if it is absent, or point `CANTUS_CHROME` to an existing executable. The recorded run used Chromium headless shell 151.0.7922.34 and Playwright 1.56.1. Set `CANTUS_SPECTRUM` to a classic project’s spectrum.csv to include that end-to-end check.
+
+~~~sh
+npm run verify
+npm run verify:audio
+node live/soak.mjs
+npm run film
+~~~
+
+Verify builds both versions and exercises the QA document plus the release UI. The QA version exposes an inspection object to the tests. It is excluded from the release. The audio verifier starts a transient loopback-only server with two source modules and a generated microphone fixture. It accepts `--record reports/score-return.webm` when invoked directly. It requires a Chromium build that supports the fake capture test device. Soak uses the QA document and runs for three real minutes. Film also needs FFmpeg with libx264 and AAC encoders. It samples the simulated camera once per tick, renders 1,080 frames, then captures a second playback of the same score and route using Web Audio. Only the last 1.9 seconds of the audio fade. These development tools replace generated files of the same names in reports/. Copy results you need to keep before repeating a run.
+
+For the classic worker, run `python tests/smoke_blender.py` with Blender 5.3 installed. For an editable snapshot of a Live hall, export the OBJ, then use Blender in background mode from the repository root. Use an unused output directory.
+
+~~~sh
+blender --background --factory-startup --disable-autoexec --offline-mode --python-exit-code 1 --python live/blender_session.py -- Cantus-hall.obj ImportedHall
+~~~
+
+On Windows, replace blender with `& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"` in PowerShell if it is absent from PATH. The importer accepts only the bounded Live triangle subset. It reads the triangle groups back through Blender's OBJ importer, supplies an independent floor, materials, area lights and camera, saves a compressed native scene, reopens it and renders Interior.png. It rejects a pre-existing output directory. Do not use it for arbitrary third-party meshes. Open the resulting blend to edit surfaces. Reproduction of the procedural rules requires the separate session.
+
+## Code map
+
+| Module | Responsibility |
+|---|---|
+| live/atlas/studio.mjs and interface.mjs | Architecture workspace, room state, local file commands, panel selection and room controls |
+| live/atlas/panel-controls.mjs | Shared form and display markup |
+| live/atlas/panel-evidence.mjs and panel-physics.mjs | Survey comparisons, listening positions, acoustic controls and metrics |
+| live/atlas/study-actions.mjs | Room, evidence and ranked seat selection without renderer effects |
+| live/atlas/catalog.mjs, buildings.mjs, east.mjs and fabric.mjs | Configuration, room prototypes and surfaces in metres |
+| live/atlas/paths.mjs, decay.mjs, outdoor.mjs and jobs.mjs | Acoustic paths, response estimates and background studies |
+| live/maker/designer.mjs, input.mjs and score-pages.mjs | Create workspace and the recording, notation and document boundaries |
+| live/maker/reader.mjs, staff.mjs, heads.mjs and score-events.mjs | Page recognition, review and conversion to the shared frequency representation |
+| live/maker/plate.mjs, building.mjs and drawings.mjs | Plate response, geometric mapping and plan and section cuts for export |
+| live/concert.mjs | One simulation tick, input normalization, score transport, controlled coupling, timeline validation, measurements and OBJ serialization |
+| live/dsp.mjs and live/audio.mjs | Spectral and pitch measurement, score performance, input lifecycle and stereo return |
+| live/fields.mjs | Box modes, numerical grids, boundary updates and chain response |
+| live/form.mjs and live/mesh.mjs | Stateful bay growth, connectivity and swept surfaces |
+| live/worker.mjs | Mesh calculation on a worker, transferable coordinate arrays |
+| live/render.mjs and live/shaders.mjs | Three.js, mirror and depth targets, display shader, camera poses |
+| live/layout.html, style.css, panels.mjs and main.mjs | Interface, controls, playback, walk constraints and export |
+| live/tests, bench.mjs, browser.mjs, verify-audio.mjs and soak.mjs | Unit, property, integration, endurance and browser evidence |
+| cantus.py, Cantus.pyw and engine/ | Classic recording, drawings, checked background export and desktop entry |
+
+## Session contract
+
+A cantus/1 record includes the demonstration index, effective initial controls, cursor in 30 Hz ticks, sorted distinct control changes, measured frames if applicable and inspection snapshots. Changes at tick t take effect before advancing to t+1. Only known keys and domains are accepted. Source, seed and profile are fixed for a reconstruction. Retrospective changes can replace later edits. UI preferences, output volume, the instantaneous lighting state, device state, motion path and camera orientation are outside the reconstruction contract.
+
+A measured row has 18 integers from 0 to 65,535. The order is RMS, centroid, fundamental, confidence, flux, entropy, coherence, sustain, consonance, onset and eight bands. Centroid expands against 48,000 Hz and fundamental against 24,000 Hz. Other channels have unit scale. Quantization occurs before simulation for live sources. BPM, partial arrays and other diagnostic-only details are omitted. The score uses the embedded historical sequence and synthesis parameters. A session with a new algorithm or historical-note interpretation needs a format migration before claiming compatible reproduction.
+
+Compare the same engine and runtime for exact state hashes. Across browser and Node builds use field tolerances and mesh comparisons. The browser-to-Node snapshot check returned byte-identical OBJ text while a few floating-point accumulators differed at the scale of machine precision. The architecture and examples do not guarantee sample-identical real-time playback.

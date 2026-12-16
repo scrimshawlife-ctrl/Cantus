@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101819">
+<title>Cantus · Resonant Architecture</title>
+<!--CREDITS-->
+<style>/*STYLES*/</style>
+</head>
+<body>
+<main>
+ <canvas id="hall" tabindex="0" aria-label="Three-dimensional hall. Drag to look, use W A S D to walk and arrow keys to turn. Press H to hide or restore controls."></canvas>
+ <div id="shade"></div>
+ <header>
+   <button id="brand" data-panel="studies" aria-label="Cantus studies">
+    <svg viewBox="0 0 44 44" width="43" height="43" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M3 36V26Q3 14 22 3Q41 14 41 26V36M8 39V25Q8 17 22 8Q36 17 36 25V39M13 40V26Q13 20 22 14Q31 20 31 26V40M18 38V27Q18 24 22 20Q26 24 26 27V38M22 27V35"/></g></svg>
+    <span>Cantus</span>
+   </button>
+   <nav aria-label="Workspace">
+    <button id="architecture">Buildings</button>
+    <button data-panel="explore" aria-pressed="true">Explore</button>
+    <button data-panel="compose">Composer</button>
+    <button data-panel="lab">Laboratory</button>
+    <button data-panel="archive">Archive</button>
+   </nav>
+   <div class="row tools">
+    <button data-panel="performance" id="source" class="pill" aria-label="Performance and audio source"><span data-icon="wave"></span><span id="sourceName">Bach · BWV 846</span></button>
+    <button data-icon="help" data-panel="help" title="Guide & settings" aria-label="Guide and settings"></button>
+    <button data-icon="expand" id="full" title="Fullscreen" aria-label="Fullscreen"></button>
+   </div>
+ </header>
+ <section id="transport" aria-label="Study transport">
+  <div class="overline row">
+   <button id="study" data-panel="studies" class="overline row" aria-label="Browse eight studies"><span data-icon="grid"></span><span id="counter"></span></button>
+   <span class="line"></span>
+   <button id="prev" data-icon="prev" aria-label="Previous study" title="Previous study"></button>
+   <button id="next" data-icon="next" aria-label="Next study" title="Next study"></button>
+  </div>
+  <h1 id="title">Cathedral of Harmonics</h1>
+  <button id="growing" data-panel="lab" hidden title="Inspect the nine bays"><span id="bars" aria-hidden="true"></span><span id="lineage"></span></button>
+  <div class="row controls">
+   <button id="play" class="play" aria-label="Play" data-icon="play" title="Play or pause"></button>
+   <button id="reset" aria-label="Reset to genesis" title="Reset to genesis"><span data-icon="reset"></span><span class="seedText">From seed</span></button>
+   <div id="track"><span id="time">00:00</span><input aria-label="Formation timeline in seconds" id="seek" type="range" min="0" max="120" step="1" value="0"><span id="end">02:00</span></div>
+   <span class="divider"></span>
+   <button id="mute" data-icon="volume" aria-label="Mute"></button>
+   <input id="volume" type="range" value="58" min="0" max="100" aria-label="Listening level">
+  </div>
+ </section>
+ <section id="travel" aria-label="Navigation">
+   <button class="pill" data-panel="walk"><span data-icon="compass"></span><span id="place">Threshold</span><span data-icon="up"></span></button>
+   <div class="tip">Drag to look <span>·</span> WASD to walk <span>·</span> H to hide</div>
+ </section>
+ <aside id="panel" hidden aria-label="Study controls">
+   <div class="row paneltop"><span class="overline" id="section"></span><button id="panelPlay" aria-label="Play"></button><button id="close" aria-label="Close panel" data-icon="x"></button></div>
+   <div id="inside"></div>
+ </aside>
+ <button hidden id="restore" data-icon="expand" aria-label="Show controls" title="Show controls"></button>
+ <div id="studio" hidden></div>
+ <div id="notice" role="status" hidden></div>
+ <div id="loading" role="status"><span>Cantus</span><small>Preparing the hall…</small></div>
+ <noscript>Cantus Live needs JavaScript and WebGL 2. The desktop version remains available through Start Cantus.cmd.</noscript>
+</main>
+<script>/*CODE*/</script>
+</body></html>

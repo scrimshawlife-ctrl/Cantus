@@ -57,6 +57,7 @@ class App:
         self.text(bar, "Recording to architecture", 14, MUTED).pack(side="left", padx=16)
         self.btn(bar, "Blender settings", self.pick_app).pack(side="right")
         self.btn(bar, "Guide", lambda: reveal(HERE / "Guide.html")).pack(side="right", padx=7)
+        self.btn(bar, "Cantus Live", self.open_live, True).pack(side="right")
         body = tk.Frame(root, bg=NAVY)
         body.pack(fill="x", padx=24)
         left = tk.Frame(body, width=307, height=470, bg=NAVY)
@@ -198,6 +199,17 @@ class App:
         self.summary.set("Bach   •   117 seconds   •   9 bays")
         for b in getattr(self, "openers", []):
             b.configure(state="disabled")
+
+    def open_live(self):
+        live = HERE / "Cantus Live.html"
+        if not live.is_file():
+            messagebox.showinfo(
+                "Cantus Live",
+                "Open the packaged release or run npm ci and npm run build in this source checkout.",
+            )
+            return
+        reveal(live)
+        self.status.set("Open Archive in Cantus Live to import a project’s spectrum.csv.")
 
     def pick_app(self):
         s = filedialog.askopenfilename(

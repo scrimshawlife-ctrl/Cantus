@@ -1,0 +1,4124 @@
+{
+  "source": "s1",
+  "config": {
+    "id": "epidaurus",
+    "campaign": "s1",
+    "probe": 0,
+    "temp": 14,
+    "rh": 86,
+    "sampling": "aperture"
+  },
+  "rays": 32768,
+  "seeds": [
+    846,
+    9107,
+    31153,
+    66383
+  ],
+  "rows": [
+    {
+      "radius": 15,
+      "degrees": -99,
+      "t20": 1.164744,
+      "c80": 8.961021,
+      "quality": [
+        {
+          "xi": 6.409073,
+          "curvature": -3.916589,
+          "status": "straight"
+        },
+        {
+          "xi": 7.434607,
+          "curvature": 1.695419,
+          "status": "straight"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": -81,
+      "t20": 1.145634,
+      "c80": 9.829301,
+      "quality": [
+        {
+          "xi": 4.937736,
+          "curvature": 5.224593,
+          "status": "straight"
+        },
+        {
+          "xi": 6.64512,
+          "curvature": 9.730355,
+          "status": "straight"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": -63,
+      "t20": 1.037022,
+      "c80": 11.420917,
+      "quality": [
+        {
+          "xi": 19.886195,
+          "curvature": 17.318422,
+          "status": "irregular"
+        },
+        {
+          "xi": 28.795038,
+          "curvature": 19.137571,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": -45,
+      "t20": 0.966277,
+      "c80": 10.825883,
+      "quality": [
+        {
+          "xi": 21.011715,
+          "curvature": 25.269431,
+          "status": "irregular"
+        },
+        {
+          "xi": 22.808757,
+          "curvature": 27.330155,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": -27,
+      "t20": 0.962625,
+      "c80": 10.019213,
+      "quality": [
+        {
+          "xi": 26.727838,
+          "curvature": 18.384405,
+          "status": "irregular"
+        },
+        {
+          "xi": 25.504692,
+          "curvature": 27.798848,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": -9,
+      "t20": 1.017645,
+      "c80": 9.886125,
+      "quality": [
+        {
+          "xi": 25.676926,
+          "curvature": 11.579793,
+          "status": "irregular"
+        },
+        {
+          "xi": 28.552498,
+          "curvature": 21.916001,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": 9,
+      "t20": 1.006896,
+      "c80": 10.148118,
+      "quality": [
+        {
+          "xi": 24.278156,
+          "curvature": 9.7275,
+          "status": "irregular"
+        },
+        {
+          "xi": 27.313917,
+          "curvature": 19.916834,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": 27,
+      "t20": 0.917374,
+      "c80": 9.928236,
+      "quality": [
+        {
+          "xi": 27.663657,
+          "curvature": 17.991514,
+          "status": "irregular"
+        },
+        {
+          "xi": 27.740643,
+          "curvature": 24.360121,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": 45,
+      "t20": 0.961617,
+      "c80": 10.200085,
+      "quality": [
+        {
+          "xi": 18.13297,
+          "curvature": 22.519681,
+          "status": "irregular"
+        },
+        {
+          "xi": 26.367562,
+          "curvature": 23.820084,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": 63,
+      "t20": 0.992049,
+      "c80": 11.397523,
+      "quality": [
+        {
+          "xi": 19.027501,
+          "curvature": 19.810652,
+          "status": "irregular"
+        },
+        {
+          "xi": 25.172779,
+          "curvature": 24.456921,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": 81,
+      "t20": 1.101171,
+      "c80": 9.740323,
+      "quality": [
+        {
+          "xi": 7.042431,
+          "curvature": 18.558429,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.673721,
+          "curvature": 19.514726,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 15,
+      "degrees": 99,
+      "t20": 1.126018,
+      "c80": 8.689366,
+      "quality": [
+        {
+          "xi": 4.32439,
+          "curvature": 17.641557,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.675274,
+          "curvature": 19.251255,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": -99,
+      "t20": 1.153736,
+      "c80": 8.222916,
+      "quality": [
+        {
+          "xi": 9.676934,
+          "curvature": 3.089686,
+          "status": "straight"
+        },
+        {
+          "xi": 12.149004,
+          "curvature": 9.968039,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": -81,
+      "t20": 1.114448,
+      "c80": 8.983535,
+      "quality": [
+        {
+          "xi": 2.835459,
+          "curvature": 14.406195,
+          "status": "irregular"
+        },
+        {
+          "xi": 8.903654,
+          "curvature": 20.208611,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": -63,
+      "t20": 1.065819,
+      "c80": 10.30721,
+      "quality": [
+        {
+          "xi": 10.35027,
+          "curvature": 13.431602,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.095342,
+          "curvature": 19.57373,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": -45,
+      "t20": 1.001331,
+      "c80": 11.052108,
+      "quality": [
+        {
+          "xi": 11.11006,
+          "curvature": 10.713061,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.293164,
+          "curvature": 19.796484,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": -27,
+      "t20": 0.948396,
+      "c80": 10.480622,
+      "quality": [
+        {
+          "xi": 17.656845,
+          "curvature": 20.123136,
+          "status": "irregular"
+        },
+        {
+          "xi": 17.529875,
+          "curvature": 32.130761,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": -9,
+      "t20": 0.922349,
+      "c80": 10.135095,
+      "quality": [
+        {
+          "xi": 17.260781,
+          "curvature": 17.559865,
+          "status": "irregular"
+        },
+        {
+          "xi": 22.583158,
+          "curvature": 32.805735,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": 9,
+      "t20": 0.906105,
+      "c80": 10.163577,
+      "quality": [
+        {
+          "xi": 10.806721,
+          "curvature": 16.245666,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.115109,
+          "curvature": 33.860097,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": 27,
+      "t20": 0.894478,
+      "c80": 10.13259,
+      "quality": [
+        {
+          "xi": 11.706755,
+          "curvature": 15.261053,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.251309,
+          "curvature": 22.022672,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": 45,
+      "t20": 0.950845,
+      "c80": 11.103491,
+      "quality": [
+        {
+          "xi": 7.137785,
+          "curvature": 19.98494,
+          "status": "irregular"
+        },
+        {
+          "xi": 11.388457,
+          "curvature": 35.414445,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": 63,
+      "t20": 1.061215,
+      "c80": 10.374388,
+      "quality": [
+        {
+          "xi": 5.471733,
+          "curvature": 15.775202,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.062819,
+          "curvature": 26.908704,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": 81,
+      "t20": 1.087999,
+      "c80": 8.427791,
+      "quality": [
+        {
+          "xi": 3.225187,
+          "curvature": 12.127328,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.621852,
+          "curvature": 16.164745,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 18.5,
+      "degrees": 99,
+      "t20": 1.122894,
+      "c80": 8.09824,
+      "quality": [
+        {
+          "xi": 5.225007,
+          "curvature": 16.612204,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.626764,
+          "curvature": 19.477424,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": -99,
+      "t20": 1.187874,
+      "c80": 7.387996,
+      "quality": [
+        {
+          "xi": 6.095938,
+          "curvature": 8.224249,
+          "status": "straight"
+        },
+        {
+          "xi": 9.966304,
+          "curvature": 16.236675,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": -81,
+      "t20": 1.205686,
+      "c80": 8.101583,
+      "quality": [
+        {
+          "xi": 20.903636,
+          "curvature": 5.650606,
+          "status": "irregular"
+        },
+        {
+          "xi": 21.649215,
+          "curvature": 16.646149,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": -63,
+      "t20": 1.020274,
+      "c80": 10.287939,
+      "quality": [
+        {
+          "xi": 4.931011,
+          "curvature": 11.139529,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.306638,
+          "curvature": 25.855591,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": -45,
+      "t20": 0.915499,
+      "c80": 10.978139,
+      "quality": [
+        {
+          "xi": 6.272099,
+          "curvature": 8.192861,
+          "status": "straight"
+        },
+        {
+          "xi": 8.401866,
+          "curvature": 25.291513,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": -27,
+      "t20": 0.88325,
+      "c80": 11.543918,
+      "quality": [
+        {
+          "xi": 10.047975,
+          "curvature": 26.861972,
+          "status": "irregular"
+        },
+        {
+          "xi": 11.812022,
+          "curvature": 39.003077,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": -9,
+      "t20": 0.863688,
+      "c80": 10.330238,
+      "quality": [
+        {
+          "xi": 9.041414,
+          "curvature": 18.170815,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.878806,
+          "curvature": 32.523818,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": 9,
+      "t20": 0.848436,
+      "c80": 10.282414,
+      "quality": [
+        {
+          "xi": 8.822822,
+          "curvature": 11.44474,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.505238,
+          "curvature": 29.640582,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": 27,
+      "t20": 0.863071,
+      "c80": 11.080581,
+      "quality": [
+        {
+          "xi": 11.570419,
+          "curvature": 15.846412,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.772939,
+          "curvature": 24.141728,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": 45,
+      "t20": 0.949689,
+      "c80": 11.202779,
+      "quality": [
+        {
+          "xi": 8.378216,
+          "curvature": 8.396968,
+          "status": "straight"
+        },
+        {
+          "xi": 11.251768,
+          "curvature": 32.118393,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": 63,
+      "t20": 1.02603,
+      "c80": 9.767642,
+      "quality": [
+        {
+          "xi": 1.998829,
+          "curvature": 12.466114,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.420604,
+          "curvature": 30.406501,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": 81,
+      "t20": 1.185373,
+      "c80": 8.645614,
+      "quality": [
+        {
+          "xi": 7.043341,
+          "curvature": 7.641686,
+          "status": "straight"
+        },
+        {
+          "xi": 12.965308,
+          "curvature": 11.171638,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 22,
+      "degrees": 99,
+      "t20": 1.227519,
+      "c80": 7.228252,
+      "quality": [
+        {
+          "xi": 9.540225,
+          "curvature": 7.550206,
+          "status": "straight"
+        },
+        {
+          "xi": 12.785477,
+          "curvature": 12.940923,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": -99,
+      "t20": 1.232695,
+      "c80": 7.473943,
+      "quality": [
+        {
+          "xi": 3.395506,
+          "curvature": 9.804983,
+          "status": "straight"
+        },
+        {
+          "xi": 3.070996,
+          "curvature": 19.223492,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": -81,
+      "t20": 1.167458,
+      "c80": 8.49512,
+      "quality": [
+        {
+          "xi": 4.801435,
+          "curvature": 23.879344,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.611781,
+          "curvature": 27.183005,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": -63,
+      "t20": 1.001358,
+      "c80": 10.472419,
+      "quality": [
+        {
+          "xi": 8.987689,
+          "curvature": 13.082115,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.259619,
+          "curvature": 37.835349,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": -45,
+      "t20": 0.92902,
+      "c80": 11.364251,
+      "quality": [
+        {
+          "xi": 3.949682,
+          "curvature": 7.689275,
+          "status": "straight"
+        },
+        {
+          "xi": 6.292498,
+          "curvature": 25.312551,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": -27,
+      "t20": 0.944671,
+      "c80": 11.506221,
+      "quality": [
+        {
+          "xi": 9.265362,
+          "curvature": 12.53388,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.51237,
+          "curvature": 26.948718,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": -9,
+      "t20": 0.870312,
+      "c80": 10.854467,
+      "quality": [
+        {
+          "xi": 8.295241,
+          "curvature": 15.058072,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.776917,
+          "curvature": 34.224325,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": 9,
+      "t20": 0.874866,
+      "c80": 11.435047,
+      "quality": [
+        {
+          "xi": 21.317491,
+          "curvature": 7.485332,
+          "status": "irregular"
+        },
+        {
+          "xi": 25.239278,
+          "curvature": 17.807278,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": 27,
+      "t20": 0.962061,
+      "c80": 11.534074,
+      "quality": [
+        {
+          "xi": 15.173847,
+          "curvature": 4.701173,
+          "status": "irregular"
+        },
+        {
+          "xi": 16.415036,
+          "curvature": 12.308247,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": 45,
+      "t20": 0.987156,
+      "c80": 11.099884,
+      "quality": [
+        {
+          "xi": 5.723813,
+          "curvature": 4.978347,
+          "status": "straight"
+        },
+        {
+          "xi": 5.842095,
+          "curvature": 24.967595,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": 63,
+      "t20": 1.120227,
+      "c80": 9.827662,
+      "quality": [
+        {
+          "xi": 6.516909,
+          "curvature": 3.517425,
+          "status": "straight"
+        },
+        {
+          "xi": 7.268814,
+          "curvature": 20.526925,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": 81,
+      "t20": 1.244288,
+      "c80": 8.392106,
+      "quality": [
+        {
+          "xi": 6.814005,
+          "curvature": 10.389562,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.97589,
+          "curvature": 19.214235,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 25.5,
+      "degrees": 99,
+      "t20": 1.317906,
+      "c80": 7.171843,
+      "quality": [
+        {
+          "xi": 9.950895,
+          "curvature": 8.578734,
+          "status": "straight"
+        },
+        {
+          "xi": 10.275331,
+          "curvature": 13.159671,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": -99,
+      "t20": 1.309337,
+      "c80": 6.910002,
+      "quality": [
+        {
+          "xi": 3.382331,
+          "curvature": 12.820558,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.941699,
+          "curvature": 19.711439,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": -81,
+      "t20": 1.216121,
+      "c80": 7.603053,
+      "quality": [
+        {
+          "xi": 3.78899,
+          "curvature": 23.997991,
+          "status": "irregular"
+        },
+        {
+          "xi": 10.403204,
+          "curvature": 28.517433,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": -63,
+      "t20": 1.07712,
+      "c80": 10.812269,
+      "quality": [
+        {
+          "xi": 5.140945,
+          "curvature": 16.147852,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.546979,
+          "curvature": 43.377535,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": -45,
+      "t20": 0.918035,
+      "c80": 11.137102,
+      "quality": [
+        {
+          "xi": 6.687035,
+          "curvature": 8.732019,
+          "status": "straight"
+        },
+        {
+          "xi": 8.570887,
+          "curvature": 24.973316,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": -27,
+      "t20": 0.870379,
+      "c80": 11.798647,
+      "quality": [
+        {
+          "xi": 4.296717,
+          "curvature": 18.312731,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.106078,
+          "curvature": 35.036389,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": -9,
+      "t20": 0.841415,
+      "c80": 11.787499,
+      "quality": [
+        {
+          "xi": 11.655032,
+          "curvature": 20.907982,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.796319,
+          "curvature": 39.913956,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": 9,
+      "t20": 0.908034,
+      "c80": 11.206721,
+      "quality": [
+        {
+          "xi": 7.651722,
+          "curvature": 4.136986,
+          "status": "straight"
+        },
+        {
+          "xi": 10.673289,
+          "curvature": 11.154017,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": 27,
+      "t20": 0.863944,
+      "c80": 11.555552,
+      "quality": [
+        {
+          "xi": 3.94435,
+          "curvature": 17.702062,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.010717,
+          "curvature": 29.176988,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": 45,
+      "t20": 0.942582,
+      "c80": 11.330363,
+      "quality": [
+        {
+          "xi": 6.800202,
+          "curvature": 9.945394,
+          "status": "straight"
+        },
+        {
+          "xi": 8.981723,
+          "curvature": 22.980862,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": 63,
+      "t20": 1.120957,
+      "c80": 10.295378,
+      "quality": [
+        {
+          "xi": 5.511137,
+          "curvature": 7.789264,
+          "status": "straight"
+        },
+        {
+          "xi": 5.175027,
+          "curvature": 24.521397,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": 81,
+      "t20": 1.278302,
+      "c80": 7.809166,
+      "quality": [
+        {
+          "xi": 7.779977,
+          "curvature": 13.274051,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.766937,
+          "curvature": 19.546962,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 29,
+      "degrees": 99,
+      "t20": 1.344212,
+      "c80": 7.399145,
+      "quality": [
+        {
+          "xi": 5.032513,
+          "curvature": 13.039197,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.622674,
+          "curvature": 18.282012,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": -99,
+      "t20": 1.337595,
+      "c80": 6.698821,
+      "quality": [
+        {
+          "xi": 5.031142,
+          "curvature": 17.541383,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.712215,
+          "curvature": 25.468867,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": -81,
+      "t20": 1.424985,
+      "c80": 7.504732,
+      "quality": [
+        {
+          "xi": 16.707165,
+          "curvature": 25.084434,
+          "status": "irregular"
+        },
+        {
+          "xi": 21.639853,
+          "curvature": 27.12992,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": -63,
+      "t20": 1.108186,
+      "c80": 10.86514,
+      "quality": [
+        {
+          "xi": 4.692738,
+          "curvature": 24.142256,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.870074,
+          "curvature": 48.45762,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": -45,
+      "t20": 0.991299,
+      "c80": 12.075592,
+      "quality": [
+        {
+          "xi": 8.935489,
+          "curvature": 3.971486,
+          "status": "straight"
+        },
+        {
+          "xi": 12.660725,
+          "curvature": 17.222002,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": -27,
+      "t20": 0.923511,
+      "c80": 10.909049,
+      "quality": [
+        {
+          "xi": 10.567014,
+          "curvature": 4.834453,
+          "status": "irregular"
+        },
+        {
+          "xi": 11.68845,
+          "curvature": 18.042001,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": -9,
+      "t20": 0.960279,
+      "c80": 11.256968,
+      "quality": [
+        {
+          "xi": 26.637359,
+          "curvature": 16.629092,
+          "status": "irregular"
+        },
+        {
+          "xi": 24.546826,
+          "curvature": 30.114087,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": 9,
+      "t20": 0.872651,
+      "c80": 10.870047,
+      "quality": [
+        {
+          "xi": 15.208606,
+          "curvature": 16.793424,
+          "status": "irregular"
+        },
+        {
+          "xi": 16.533617,
+          "curvature": 19.756615,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": 27,
+      "t20": 0.846752,
+      "c80": 11.216278,
+      "quality": [
+        {
+          "xi": 10.603599,
+          "curvature": 13.716477,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.350572,
+          "curvature": 23.908881,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": 45,
+      "t20": 0.959733,
+      "c80": 11.453716,
+      "quality": [
+        {
+          "xi": 5.940083,
+          "curvature": 7.393592,
+          "status": "straight"
+        },
+        {
+          "xi": 8.819195,
+          "curvature": 17.309207,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": 63,
+      "t20": 1.258852,
+      "c80": 10.819241,
+      "quality": [
+        {
+          "xi": 7.820643,
+          "curvature": 2.490204,
+          "status": "straight"
+        },
+        {
+          "xi": 9.826364,
+          "curvature": 22.703577,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": 81,
+      "t20": 1.290494,
+      "c80": 6.882444,
+      "quality": [
+        {
+          "xi": 4.754925,
+          "curvature": 24.10473,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.403361,
+          "curvature": 23.509902,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 32.5,
+      "degrees": 99,
+      "t20": 1.351013,
+      "c80": 6.936946,
+      "quality": [
+        {
+          "xi": 5.587722,
+          "curvature": 20.835053,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.193784,
+          "curvature": 27.639916,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": -99,
+      "t20": 1.514067,
+      "c80": 5.833474,
+      "quality": [
+        {
+          "xi": 8.484181,
+          "curvature": 15.395024,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.613817,
+          "curvature": 22.788687,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": -81,
+      "t20": 1.48802,
+      "c80": 6.556367,
+      "quality": [
+        {
+          "xi": 12.386319,
+          "curvature": 26.970096,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.651581,
+          "curvature": 31.121715,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": -63,
+      "t20": 1.311661,
+      "c80": 9.692128,
+      "quality": [
+        {
+          "xi": 4.335738,
+          "curvature": 8.437189,
+          "status": "straight"
+        },
+        {
+          "xi": 5.071038,
+          "curvature": 33.205838,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": -45,
+      "t20": 1.07143,
+      "c80": 10.377245,
+      "quality": [
+        {
+          "xi": 8.303674,
+          "curvature": -5.205889,
+          "status": "straight"
+        },
+        {
+          "xi": 8.158494,
+          "curvature": 5.802175,
+          "status": "straight"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": -27,
+      "t20": 0.912289,
+      "c80": 9.83465,
+      "quality": [
+        {
+          "xi": 11.169736,
+          "curvature": 4.396458,
+          "status": "irregular"
+        },
+        {
+          "xi": 10.325159,
+          "curvature": 18.901716,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": -9,
+      "t20": 0.928399,
+      "c80": 9.809965,
+      "quality": [
+        {
+          "xi": 20.417103,
+          "curvature": 6.52455,
+          "status": "irregular"
+        },
+        {
+          "xi": 21.773347,
+          "curvature": 17.659181,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": 9,
+      "t20": 0.860834,
+      "c80": 9.701315,
+      "quality": [
+        {
+          "xi": 7.334061,
+          "curvature": 11.419299,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.235106,
+          "curvature": 16.966084,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": 27,
+      "t20": 0.957768,
+      "c80": 10.60457,
+      "quality": [
+        {
+          "xi": 13.037135,
+          "curvature": 8.352703,
+          "status": "irregular"
+        },
+        {
+          "xi": 17.299674,
+          "curvature": 19.059834,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": 45,
+      "t20": 0.956011,
+      "c80": 9.983629,
+      "quality": [
+        {
+          "xi": 6.593105,
+          "curvature": 7.605023,
+          "status": "straight"
+        },
+        {
+          "xi": 9.425591,
+          "curvature": 23.238335,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": 63,
+      "t20": 1.20153,
+      "c80": 9.023963,
+      "quality": [
+        {
+          "xi": 8.216012,
+          "curvature": 15.511203,
+          "status": "irregular"
+        },
+        {
+          "xi": 10.637633,
+          "curvature": 28.636077,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": 81,
+      "t20": 1.41983,
+      "c80": 6.534153,
+      "quality": [
+        {
+          "xi": 3.385847,
+          "curvature": 40.024703,
+          "status": "irregular"
+        },
+        {
+          "xi": 8.72138,
+          "curvature": 32.645823,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 36,
+      "degrees": 99,
+      "t20": 1.460088,
+      "c80": 5.415104,
+      "quality": [
+        {
+          "xi": 4.808256,
+          "curvature": 41.957153,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.389125,
+          "curvature": 46.721872,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": -99,
+      "t20": 1.559839,
+      "c80": 5.26701,
+      "quality": [
+        {
+          "xi": 4.73487,
+          "curvature": 14.305854,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.340963,
+          "curvature": 22.160874,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": -81,
+      "t20": 1.640736,
+      "c80": 6.179594,
+      "quality": [
+        {
+          "xi": 14.895401,
+          "curvature": 16.88426,
+          "status": "irregular"
+        },
+        {
+          "xi": 11.901286,
+          "curvature": 20.570079,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": -63,
+      "t20": 1.236548,
+      "c80": 9.580842,
+      "quality": [
+        {
+          "xi": 3.12587,
+          "curvature": 27.175419,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.297093,
+          "curvature": 53.621431,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": -45,
+      "t20": 1.029621,
+      "c80": 10.385066,
+      "quality": [
+        {
+          "xi": 9.680714,
+          "curvature": 0.870277,
+          "status": "straight"
+        },
+        {
+          "xi": 12.207017,
+          "curvature": 12.629731,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": -27,
+      "t20": 0.878692,
+      "c80": 10.347764,
+      "quality": [
+        {
+          "xi": 5.858045,
+          "curvature": 10.378197,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.087852,
+          "curvature": 24.244059,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": -9,
+      "t20": 0.878766,
+      "c80": 9.858444,
+      "quality": [
+        {
+          "xi": 8.103312,
+          "curvature": 22.861883,
+          "status": "irregular"
+        },
+        {
+          "xi": 8.956976,
+          "curvature": 32.545613,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": 9,
+      "t20": 0.991512,
+      "c80": 9.577882,
+      "quality": [
+        {
+          "xi": 22.121512,
+          "curvature": 10.459331,
+          "status": "irregular"
+        },
+        {
+          "xi": 20.812588,
+          "curvature": 17.290077,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": 27,
+      "t20": 1.043702,
+      "c80": 10.644782,
+      "quality": [
+        {
+          "xi": 12.376221,
+          "curvature": 7.306244,
+          "status": "irregular"
+        },
+        {
+          "xi": 16.646513,
+          "curvature": 21.439261,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": 45,
+      "t20": 0.981762,
+      "c80": 10.629482,
+      "quality": [
+        {
+          "xi": 6.087735,
+          "curvature": 10.272625,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.205783,
+          "curvature": 27.58352,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": 63,
+      "t20": 1.25272,
+      "c80": 8.83174,
+      "quality": [
+        {
+          "xi": 1.73682,
+          "curvature": 17.908894,
+          "status": "irregular"
+        },
+        {
+          "xi": 2.851925,
+          "curvature": 25.565818,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": 81,
+      "t20": 1.570519,
+      "c80": 6.189502,
+      "quality": [
+        {
+          "xi": 2.685264,
+          "curvature": 37.925433,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.246162,
+          "curvature": 25.965124,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 39.5,
+      "degrees": 99,
+      "t20": 1.596503,
+      "c80": 5.284354,
+      "quality": [
+        {
+          "xi": 6.178117,
+          "curvature": 34.193723,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.729226,
+          "curvature": 30.101193,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -94.5,
+      "t20": 1.596218,
+      "c80": 5.870001,
+      "quality": [
+        {
+          "xi": 3.888761,
+          "curvature": 26.086985,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.376545,
+          "curvature": 21.212353,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -85.5,
+      "t20": 1.558186,
+      "c80": 5.871755,
+      "quality": [
+        {
+          "xi": 11.072878,
+          "curvature": 32.997565,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.68274,
+          "curvature": 26.5912,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -76.5,
+      "t20": 1.507567,
+      "c80": 6.804744,
+      "quality": [
+        {
+          "xi": 8.738025,
+          "curvature": 27.800522,
+          "status": "irregular"
+        },
+        {
+          "xi": 8.135741,
+          "curvature": 33.037269,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -67.5,
+      "t20": 1.346248,
+      "c80": 9.03005,
+      "quality": [
+        {
+          "xi": 4.985597,
+          "curvature": 30.199792,
+          "status": "irregular"
+        },
+        {
+          "xi": 14.291328,
+          "curvature": 51.213511,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -58.5,
+      "t20": 1.149767,
+      "c80": 10.919109,
+      "quality": [
+        {
+          "xi": 2.943303,
+          "curvature": 16.597632,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.095883,
+          "curvature": 44.793585,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -49.5,
+      "t20": 1.051817,
+      "c80": 11.216436,
+      "quality": [
+        {
+          "xi": 6.433154,
+          "curvature": 0.198191,
+          "status": "straight"
+        },
+        {
+          "xi": 6.390071,
+          "curvature": 18.264957,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -40.5,
+      "t20": 0.933671,
+      "c80": 11.658459,
+      "quality": [
+        {
+          "xi": 4.998462,
+          "curvature": 6.933924,
+          "status": "straight"
+        },
+        {
+          "xi": 6.876475,
+          "curvature": 23.290906,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -31.5,
+      "t20": 0.813526,
+      "c80": 10.363735,
+      "quality": [
+        {
+          "xi": 11.679198,
+          "curvature": 14.65812,
+          "status": "irregular"
+        },
+        {
+          "xi": 16.592996,
+          "curvature": 28.845212,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -22.5,
+      "t20": 0.847618,
+      "c80": 10.479451,
+      "quality": [
+        {
+          "xi": 5.535182,
+          "curvature": 16.754359,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.16864,
+          "curvature": 29.436281,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -13.5,
+      "t20": 0.87944,
+      "c80": 10.06944,
+      "quality": [
+        {
+          "xi": 22.694741,
+          "curvature": 37.080302,
+          "status": "irregular"
+        },
+        {
+          "xi": 25.8156,
+          "curvature": 43.770632,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": -4.5,
+      "t20": 0.868781,
+      "c80": 10.592182,
+      "quality": [
+        {
+          "xi": 12.93706,
+          "curvature": 41.027219,
+          "status": "irregular"
+        },
+        {
+          "xi": 14.986217,
+          "curvature": 49.998779,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 4.5,
+      "t20": 0.946697,
+      "c80": 10.640882,
+      "quality": [
+        {
+          "xi": 21.760615,
+          "curvature": 23.853941,
+          "status": "irregular"
+        },
+        {
+          "xi": 23.875096,
+          "curvature": 36.529163,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 13.5,
+      "t20": 0.937778,
+      "c80": 10.424704,
+      "quality": [
+        {
+          "xi": 25.260746,
+          "curvature": 22.658519,
+          "status": "irregular"
+        },
+        {
+          "xi": 29.030732,
+          "curvature": 31.465047,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 22.5,
+      "t20": 0.897498,
+      "c80": 10.496632,
+      "quality": [
+        {
+          "xi": 18.639978,
+          "curvature": 35.530317,
+          "status": "irregular"
+        },
+        {
+          "xi": 21.735232,
+          "curvature": 39.415812,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 31.5,
+      "t20": 0.923346,
+      "c80": 11.339681,
+      "quality": [
+        {
+          "xi": 16.13049,
+          "curvature": 29.599485,
+          "status": "irregular"
+        },
+        {
+          "xi": 16.444654,
+          "curvature": 43.608256,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 40.5,
+      "t20": 1.068682,
+      "c80": 10.455741,
+      "quality": [
+        {
+          "xi": 15.016023,
+          "curvature": 2.793082,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.278224,
+          "curvature": 17.811124,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 49.5,
+      "t20": 0.993578,
+      "c80": 10.462771,
+      "quality": [
+        {
+          "xi": 5.949894,
+          "curvature": 12.575348,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.481909,
+          "curvature": 28.262866,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 58.5,
+      "t20": 1.136411,
+      "c80": 10.435978,
+      "quality": [
+        {
+          "xi": 4.703201,
+          "curvature": 18.376429,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.102016,
+          "curvature": 36.52816,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 67.5,
+      "t20": 1.421872,
+      "c80": 9.313948,
+      "quality": [
+        {
+          "xi": 1.671446,
+          "curvature": 15.613582,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.14398,
+          "curvature": 25.745986,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 76.5,
+      "t20": 1.527259,
+      "c80": 7.144374,
+      "quality": [
+        {
+          "xi": 4.186471,
+          "curvature": 33.391152,
+          "status": "irregular"
+        },
+        {
+          "xi": 2.776864,
+          "curvature": 29.049624,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 85.5,
+      "t20": 1.493645,
+      "c80": 5.668888,
+      "quality": [
+        {
+          "xi": 4.623901,
+          "curvature": 78.822845,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.806414,
+          "curvature": 37.079933,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 43,
+      "degrees": 94.5,
+      "t20": 1.556783,
+      "c80": 5.626908,
+      "quality": [
+        {
+          "xi": 5.910139,
+          "curvature": 30.022054,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.545556,
+          "curvature": 28.087382,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -94.5,
+      "t20": 1.612492,
+      "c80": 5.218685,
+      "quality": [
+        {
+          "xi": 8.809268,
+          "curvature": 45.608494,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.356712,
+          "curvature": 26.655116,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -85.5,
+      "t20": 1.675275,
+      "c80": 6.279557,
+      "quality": [
+        {
+          "xi": 4.712589,
+          "curvature": 26.491107,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.792147,
+          "curvature": 22.163988,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -76.5,
+      "t20": 1.607947,
+      "c80": 7.714181,
+      "quality": [
+        {
+          "xi": 6.322716,
+          "curvature": 24.343189,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.586136,
+          "curvature": 30.127483,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -67.5,
+      "t20": 1.437783,
+      "c80": 9.106443,
+      "quality": [
+        {
+          "xi": 4.316543,
+          "curvature": 22.685106,
+          "status": "irregular"
+        },
+        {
+          "xi": 10.049002,
+          "curvature": 44.91038,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -58.5,
+      "t20": 1.202145,
+      "c80": 11.032584,
+      "quality": [
+        {
+          "xi": 4.499227,
+          "curvature": 12.437697,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.701605,
+          "curvature": 37.454595,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -49.5,
+      "t20": 1.02826,
+      "c80": 10.202602,
+      "quality": [
+        {
+          "xi": 15.094778,
+          "curvature": 4.92027,
+          "status": "irregular"
+        },
+        {
+          "xi": 16.787041,
+          "curvature": 13.312833,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -40.5,
+      "t20": 0.878449,
+      "c80": 10.863065,
+      "quality": [
+        {
+          "xi": 12.86598,
+          "curvature": 10.565019,
+          "status": "irregular"
+        },
+        {
+          "xi": 17.388457,
+          "curvature": 27.141376,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -31.5,
+      "t20": 0.888328,
+      "c80": 11.058035,
+      "quality": [
+        {
+          "xi": 6.319643,
+          "curvature": 6.697751,
+          "status": "straight"
+        },
+        {
+          "xi": 8.650264,
+          "curvature": 15.473917,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -22.5,
+      "t20": 0.871499,
+      "c80": 11.640399,
+      "quality": [
+        {
+          "xi": 6.290188,
+          "curvature": 11.775243,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.574359,
+          "curvature": 21.516444,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -13.5,
+      "t20": 0.991208,
+      "c80": 11.526295,
+      "quality": [
+        {
+          "xi": 21.470819,
+          "curvature": 37.991874,
+          "status": "irregular"
+        },
+        {
+          "xi": 22.271767,
+          "curvature": 44.088795,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": -4.5,
+      "t20": 1.013853,
+      "c80": 11.03578,
+      "quality": [
+        {
+          "xi": 65.02553,
+          "curvature": 21.786585,
+          "status": "irregular"
+        },
+        {
+          "xi": 36.451493,
+          "curvature": 53.45904,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 4.5,
+      "t20": 0.937026,
+      "c80": 10.673436,
+      "quality": [
+        {
+          "xi": 29.434902,
+          "curvature": 29.341862,
+          "status": "irregular"
+        },
+        {
+          "xi": 30.696468,
+          "curvature": 34.927823,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 13.5,
+      "t20": 0.906152,
+      "c80": 11.156703,
+      "quality": [
+        {
+          "xi": 21.618498,
+          "curvature": 37.669496,
+          "status": "irregular"
+        },
+        {
+          "xi": 20.949723,
+          "curvature": 40.537889,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 22.5,
+      "t20": 0.913286,
+      "c80": 11.765368,
+      "quality": [
+        {
+          "xi": 12.160511,
+          "curvature": 42.470452,
+          "status": "irregular"
+        },
+        {
+          "xi": 14.266047,
+          "curvature": 40.758168,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 31.5,
+      "t20": 1.009723,
+      "c80": 11.943923,
+      "quality": [
+        {
+          "xi": 12.297893,
+          "curvature": 29.517027,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.484992,
+          "curvature": 33.672306,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 40.5,
+      "t20": 1.212096,
+      "c80": 11.266734,
+      "quality": [
+        {
+          "xi": 13.885376,
+          "curvature": -0.852508,
+          "status": "irregular"
+        },
+        {
+          "xi": 10.993356,
+          "curvature": 13.708882,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 49.5,
+      "t20": 1.047283,
+      "c80": 10.6816,
+      "quality": [
+        {
+          "xi": 5.985569,
+          "curvature": 11.494428,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.990982,
+          "curvature": 26.722554,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 58.5,
+      "t20": 1.205027,
+      "c80": 10.791309,
+      "quality": [
+        {
+          "xi": 2.926509,
+          "curvature": 20.803524,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.486235,
+          "curvature": 33.279463,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 67.5,
+      "t20": 1.412461,
+      "c80": 8.707694,
+      "quality": [
+        {
+          "xi": 3.099589,
+          "curvature": 19.196544,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.117513,
+          "curvature": 30.23883,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 76.5,
+      "t20": 1.593899,
+      "c80": 7.256172,
+      "quality": [
+        {
+          "xi": 1.989918,
+          "curvature": 38.478529,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.494623,
+          "curvature": 25.100186,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 85.5,
+      "t20": 1.605764,
+      "c80": 5.797742,
+      "quality": [
+        {
+          "xi": 3.786592,
+          "curvature": 80.512111,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.756242,
+          "curvature": 41.347789,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 45.5,
+      "degrees": 94.5,
+      "t20": 1.613046,
+      "c80": 5.807706,
+      "quality": [
+        {
+          "xi": 2.187317,
+          "curvature": 22.478052,
+          "status": "irregular"
+        },
+        {
+          "xi": 2.586236,
+          "curvature": 23.088566,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -94.5,
+      "t20": 1.615772,
+      "c80": 5.571271,
+      "quality": [
+        {
+          "xi": 3.527226,
+          "curvature": 24.830185,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.856298,
+          "curvature": 25.042769,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -85.5,
+      "t20": 1.841006,
+      "c80": 5.781438,
+      "quality": [
+        {
+          "xi": 12.305734,
+          "curvature": 52.126593,
+          "status": "irregular"
+        },
+        {
+          "xi": 22.031972,
+          "curvature": 37.204965,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -76.5,
+      "t20": 1.653023,
+      "c80": 7.084222,
+      "quality": [
+        {
+          "xi": 6.265796,
+          "curvature": 28.7855,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.92729,
+          "curvature": 31.226293,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -67.5,
+      "t20": 1.522147,
+      "c80": 9.366067,
+      "quality": [
+        {
+          "xi": 4.56087,
+          "curvature": 14.40717,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.692525,
+          "curvature": 37.29424,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -58.5,
+      "t20": 1.214544,
+      "c80": 10.992773,
+      "quality": [
+        {
+          "xi": 4.745908,
+          "curvature": 15.884269,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.921836,
+          "curvature": 37.82745,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -49.5,
+      "t20": 1.003967,
+      "c80": 11.63735,
+      "quality": [
+        {
+          "xi": 6.728746,
+          "curvature": 10.150171,
+          "status": "irregular"
+        },
+        {
+          "xi": 8.302344,
+          "curvature": 24.437682,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -40.5,
+      "t20": 0.937467,
+      "c80": 11.213321,
+      "quality": [
+        {
+          "xi": 10.983778,
+          "curvature": 3.408891,
+          "status": "irregular"
+        },
+        {
+          "xi": 14.642032,
+          "curvature": 20.469843,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -31.5,
+      "t20": 0.98712,
+      "c80": 11.24669,
+      "quality": [
+        {
+          "xi": 4.302415,
+          "curvature": -1.830384,
+          "status": "straight"
+        },
+        {
+          "xi": 5.197832,
+          "curvature": 8.36233,
+          "status": "straight"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -22.5,
+      "t20": 0.887106,
+      "c80": 11.135396,
+      "quality": [
+        {
+          "xi": 7.238954,
+          "curvature": 10.7614,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.264359,
+          "curvature": 18.009275,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -13.5,
+      "t20": 0.947132,
+      "c80": 12.901279,
+      "quality": [
+        {
+          "xi": 17.646539,
+          "curvature": 10.94271,
+          "status": "irregular"
+        },
+        {
+          "xi": 18.834147,
+          "curvature": 19.774346,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": -4.5,
+      "t20": 0.871637,
+      "c80": 12.301437,
+      "quality": [
+        {
+          "xi": 21.312625,
+          "curvature": 21.004087,
+          "status": "irregular"
+        },
+        {
+          "xi": 28.432401,
+          "curvature": 26.297448,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 4.5,
+      "t20": 0.856366,
+      "c80": 11.372997,
+      "quality": [
+        {
+          "xi": 24.716252,
+          "curvature": 22.292254,
+          "status": "irregular"
+        },
+        {
+          "xi": 25.463185,
+          "curvature": 29.222558,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 13.5,
+      "t20": 0.856583,
+      "c80": 12.172599,
+      "quality": [
+        {
+          "xi": 11.718542,
+          "curvature": 36.075871,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.797795,
+          "curvature": 29.851425,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 22.5,
+      "t20": 0.921504,
+      "c80": 12.498241,
+      "quality": [
+        {
+          "xi": 8.785985,
+          "curvature": 37.717731,
+          "status": "irregular"
+        },
+        {
+          "xi": 10.901948,
+          "curvature": 37.564259,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 31.5,
+      "t20": 1.08142,
+      "c80": 12.431327,
+      "quality": [
+        {
+          "xi": 13.730751,
+          "curvature": 24.345354,
+          "status": "irregular"
+        },
+        {
+          "xi": 19.718623,
+          "curvature": 20.000817,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 40.5,
+      "t20": 1.167446,
+      "c80": 11.735973,
+      "quality": [
+        {
+          "xi": 16.127494,
+          "curvature": 10.962049,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.113671,
+          "curvature": 15.954348,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 49.5,
+      "t20": 1.153538,
+      "c80": 11.097765,
+      "quality": [
+        {
+          "xi": 5.048308,
+          "curvature": 13.258256,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.468814,
+          "curvature": 22.735572,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 58.5,
+      "t20": 1.181014,
+      "c80": 10.112303,
+      "quality": [
+        {
+          "xi": 7.470585,
+          "curvature": 28.300199,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.106227,
+          "curvature": 35.265772,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 67.5,
+      "t20": 1.471758,
+      "c80": 9.427596,
+      "quality": [
+        {
+          "xi": 5.790637,
+          "curvature": 19.661874,
+          "status": "irregular"
+        },
+        {
+          "xi": 8.802728,
+          "curvature": 26.75129,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 76.5,
+      "t20": 1.61266,
+      "c80": 7.203212,
+      "quality": [
+        {
+          "xi": 4.544692,
+          "curvature": 36.182632,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.991813,
+          "curvature": 24.357588,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 85.5,
+      "t20": 1.65292,
+      "c80": 5.708138,
+      "quality": [
+        {
+          "xi": 5.482631,
+          "curvature": 78.262807,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.576152,
+          "curvature": 41.102531,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 48,
+      "degrees": 94.5,
+      "t20": 1.651977,
+      "c80": 5.258336,
+      "quality": [
+        {
+          "xi": 5.046684,
+          "curvature": 19.339927,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.446861,
+          "curvature": 20.655556,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -94.5,
+      "t20": 1.661985,
+      "c80": 5.56551,
+      "quality": [
+        {
+          "xi": 2.631643,
+          "curvature": 21.720772,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.831772,
+          "curvature": 22.925414,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -85.5,
+      "t20": 1.680408,
+      "c80": 5.432407,
+      "quality": [
+        {
+          "xi": 2.646062,
+          "curvature": 23.079828,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.500265,
+          "curvature": 20.21101,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -76.5,
+      "t20": 1.700234,
+      "c80": 7.118455,
+      "quality": [
+        {
+          "xi": 5.064685,
+          "curvature": 17.400535,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.575743,
+          "curvature": 24.584915,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -67.5,
+      "t20": 1.540046,
+      "c80": 8.762598,
+      "quality": [
+        {
+          "xi": 7.964477,
+          "curvature": 10.669958,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.824112,
+          "curvature": 34.761172,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -58.5,
+      "t20": 1.194136,
+      "c80": 10.690353,
+      "quality": [
+        {
+          "xi": 4.132007,
+          "curvature": 17.66104,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.105769,
+          "curvature": 39.527239,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -49.5,
+      "t20": 1.155109,
+      "c80": 11.234182,
+      "quality": [
+        {
+          "xi": 3.763433,
+          "curvature": -4.353854,
+          "status": "straight"
+        },
+        {
+          "xi": 4.591469,
+          "curvature": 5.856932,
+          "status": "straight"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -40.5,
+      "t20": 1.00807,
+      "c80": 11.961088,
+      "quality": [
+        {
+          "xi": 6.006677,
+          "curvature": -0.135305,
+          "status": "straight"
+        },
+        {
+          "xi": 8.116129,
+          "curvature": 14.45346,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -31.5,
+      "t20": 0.902682,
+      "c80": 11.947833,
+      "quality": [
+        {
+          "xi": 3.426231,
+          "curvature": 10.253924,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.083863,
+          "curvature": 24.881452,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -22.5,
+      "t20": 1.105956,
+      "c80": 12.617377,
+      "quality": [
+        {
+          "xi": 14.028035,
+          "curvature": 3.24412,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.974536,
+          "curvature": 30.139148,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -13.5,
+      "t20": 0.917604,
+      "c80": 13.681643,
+      "quality": [
+        {
+          "xi": 16.133144,
+          "curvature": 14.223828,
+          "status": "irregular"
+        },
+        {
+          "xi": 18.514677,
+          "curvature": 24.850557,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": -4.5,
+      "t20": 0.96853,
+      "c80": 13.330198,
+      "quality": [
+        {
+          "xi": 32.302411,
+          "curvature": 5.46155,
+          "status": "irregular"
+        },
+        {
+          "xi": 38.045157,
+          "curvature": 12.230489,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 4.5,
+      "t20": 0.894969,
+      "c80": 13.430763,
+      "quality": [
+        {
+          "xi": 25.176492,
+          "curvature": 9.900357,
+          "status": "irregular"
+        },
+        {
+          "xi": 30.310534,
+          "curvature": 18.046291,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 13.5,
+      "t20": 0.843307,
+      "c80": 13.142573,
+      "quality": [
+        {
+          "xi": 23.89089,
+          "curvature": 17.045426,
+          "status": "irregular"
+        },
+        {
+          "xi": 29.041479,
+          "curvature": 26.57918,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 22.5,
+      "t20": 1.072209,
+      "c80": 12.396345,
+      "quality": [
+        {
+          "xi": 41.309833,
+          "curvature": 12.310799,
+          "status": "irregular"
+        },
+        {
+          "xi": 51.588733,
+          "curvature": -3.380636,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 31.5,
+      "t20": 1.04739,
+      "c80": 12.611808,
+      "quality": [
+        {
+          "xi": 8.522421,
+          "curvature": 22.573367,
+          "status": "irregular"
+        },
+        {
+          "xi": 13.679584,
+          "curvature": 20.741025,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 40.5,
+      "t20": 1.084316,
+      "c80": 11.364707,
+      "quality": [
+        {
+          "xi": 3.677427,
+          "curvature": 18.827542,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.56547,
+          "curvature": 19.770219,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 49.5,
+      "t20": 1.193722,
+      "c80": 11.631722,
+      "quality": [
+        {
+          "xi": 4.333419,
+          "curvature": 14.317753,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.868094,
+          "curvature": 23.094991,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 58.5,
+      "t20": 1.236032,
+      "c80": 10.98168,
+      "quality": [
+        {
+          "xi": 2.661334,
+          "curvature": 30.036427,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.221664,
+          "curvature": 33.94696,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 67.5,
+      "t20": 1.564654,
+      "c80": 9.355462,
+      "quality": [
+        {
+          "xi": 6.289818,
+          "curvature": 17.90804,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.621796,
+          "curvature": 21.876306,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 76.5,
+      "t20": 1.753227,
+      "c80": 7.555762,
+      "quality": [
+        {
+          "xi": 5.96581,
+          "curvature": 29.621007,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.311039,
+          "curvature": 13.422811,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 85.5,
+      "t20": 1.72742,
+      "c80": 5.920883,
+      "quality": [
+        {
+          "xi": 4.738862,
+          "curvature": 59.346497,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.819594,
+          "curvature": 30.043787,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 50.5,
+      "degrees": 94.5,
+      "t20": 1.684245,
+      "c80": 5.169084,
+      "quality": [
+        {
+          "xi": 8.66063,
+          "curvature": 15.59062,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.490335,
+          "curvature": 17.978378,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -94.5,
+      "t20": 1.711229,
+      "c80": 5.566731,
+      "quality": [
+        {
+          "xi": 1.69623,
+          "curvature": 18.973669,
+          "status": "irregular"
+        },
+        {
+          "xi": 2.542149,
+          "curvature": 24.370665,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -85.5,
+      "t20": 1.688785,
+      "c80": 5.662848,
+      "quality": [
+        {
+          "xi": 2.900167,
+          "curvature": 21.486581,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.007507,
+          "curvature": 21.589636,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -76.5,
+      "t20": 1.674961,
+      "c80": 7.186169,
+      "quality": [
+        {
+          "xi": 2.409996,
+          "curvature": 22.846619,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.376524,
+          "curvature": 26.240752,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -67.5,
+      "t20": 1.563735,
+      "c80": 8.964912,
+      "quality": [
+        {
+          "xi": 7.972858,
+          "curvature": 16.968984,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.616809,
+          "curvature": 36.926969,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -58.5,
+      "t20": 1.288013,
+      "c80": 11.264984,
+      "quality": [
+        {
+          "xi": 4.572744,
+          "curvature": 16.09089,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.655324,
+          "curvature": 38.048581,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -49.5,
+      "t20": 0.944275,
+      "c80": 11.17825,
+      "quality": [
+        {
+          "xi": 2.940566,
+          "curvature": 17.641153,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.858426,
+          "curvature": 32.588256,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -40.5,
+      "t20": 1.022123,
+      "c80": 11.81781,
+      "quality": [
+        {
+          "xi": 6.559328,
+          "curvature": -1.530713,
+          "status": "straight"
+        },
+        {
+          "xi": 6.983677,
+          "curvature": 17.894188,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -31.5,
+      "t20": 1.118012,
+      "c80": 12.598629,
+      "quality": [
+        {
+          "xi": 9.675015,
+          "curvature": -12.030819,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.710573,
+          "curvature": 1.04829,
+          "status": "straight"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -22.5,
+      "t20": 0.942641,
+      "c80": 12.631297,
+      "quality": [
+        {
+          "xi": 14.200297,
+          "curvature": 6.241625,
+          "status": "irregular"
+        },
+        {
+          "xi": 17.173923,
+          "curvature": 13.150668,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -13.5,
+      "t20": 0.919346,
+      "c80": 13.544313,
+      "quality": [
+        {
+          "xi": 14.046653,
+          "curvature": 12.685985,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.102521,
+          "curvature": 24.506479,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": -4.5,
+      "t20": 0.967414,
+      "c80": 12.856125,
+      "quality": [
+        {
+          "xi": 22.960046,
+          "curvature": -0.054838,
+          "status": "irregular"
+        },
+        {
+          "xi": 21.822598,
+          "curvature": 11.562292,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 4.5,
+      "t20": 0.922008,
+      "c80": 12.672668,
+      "quality": [
+        {
+          "xi": 33.342573,
+          "curvature": 6.339471,
+          "status": "irregular"
+        },
+        {
+          "xi": 52.971451,
+          "curvature": 6.815846,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 13.5,
+      "t20": 0.880667,
+      "c80": 13.888328,
+      "quality": [
+        {
+          "xi": 19.867225,
+          "curvature": 14.964473,
+          "status": "irregular"
+        },
+        {
+          "xi": 24.677789,
+          "curvature": 24.254206,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 22.5,
+      "t20": 0.903034,
+      "c80": 13.959537,
+      "quality": [
+        {
+          "xi": 19.31511,
+          "curvature": 14.924637,
+          "status": "irregular"
+        },
+        {
+          "xi": 22.546332,
+          "curvature": 21.188405,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 31.5,
+      "t20": 0.984451,
+      "c80": 12.078141,
+      "quality": [
+        {
+          "xi": 5.857835,
+          "curvature": 22.037199,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.653116,
+          "curvature": 17.607593,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 40.5,
+      "t20": 1.054452,
+      "c80": 12.317664,
+      "quality": [
+        {
+          "xi": 3.69166,
+          "curvature": 27.064393,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.168116,
+          "curvature": 26.367091,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 49.5,
+      "t20": 1.127884,
+      "c80": 11.46082,
+      "quality": [
+        {
+          "xi": 8.295943,
+          "curvature": 22.72276,
+          "status": "irregular"
+        },
+        {
+          "xi": 14.440968,
+          "curvature": 26.848252,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 58.5,
+      "t20": 1.266148,
+      "c80": 10.517219,
+      "quality": [
+        {
+          "xi": 3.183396,
+          "curvature": 30.197045,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.380278,
+          "curvature": 33.393428,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 67.5,
+      "t20": 1.671286,
+      "c80": 9.902343,
+      "quality": [
+        {
+          "xi": 5.502126,
+          "curvature": 13.995485,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.001706,
+          "curvature": 16.914426,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 76.5,
+      "t20": 1.758283,
+      "c80": 7.225244,
+      "quality": [
+        {
+          "xi": 5.919723,
+          "curvature": 19.999017,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.075597,
+          "curvature": 13.177666,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 85.5,
+      "t20": 1.701291,
+      "c80": 6.216138,
+      "quality": [
+        {
+          "xi": 3.132619,
+          "curvature": 20.057504,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.334608,
+          "curvature": 16.281924,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 53,
+      "degrees": 94.5,
+      "t20": 1.671231,
+      "c80": 5.437363,
+      "quality": [
+        {
+          "xi": 1.823861,
+          "curvature": 18.971714,
+          "status": "irregular"
+        },
+        {
+          "xi": 2.345501,
+          "curvature": 18.951113,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -94.5,
+      "t20": 1.68371,
+      "c80": 4.784004,
+      "quality": [
+        {
+          "xi": 3.486731,
+          "curvature": 86.315239,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.17071,
+          "curvature": 33.848253,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -85.5,
+      "t20": 1.737627,
+      "c80": 5.748277,
+      "quality": [
+        {
+          "xi": 2.448038,
+          "curvature": 20.475794,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.531295,
+          "curvature": 19.738074,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -76.5,
+      "t20": 1.693069,
+      "c80": 6.814786,
+      "quality": [
+        {
+          "xi": 3.09945,
+          "curvature": 20.798204,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.089548,
+          "curvature": 24.252549,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -67.5,
+      "t20": 1.670998,
+      "c80": 9.878775,
+      "quality": [
+        {
+          "xi": 5.49422,
+          "curvature": 12.844668,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.685636,
+          "curvature": 36.372107,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -58.5,
+      "t20": 1.223868,
+      "c80": 11.248841,
+      "quality": [
+        {
+          "xi": 3.951245,
+          "curvature": 24.917301,
+          "status": "irregular"
+        },
+        {
+          "xi": 6.614557,
+          "curvature": 41.399439,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -49.5,
+      "t20": 1.008718,
+      "c80": 12.395063,
+      "quality": [
+        {
+          "xi": 3.570099,
+          "curvature": 15.416291,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.372895,
+          "curvature": 30.098653,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -40.5,
+      "t20": 1.143588,
+      "c80": 11.926788,
+      "quality": [
+        {
+          "xi": 12.469212,
+          "curvature": -9.091624,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.710899,
+          "curvature": 0.752615,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -31.5,
+      "t20": 1.007418,
+      "c80": 11.919336,
+      "quality": [
+        {
+          "xi": 23.055474,
+          "curvature": -1.236685,
+          "status": "irregular"
+        },
+        {
+          "xi": 20.538719,
+          "curvature": 11.584124,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -22.5,
+      "t20": 0.91538,
+      "c80": 12.278572,
+      "quality": [
+        {
+          "xi": 12.151534,
+          "curvature": 7.363264,
+          "status": "irregular"
+        },
+        {
+          "xi": 16.205938,
+          "curvature": 14.568955,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -13.5,
+      "t20": 0.835905,
+      "c80": 12.711227,
+      "quality": [
+        {
+          "xi": 13.397432,
+          "curvature": 18.500682,
+          "status": "irregular"
+        },
+        {
+          "xi": 18.828419,
+          "curvature": 30.796587,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": -4.5,
+      "t20": 0.875297,
+      "c80": 13.376081,
+      "quality": [
+        {
+          "xi": 22.295148,
+          "curvature": 14.385112,
+          "status": "irregular"
+        },
+        {
+          "xi": 26.421116,
+          "curvature": 27.733982,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 4.5,
+      "t20": 0.884875,
+      "c80": 12.980264,
+      "quality": [
+        {
+          "xi": 31.122253,
+          "curvature": 12.229462,
+          "status": "irregular"
+        },
+        {
+          "xi": 41.145831,
+          "curvature": 17.609028,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 13.5,
+      "t20": 0.860307,
+      "c80": 13.685253,
+      "quality": [
+        {
+          "xi": 13.313254,
+          "curvature": 17.465596,
+          "status": "irregular"
+        },
+        {
+          "xi": 15.896077,
+          "curvature": 27.003097,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 22.5,
+      "t20": 0.888792,
+      "c80": 13.393056,
+      "quality": [
+        {
+          "xi": 10.260791,
+          "curvature": 12.396349,
+          "status": "irregular"
+        },
+        {
+          "xi": 12.734582,
+          "curvature": 18.558321,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 31.5,
+      "t20": 1.05859,
+      "c80": 13.746871,
+      "quality": [
+        {
+          "xi": 16.9405,
+          "curvature": 9.109181,
+          "status": "irregular"
+        },
+        {
+          "xi": 18.37092,
+          "curvature": 10.517766,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 40.5,
+      "t20": 1.075031,
+      "c80": 12.428111,
+      "quality": [
+        {
+          "xi": 4.107673,
+          "curvature": 25.00058,
+          "status": "irregular"
+        },
+        {
+          "xi": 5.159852,
+          "curvature": 25.6933,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 49.5,
+      "t20": 1.318476,
+      "c80": 12.237266,
+      "quality": [
+        {
+          "xi": 10.259304,
+          "curvature": 22.846592,
+          "status": "irregular"
+        },
+        {
+          "xi": 7.591461,
+          "curvature": 21.889467,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 58.5,
+      "t20": 1.372554,
+      "c80": 11.475045,
+      "quality": [
+        {
+          "xi": 4.92244,
+          "curvature": 27.948857,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.623557,
+          "curvature": 29.616375,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 67.5,
+      "t20": 1.649808,
+      "c80": 9.52951,
+      "quality": [
+        {
+          "xi": 7.143309,
+          "curvature": 17.089793,
+          "status": "irregular"
+        },
+        {
+          "xi": 9.37569,
+          "curvature": 16.848977,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 76.5,
+      "t20": 1.789089,
+      "c80": 7.394513,
+      "quality": [
+        {
+          "xi": 3.05575,
+          "curvature": 16.845985,
+          "status": "irregular"
+        },
+        {
+          "xi": 3.782608,
+          "curvature": 12.23215,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 85.5,
+      "t20": 1.711918,
+      "c80": 5.691919,
+      "quality": [
+        {
+          "xi": 4.083669,
+          "curvature": 20.467973,
+          "status": "irregular"
+        },
+        {
+          "xi": 4.406932,
+          "curvature": 16.262364,
+          "status": "irregular"
+        }
+      ]
+    },
+    {
+      "radius": 55.5,
+      "degrees": 94.5,
+      "t20": 1.657695,
+      "c80": 4.916344,
+      "quality": [
+        {
+          "xi": 3.350625,
+          "curvature": 18.695884,
+          "status": "irregular"
+        },
+        {
+          "xi": 2.810503,
+          "curvature": 20.111101,
+          "status": "irregular"
+        }
+      ]
+    }
+  ]
+}

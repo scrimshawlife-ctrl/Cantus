@@ -1,0 +1,168 @@
+{
+  "browser": "151.0.7922.34",
+  "errors": [],
+  "layout": [],
+  "network": [],
+  "geometry": [
+    {
+      "id": "pattadakal",
+      "triangles": 9762,
+      "stations": 3,
+      "acousticFaces": 215,
+      "cells": 5,
+      "arrivals": 8
+    },
+    {
+      "id": "hampi",
+      "triangles": 20156,
+      "stations": 3,
+      "acousticFaces": 1462,
+      "cells": 2,
+      "arrivals": 7
+    },
+    {
+      "id": "york",
+      "triangles": 40338,
+      "stations": 3,
+      "acousticFaces": 947,
+      "cells": 2,
+      "arrivals": 27
+    },
+    {
+      "id": "karnak",
+      "triangles": 98400,
+      "stations": 3,
+      "acousticFaces": 4564,
+      "cells": 3,
+      "arrivals": 6
+    },
+    {
+      "id": "rome",
+      "triangles": 19448,
+      "stations": 3,
+      "acousticFaces": 5916,
+      "cells": 2,
+      "arrivals": 7
+    },
+    {
+      "id": "athens",
+      "triangles": 38644,
+      "stations": 3,
+      "acousticFaces": 3847,
+      "cells": 3,
+      "arrivals": 2
+    },
+    {
+      "id": "kanheri",
+      "triangles": 11573,
+      "stations": 3,
+      "acousticFaces": 864,
+      "cells": 3,
+      "arrivals": 14
+    },
+    {
+      "id": "nara",
+      "triangles": 38278,
+      "stations": 3,
+      "acousticFaces": 3851,
+      "cells": 3,
+      "arrivals": 10
+    },
+    {
+      "id": "cordoba",
+      "triangles": 69236,
+      "stations": 3,
+      "acousticFaces": 13844,
+      "cells": 3,
+      "arrivals": 10
+    },
+    {
+      "id": "istanbul",
+      "triangles": 30286,
+      "stations": 3,
+      "acousticFaces": 2593,
+      "cells": 6,
+      "arrivals": 4
+    },
+    {
+      "id": "paris",
+      "triangles": 49746,
+      "stations": 3,
+      "acousticFaces": 2978,
+      "cells": 4,
+      "arrivals": 4
+    },
+    {
+      "id": "epidaurus",
+      "triangles": 17760,
+      "stations": 3,
+      "acousticFaces": 5436,
+      "cells": 3,
+      "arrivals": 2
+    }
+  ],
+  "axes": [],
+  "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "wave": [
+    0.9949703522715823,
+    53.56699801601913,
+    true
+  ],
+  "peak": 0.1167517900466919,
+  "decoded": [
+    1.2594848555427784,
+    1.2993170580828783,
+    1.2514231520398087,
+    1.2298269595975322,
+    1.25566751455421,
+    1.2650926100353945
+  ],
+  "optimized": [
+    0.24955891324658194,
+    1.7634752510061977,
+    1.778332302848351
+  ],
+  "glb": 2857592,
+  "growth": [
+    {
+      "second": 0.5,
+      "growth": 0.11081828963501668,
+      "reflected": 0.3680907714910033,
+      "feedback": 0.41384822527733084,
+      "dominantHz": 250,
+      "paths": 25,
+      "modeHz": 2.5162777887982006,
+      "recurrence": 0
+    },
+    {
+      "second": 1,
+      "growth": 0.12194034040677056,
+      "reflected": 0.3680522690556741,
+      "feedback": 0.6039693218329517,
+      "dominantHz": 250,
+      "paths": 25,
+      "modeHz": 2.515436188566228,
+      "recurrence": 0.999669077236522
+    },
+    {
+      "second": 1.5,
+      "growth": 0.1351051692573492,
+      "reflected": 0.3646017607728734,
+      "feedback": 0.6896514976891976,
+      "dominantHz": 125,
+      "paths": 25,
+      "modeHz": 2.5145718372261974,
+      "recurrence": 0.981822932420442
+    },
+    {
+      "second": 2,
+      "growth": 0.15061997021725063,
+      "reflected": 0.36861208671944734,
+      "feedback": 0.7277149374774662,
+      "dominantHz": 250,
+      "paths": 25,
+      "modeHz": 2.513549881793526,
+      "recurrence": 0.9985635300826452
+    }
+  ]
+}

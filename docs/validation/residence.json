@@ -1,0 +1,1492 @@
+{
+  "rome": {
+    "hz": 500,
+    "count": 2048,
+    "rows": [
+      {
+        "L": [
+          0,
+          1.2,
+          0
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.02872247,
+        "long": 1.04497863,
+        "repeat": 0.01043476,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 930,
+            "short": 1.02350509,
+            "long": 1.04002351,
+            "sem": 0.01304188,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 932,
+            "short": 1.03393985,
+            "long": 1.04993375,
+            "sem": 0.0128465,
+            "remaining": 9e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          6,
+          1.2,
+          -4
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.05765565,
+        "long": 1.07000997,
+        "repeat": 0.01042619,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 941,
+            "short": 1.05244255,
+            "long": 1.06484924,
+            "sem": 0.01130522,
+            "remaining": 8e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 936,
+            "short": 1.06286874,
+            "long": 1.0751707,
+            "sem": 0.01153712,
+            "remaining": 8e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          10,
+          1.2,
+          6
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.06795825,
+        "long": 1.08011248,
+        "repeat": 0.00771208,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 945,
+            "short": 1.07181428,
+            "long": 1.08400571,
+            "sem": 0.01154029,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 931,
+            "short": 1.06410221,
+            "long": 1.07621924,
+            "sem": 0.01130536,
+            "remaining": 9e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -13,
+          1.2,
+          1
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.03403655,
+        "long": 1.04625037,
+        "repeat": 0.01929596,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 925,
+            "short": 1.02438857,
+            "long": 1.03675379,
+            "sem": 0.01109956,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 922,
+            "short": 1.04368453,
+            "long": 1.05574694,
+            "sem": 0.01113314,
+            "remaining": 1e-7
+          }
+        ]
+      },
+      {
+        "L": [
+          -5,
+          1.2,
+          11
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.04508272,
+        "long": 1.05806677,
+        "repeat": 0.00614198,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 936,
+            "short": 1.04201173,
+            "long": 1.05538464,
+            "sem": 0.01207647,
+            "remaining": 8e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 933,
+            "short": 1.04815371,
+            "long": 1.06074891,
+            "sem": 0.01169366,
+            "remaining": 9e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          1,
+          1.2,
+          15
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 0.97976916,
+        "long": 0.99456029,
+        "repeat": 0.02798711,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 945,
+            "short": 0.96577561,
+            "long": 0.98121784,
+            "sem": 0.01397731,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 945,
+            "short": 0.99376272,
+            "long": 1.00790274,
+            "sem": 0.01306857,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -9.7,
+          1.2,
+          -15
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.05543796,
+        "long": 1.06708474,
+        "repeat": 0.00879303,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 934,
+            "short": 1.05104144,
+            "long": 1.06229936,
+            "sem": 0.01088573,
+            "remaining": 8e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 901,
+            "short": 1.05983448,
+            "long": 1.07187013,
+            "sem": 0.01054608,
+            "remaining": 1.2e-7
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.2,
+          -10.65
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.04358042,
+        "long": 1.05637659,
+        "repeat": 0.0080529,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 928,
+            "short": 1.03955397,
+            "long": 1.05271279,
+            "sem": 0.01162281,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 946,
+            "short": 1.04760687,
+            "long": 1.06004039,
+            "sem": 0.01150035,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          9.8,
+          1.2,
+          -15
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.03919796,
+        "long": 1.0505078,
+        "repeat": 0.01561736,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 920,
+            "short": 1.03138928,
+            "long": 1.04293475,
+            "sem": 0.01097384,
+            "remaining": 1e-7
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 941,
+            "short": 1.04700664,
+            "long": 1.05808085,
+            "sem": 0.01085541,
+            "remaining": 8e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -9.7,
+          1.2,
+          -7.5
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.07184541,
+        "long": 1.08343142,
+        "repeat": 0.00795945,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 915,
+            "short": 1.06786569,
+            "long": 1.0800455,
+            "sem": 0.01120865,
+            "remaining": 1e-7
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 933,
+            "short": 1.07582514,
+            "long": 1.08681734,
+            "sem": 0.01063689,
+            "remaining": 9e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          9.8,
+          1.2,
+          -7.5
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.06368767,
+        "long": 1.07540289,
+        "repeat": 0.01098542,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 917,
+            "short": 1.05819496,
+            "long": 1.07082446,
+            "sem": 0.01126376,
+            "remaining": 1e-7
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 911,
+            "short": 1.06918038,
+            "long": 1.07998132,
+            "sem": 0.0109473,
+            "remaining": 1.1e-7
+          }
+        ]
+      },
+      {
+        "L": [
+          -16.2,
+          1.2,
+          0
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.02222117,
+        "long": 1.03475288,
+        "repeat": 0.00772988,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 937,
+            "short": 1.01835623,
+            "long": 1.03113308,
+            "sem": 0.01128016,
+            "remaining": 8e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 949,
+            "short": 1.02608611,
+            "long": 1.03837268,
+            "sem": 0.01066302,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -9.7,
+          1.2,
+          0
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.05416611,
+        "long": 1.06641165,
+        "repeat": 0.01380332,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 924,
+            "short": 1.04726445,
+            "long": 1.05971199,
+            "sem": 0.01135,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 928,
+            "short": 1.06106778,
+            "long": 1.0731113,
+            "sem": 0.01133454,
+            "remaining": 9e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          9.8,
+          1.2,
+          0
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.0512104,
+        "long": 1.06443487,
+        "repeat": 0.01924973,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 926,
+            "short": 1.04158553,
+            "long": 1.0551986,
+            "sem": 0.0115902,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 922,
+            "short": 1.06083527,
+            "long": 1.07367115,
+            "sem": 0.01156057,
+            "remaining": 1e-7
+          }
+        ]
+      },
+      {
+        "L": [
+          16.2,
+          1.2,
+          0
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.03717619,
+        "long": 1.04762061,
+        "repeat": 0.00693737,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 937,
+            "short": 1.04064488,
+            "long": 1.05079047,
+            "sem": 0.01062319,
+            "remaining": 8e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 921,
+            "short": 1.0337075,
+            "long": 1.04445074,
+            "sem": 0.01099075,
+            "remaining": 1e-7
+          }
+        ]
+      },
+      {
+        "L": [
+          -9.7,
+          1.2,
+          7.5
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.05591559,
+        "long": 1.0687557,
+        "repeat": 0.02140101,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 922,
+            "short": 1.06661609,
+            "long": 1.07883971,
+            "sem": 0.01139018,
+            "remaining": 1e-7
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 924,
+            "short": 1.04521509,
+            "long": 1.0586717,
+            "sem": 0.01139267,
+            "remaining": 9e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          9.8,
+          1.2,
+          7.5
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.05608291,
+        "long": 1.06844128,
+        "repeat": 0.02511944,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 924,
+            "short": 1.04352319,
+            "long": 1.05655638,
+            "sem": 0.01181928,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 947,
+            "short": 1.06864263,
+            "long": 1.08032618,
+            "sem": 0.0113346,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -9.7,
+          1.2,
+          15
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.03966257,
+        "long": 1.05177993,
+        "repeat": 0.00854238,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 932,
+            "short": 1.03539137,
+            "long": 1.04808162,
+            "sem": 0.01173878,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 906,
+            "short": 1.04393376,
+            "long": 1.05547824,
+            "sem": 0.01100038,
+            "remaining": 1.1e-7
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.2,
+          10.65
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.01311952,
+        "long": 1.02698034,
+        "repeat": 0.02800663,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 922,
+            "short": 0.99911621,
+            "long": 1.01454181,
+            "sem": 0.01278473,
+            "remaining": 1e-7
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 945,
+            "short": 1.02712284,
+            "long": 1.03941888,
+            "sem": 0.01233621,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          9.8,
+          1.2,
+          15
+        ],
+        "zone": "Rotunda",
+        "diffuse": 0.77555055,
+        "short": 1.04607952,
+        "long": 1.05700217,
+        "repeat": 0.00460112,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 926,
+            "short": 1.04377897,
+            "long": 1.05442798,
+            "sem": 0.0108469,
+            "remaining": 9e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 933,
+            "short": 1.04838008,
+            "long": 1.05957635,
+            "sem": 0.01130179,
+            "remaining": 8e-8
+          }
+        ]
+      }
+    ],
+    "short": 1.04313041,
+    "long": 1.05564807,
+    "diffuse": 0.77555055,
+    "repeat": 0.01343986
+  },
+  "kanheri": {
+    "hz": 500,
+    "count": 2048,
+    "rows": [
+      {
+        "L": [
+          0,
+          1.5,
+          1
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.22162376,
+        "long": 0.22902555,
+        "repeat": 0.00202139,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 976,
+            "short": 0.22263445,
+            "long": 0.22999553,
+            "sem": 0.00268708,
+            "remaining": 5e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 944,
+            "short": 0.22061306,
+            "long": 0.22805557,
+            "sem": 0.00276781,
+            "remaining": 8e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.5,
+          5
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.21184687,
+        "long": 0.22009731,
+        "repeat": 0.00498216,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 955,
+            "short": 0.20935579,
+            "long": 0.21773237,
+            "sem": 0.00303743,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 965,
+            "short": 0.21433795,
+            "long": 0.22246226,
+            "sem": 0.00292455,
+            "remaining": 6e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.5,
+          9
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.19397846,
+        "long": 0.20304454,
+        "repeat": 0.00060111,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 975,
+            "short": 0.19427902,
+            "long": 0.20340173,
+            "sem": 0.00344239,
+            "remaining": 5e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 971,
+            "short": 0.1936779,
+            "long": 0.20268735,
+            "sem": 0.00343556,
+            "remaining": 5e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -5.27,
+          1.5,
+          1
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.21306905,
+        "long": 0.21937975,
+        "repeat": 0.00893869,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 954,
+            "short": 0.21753839,
+            "long": 0.22330279,
+            "sem": 0.00238855,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 951,
+            "short": 0.2085997,
+            "long": 0.21545672,
+            "sem": 0.00255372,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          5.27,
+          1.5,
+          1
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.21185234,
+        "long": 0.21859446,
+        "repeat": 0.00103019,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 950,
+            "short": 0.21236743,
+            "long": 0.21891836,
+            "sem": 0.00248808,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 955,
+            "short": 0.21133724,
+            "long": 0.21827055,
+            "sem": 0.00254608,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -5.27,
+          1.5,
+          7
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.19960372,
+        "long": 0.20703749,
+        "repeat": 0.00312543,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 967,
+            "short": 0.20116644,
+            "long": 0.20837471,
+            "sem": 0.00283702,
+            "remaining": 5e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 954,
+            "short": 0.198041,
+            "long": 0.20570027,
+            "sem": 0.00285214,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          5.27,
+          1.5,
+          7
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.20284812,
+        "long": 0.21021767,
+        "repeat": 0.00204918,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 956,
+            "short": 0.20387272,
+            "long": 0.21110216,
+            "sem": 0.00279293,
+            "remaining": 6e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 975,
+            "short": 0.20182353,
+            "long": 0.20933318,
+            "sem": 0.00283941,
+            "remaining": 5e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.5,
+          -10.12
+        ],
+        "zone": "Apse",
+        "diffuse": 0.21382921,
+        "short": 0.20358234,
+        "long": 0.20951511,
+        "repeat": 0.00198544,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 950,
+            "short": 0.20457506,
+            "long": 0.21050948,
+            "sem": 0.00228094,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 967,
+            "short": 0.20258962,
+            "long": 0.20852074,
+            "sem": 0.00231137,
+            "remaining": 5e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.2,
+          1
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.22387435,
+        "long": 0.23066429,
+        "repeat": 0.00300514,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 956,
+            "short": 0.22537692,
+            "long": 0.23184872,
+            "sem": 0.00263379,
+            "remaining": 6e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 965,
+            "short": 0.22237178,
+            "long": 0.22947986,
+            "sem": 0.00267965,
+            "remaining": 6e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.2,
+          5
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.2164333,
+        "long": 0.22394745,
+        "repeat": 0.00090388,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 946,
+            "short": 0.21688524,
+            "long": 0.22398085,
+            "sem": 0.00288077,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 979,
+            "short": 0.21598136,
+            "long": 0.22391405,
+            "sem": 0.00292758,
+            "remaining": 4e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.2,
+          9
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.1970717,
+        "long": 0.20583122,
+        "repeat": 0.00058389,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 964,
+            "short": 0.19677976,
+            "long": 0.20534548,
+            "sem": 0.0033477,
+            "remaining": 6e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 967,
+            "short": 0.19736364,
+            "long": 0.20631696,
+            "sem": 0.00345595,
+            "remaining": 5e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -5.27,
+          1.2,
+          1
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.21277794,
+        "long": 0.21926901,
+        "repeat": 0.00242634,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 954,
+            "short": 0.21399111,
+            "long": 0.22017708,
+            "sem": 0.002443,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 949,
+            "short": 0.21156478,
+            "long": 0.21836093,
+            "sem": 0.00255817,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          5.27,
+          1.2,
+          1
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.21424654,
+        "long": 0.22031281,
+        "repeat": 0.00087951,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 969,
+            "short": 0.2146863,
+            "long": 0.22075645,
+            "sem": 0.00244175,
+            "remaining": 5e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 952,
+            "short": 0.21380679,
+            "long": 0.21986918,
+            "sem": 0.00243145,
+            "remaining": 7e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          -5.27,
+          1.2,
+          7
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.20457862,
+        "long": 0.21161116,
+        "repeat": 0.00270629,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 953,
+            "short": 0.20593176,
+            "long": 0.2127309,
+            "sem": 0.00279885,
+            "remaining": 7e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 965,
+            "short": 0.20322547,
+            "long": 0.21049141,
+            "sem": 0.00280028,
+            "remaining": 6e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          5.27,
+          1.2,
+          7
+        ],
+        "zone": "Chaitya",
+        "diffuse": 0.22712036,
+        "short": 0.20246252,
+        "long": 0.20994482,
+        "repeat": 0.00497505,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 962,
+            "short": 0.19997499,
+            "long": 0.20771121,
+            "sem": 0.00288214,
+            "remaining": 6e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 965,
+            "short": 0.20495004,
+            "long": 0.21217843,
+            "sem": 0.00274805,
+            "remaining": 6e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.2,
+          -10.12
+        ],
+        "zone": "Apse",
+        "diffuse": 0.21382921,
+        "short": 0.20268419,
+        "long": 0.20854887,
+        "repeat": 0.00121737,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 964,
+            "short": 0.20329288,
+            "long": 0.20917028,
+            "sem": 0.00228822,
+            "remaining": 6e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 950,
+            "short": 0.20207551,
+            "long": 0.20792746,
+            "sem": 0.00225251,
+            "remaining": 7e-8
+          }
+        ]
+      }
+    ],
+    "short": 0.20828336,
+    "long": 0.21544009,
+    "diffuse": 0.22545897,
+    "repeat": 0.00258944
+  },
+  "karnak": {
+    "hz": 500,
+    "count": 2048,
+    "rows": [
+      {
+        "L": [
+          0,
+          1.5,
+          -4
+        ],
+        "zone": "High nave",
+        "diffuse": 0.25569605,
+        "short": 0.33074782,
+        "long": 0.35211919,
+        "repeat": 0.00283036,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 979,
+            "short": 0.32933264,
+            "long": 0.35041171,
+            "sem": 0.00588736,
+            "remaining": 4e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 970,
+            "short": 0.332163,
+            "long": 0.35382666,
+            "sem": 0.0057752,
+            "remaining": 5e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          32.3,
+          1.5,
+          2.8
+        ],
+        "zone": "South forest",
+        "diffuse": 0.33975483,
+        "short": 0.42184604,
+        "long": 0.42786089,
+        "repeat": 0.0055626,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 943,
+            "short": 0.41906474,
+            "long": 0.42463778,
+            "sem": 0.00285512,
+            "remaining": 8e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 939,
+            "short": 0.42462734,
+            "long": 0.43108401,
+            "sem": 0.00313095,
+            "remaining": 8e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.5,
+          24.2
+        ],
+        "zone": "High nave",
+        "diffuse": 0.25569605,
+        "short": 0.21673871,
+        "long": 0.23221316,
+        "repeat": 0.01537909,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 982,
+            "short": 0.20904917,
+            "long": 0.22541473,
+            "sem": 0.00670146,
+            "remaining": 4e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 989,
+            "short": 0.22442825,
+            "long": 0.2390116,
+            "sem": 0.00679112,
+            "remaining": 3e-8
+          }
+        ]
+      }
+    ],
+    "short": 0.32311086,
+    "long": 0.33739775,
+    "diffuse": 0.28371564,
+    "repeat": 0.00792402
+  },
+  "athens": {
+    "hz": 500,
+    "count": 2048,
+    "rows": [
+      {
+        "L": [
+          0,
+          1.5,
+          16
+        ],
+        "zone": "Cella",
+        "diffuse": 0.80646531,
+        "short": 0.78167444,
+        "long": 0.79206403,
+        "repeat": 0.00695407,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 1014,
+            "short": 0.77819741,
+            "long": 0.78869217,
+            "sem": 0.01095853,
+            "remaining": 3e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 1013,
+            "short": 0.78515148,
+            "long": 0.7954359,
+            "sem": 0.01095977,
+            "remaining": 4e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          11.7344,
+          1.5,
+          14
+        ],
+        "zone": "Peristyle",
+        "diffuse": 0.1716059,
+        "short": 0.07570679,
+        "long": 0.09398386,
+        "repeat": 0.00212983,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 1024,
+            "short": 0.0767717,
+            "long": 0.09440758,
+            "sem": 0.00331717,
+            "remaining": 0
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 1024,
+            "short": 0.07464188,
+            "long": 0.09356013,
+            "sem": 0.00296397,
+            "remaining": 0
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.5,
+          31
+        ],
+        "zone": "Peristyle",
+        "diffuse": 0.1716059,
+        "short": 0.1423251,
+        "long": 0.1624735,
+        "repeat": 0.00569563,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 1024,
+            "short": 0.14517292,
+            "long": 0.16572097,
+            "sem": 0.00768626,
+            "remaining": 0
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 1023,
+            "short": 0.13947728,
+            "long": 0.15922604,
+            "sem": 0.00686103,
+            "remaining": 1e-8
+          }
+        ]
+      }
+    ],
+    "short": 0.33323544,
+    "long": 0.34950713,
+    "diffuse": 0.38322571,
+    "repeat": 0.00492651
+  },
+  "nara": {
+    "hz": 500,
+    "count": 2048,
+    "rows": [
+      {
+        "L": [
+          10.78,
+          1.5,
+          10
+        ],
+        "zone": "Court",
+        "diffuse": 0.04134596,
+        "short": 0.04910538,
+        "long": 0.0928944,
+        "repeat": 0.00149313,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 1020,
+            "short": 0.04985195,
+            "long": 0.09337107,
+            "sem": 0.00193939,
+            "remaining": 0
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 1018,
+            "short": 0.04835882,
+            "long": 0.09241773,
+            "sem": 0.00198955,
+            "remaining": 1e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          10.78,
+          1.5,
+          2
+        ],
+        "zone": "Main hall",
+        "diffuse": 0.166645,
+        "short": 0.16578353,
+        "long": 0.17852867,
+        "repeat": 0.00022909,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 960,
+            "short": 0.16566898,
+            "long": 0.17823325,
+            "sem": 0.00217116,
+            "remaining": 6e-8
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 961,
+            "short": 0.16589807,
+            "long": 0.17882409,
+            "sem": 0.00218963,
+            "remaining": 6e-8
+          }
+        ]
+      },
+      {
+        "L": [
+          0,
+          1.5,
+          15.9
+        ],
+        "zone": "Court",
+        "diffuse": 0.04134596,
+        "short": 0.0534106,
+        "long": 0.10185087,
+        "repeat": 0.00568627,
+        "runs": [
+          {
+            "count": 1024,
+            "seed": 471,
+            "escapes": 1023,
+            "short": 0.05056746,
+            "long": 0.09936511,
+            "sem": 0.00165756,
+            "remaining": 0
+          },
+          {
+            "count": 1024,
+            "seed": 9871,
+            "escapes": 1022,
+            "short": 0.05625373,
+            "long": 0.10433662,
+            "sem": 0.00185523,
+            "remaining": 0
+          }
+        ]
+      }
+    ],
+    "short": 0.08943317,
+    "long": 0.12442464,
+    "diffuse": 0.0831123,
+    "repeat": 0.0024695
+  }
+}

@@ -1,0 +1,12 @@
+# Epidaurus independent decay check
+
+Before reading the ordinate values in Figure 5 of [Rees and James, Auditorium Acoustics 2023](https://www.adrianjamesacoustics.com/wp-content/uploads/2023/10/Rees-James-Auditorium-Acoustics-2023-How-did-Epidaurus-sound-when-it-was-full.pdf), freeze these predictions and choices in Git. This is a retrospective comparison. The article's text, Figure 4, and previously reported centre times are known. No balloon decay observation is an input to the predictor.
+
+* Use the unoccupied balloon source S1 in Figure 4. This source label is local to this paper. Estimate x = +6.7 m on the orchestra diameter, z = 0, height 1.5 m. Approximate polar receiver locations R1, R2 and R3 by (53 m, 0°), (53 m, +45°) and (35 m, +47°) at 1.2 m above the local tread. Use 20 °C, 50% RH and an omnidirectional source as assumptions. Separately show x = 5 m and heights of 0.8 and 1.5 m, changing one variable at a time. Do not select a better registration after scoring.
+* Predict with the RC6 adaptive footprint, four 16,384-ray launches. Also test transferring the Eindhoven central-source T20 map with the existing four-nearest inverse squared distance estimator. Apply the bounded late-energy redistribution to the simulated response. The transfer is a stress test outside the live calibration's allowed geometry.
+* Compare simulated and plotted **T30** in seconds, averaging the 500 and 1000 Hz octave results for each receiver. Average repetitions within each position and band if present. Report signed prediction minus observation and mean absolute error, all three receivers equally weighted. Note graphical precision and registration limitations. Exclude low frequencies because the authors identify low signal-to-noise ratios. Do not use T20 as a substitute observation, retune the solver or apply this correction automatically to other campaigns.
+* Run `node live/balloon-predict.mjs --check` to reproduce the frozen predictions.
+
+## Registration note after scoring
+
+The primary predeclared result remains x = 6.7 m. This was estimated from the drawing. The paper explicitly reports **5 m** in the paragraph below Figure 4. The 5 m sensitivity run was already frozen in the same commit (0074b0c). Use this run for the documented offset. Both results are in [the complete comparison](Bias.md). No prediction was recomputed with a chosen position or selected for its error. The source URL above now points to the authors’ copy.

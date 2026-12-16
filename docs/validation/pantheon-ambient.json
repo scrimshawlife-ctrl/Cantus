@@ -1,0 +1,106 @@
+[
+  {
+    "year": "2016",
+    "author": "bashrambali",
+    "page": "https://freesound.org/people/bashrambali/sounds/350250/",
+    "preview": "https://cdn.freesound.org/previews/350/350250_1420533-lq.mp3",
+    "sha256": "bf2c4580750158aa836de0b80b9888442eb7452cb4ac8707f0b68a53e3450f36",
+    "rate": 24000,
+    "channels": 2,
+    "seconds": 112.0,
+    "frames": 864,
+    "bands": [
+      {
+        "hz": 125,
+        "spreadDb": 5.95,
+        "maxContrastDb": 4.69,
+        "above35": 0
+      },
+      {
+        "hz": 250,
+        "spreadDb": 5.41,
+        "maxContrastDb": 9.34,
+        "above35": 0
+      },
+      {
+        "hz": 500,
+        "spreadDb": 7.34,
+        "maxContrastDb": 8.87,
+        "above35": 0
+      },
+      {
+        "hz": 1000,
+        "spreadDb": 7.58,
+        "maxContrastDb": 10.94,
+        "above35": 0
+      },
+      {
+        "hz": 2000,
+        "spreadDb": 7.5,
+        "maxContrastDb": 7.18,
+        "above35": 0
+      },
+      {
+        "hz": 4000,
+        "spreadDb": 7.06,
+        "maxContrastDb": 13.38,
+        "above35": 0
+      }
+    ],
+    "impulseReference": false,
+    "t20": null,
+    "t30": null
+  },
+  {
+    "year": "2026",
+    "author": "sambrewster",
+    "page": "https://freesound.org/people/sambrewster/sounds/846900/",
+    "preview": "https://cdn.freesound.org/previews/846/846900_1763922-lq.mp3",
+    "sha256": "d23d4ea7abf7b0ab384d42d1fe6d5ed3fd7877b7b112ddce5d3ebb39e92bac87",
+    "rate": 48000,
+    "channels": 1,
+    "seconds": 133.717,
+    "frames": 1037,
+    "bands": [
+      {
+        "hz": 125,
+        "spreadDb": 6.21,
+        "maxContrastDb": 7.01,
+        "above35": 0
+      },
+      {
+        "hz": 250,
+        "spreadDb": 4.85,
+        "maxContrastDb": 9.59,
+        "above35": 0
+      },
+      {
+        "hz": 500,
+        "spreadDb": 4.85,
+        "maxContrastDb": 9.17,
+        "above35": 0
+      },
+      {
+        "hz": 1000,
+        "spreadDb": 6.0,
+        "maxContrastDb": 17.28,
+        "above35": 0
+      },
+      {
+        "hz": 2000,
+        "spreadDb": 6.37,
+        "maxContrastDb": 16.32,
+        "above35": 0
+      },
+      {
+        "hz": 4000,
+        "spreadDb": 7.25,
+        "maxContrastDb": 17.45,
+        "above35": 0
+      }
+    ],
+    "impulseReference": false,
+    "t20": null,
+    "t30": null
+  }
+]

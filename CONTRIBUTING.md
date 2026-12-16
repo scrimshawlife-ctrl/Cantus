@@ -1,6 +1,10 @@
 # Contributing to Cantus
 
-Use a short branch from `main` and open a pull request. Explain what changed and how to reproduce it. For changes to the design rules, compare both styles with the same input, bay count and scale. Include the smallest visual or numeric evidence that shows the difference.
+Use a short branch from the target branch and open a pull request. Confirm the target contains the application version you plan to change. Explain what changed and how to reproduce it. For changes to the design rules, compare both styles with the same input, bay count and scale. Include the smallest visual or numeric evidence that shows the difference.
+
+## Offline application
+
+From a checkout with Node 22.13 or later, run `npm ci --ignore-scripts`, `npm test` and `npm run build`. The [developer guide](docs/Developer.md) covers the browser and coverage checks. Before changing a reader, controller or exporter, capture its current behavior with a small example. Put regression tests with their fix and keep structural changes in separate commits.
 
 ## Development setup
 
