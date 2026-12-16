@@ -10,9 +10,13 @@ import { withBrowser, until } from './tests/native-driver.mjs';
 import { inputs, verifyProject } from './tests/native-project.mjs';
 
 const browser = process.argv[2];
-const folder = await realpath(await mkdtemp(join(tmpdir(), 'Cantus-')));
 const output = resolve('reports/native', browser);
 await mkdir(output, { recursive: true });
+// SafariDriver has its own sandbox. Use real, project-local source documents
+// instead of another process's private Darwin temporary directory.
+const folder = await realpath(
+    await mkdtemp(join(browser === 'safari' ? output : tmpdir(), 'Cantus-')),
+);
 
 async function openPage(navigate) {
     const page = resolve('Cantus Live.html');
@@ -73,34 +77,7 @@ async function run({ execute, navigate, click, selectFile }) {
     async function upload(name, bytes, expected) {
         const file = join(folder, name);
         await writeFile(file, bytes);
-        try {
-            await selectFile('#cm-file', file);
-        } catch (error) {
-            if (
-                browser !== 'safari' ||
-                !/unsupported|not (?:currently )?(?:interactable|implemented|supported)|invalid argument|file (?:input|upload)/i.test(
-                    error.message,
-                )
-            )
-                throw error;
-            console.log('SafariDriver file input fallback', error.message.split('/value ').at(-1));
-            await execute(
-                `
-                const dt = new DataTransfer();
-                const data = Uint8Array.from(atob(arguments[1]), c=>c.charCodeAt(0));
-                const types = {pdf:'application/pdf', png:'image/png', wav:'audio/wav',
-                    json:'application/json', musicxml:'application/vnd.recordare.musicxml+xml',
-                    mxl:'application/vnd.recordare.musicxml'};
-                const type = types[arguments[0].split('.').pop()];
-                dt.items.add(new File([data.buffer], arguments[0], {type}));
-                const picker = document.querySelector('#cm-file');
-                picker.files = dt.files;
-                picker.dispatchEvent(new Event('change', {bubbles:true}));
-            `,
-                name,
-                Buffer.from(bytes).toString('base64'),
-            );
-        }
+        await selectFile('#cm-file', file);
         await until(async () => {
             const state = await execute(`return [
                 document.querySelector('#cm-label').textContent,
@@ -166,8 +143,8 @@ async function run({ execute, navigate, click, selectFile }) {
         return bytes;
     }
     const rows = [];
-    for (const [ext, kind, bytes, frequency] of inputs()) {
-        const name = 'calibration #1.' + ext;
+    async function check([ext, kind, bytes, frequency], prefix) {
+        const name = prefix + '.' + ext;
         console.log('Loading', ext);
         await upload(name, bytes, name);
         if (ext === 'pdf') {
@@ -212,15 +189,25 @@ async function run({ execute, navigate, click, selectFile }) {
             segments,
             extents: design.bounds.size,
         };
-        rows.push(row);
         console.log('Verified', JSON.stringify(row));
+        return row;
     }
+    const sources = inputs();
+    // Check normal Finder names separately from paths containing URL delimiters.
+    const plain = [];
+    if (browser === 'safari')
+        for (const source of sources) plain.push(await check(source, 'Calibration'));
+    for (const source of sources) rows.push(await check(source, 'calibration #1'));
+    if (plain.length) assert.deepEqual(plain, rows);
     assert.notDeepEqual(rows[0].extents, rows.at(-1).extents);
     assert.deepEqual(await execute('return testErrors'), []);
-    console.log('Matching on-disk ZIP downloads', diskCount, 'of 10');
+    const count = 2 * (plain.length + rows.length);
+    console.log('Matching on-disk ZIP downloads', diskCount, 'of', count);
     await writeFile(join(output, 'checks.json'), JSON.stringify(rows, null, 2));
     console.log(
-        'Verified five sources, ten project exports, GLB positions, SVG, DXF and JSON reload in',
+        'Verified five formats,',
+        count,
+        'project exports, GLB positions, SVG, DXF and JSON reload in',
         browser,
     );
 }

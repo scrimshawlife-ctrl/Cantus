@@ -23,9 +23,12 @@ export async function until(check, description, limit = 60000) {
 }
 
 export async function withBrowser(browser, folder, run) {
-    if (browser === 'chromium') {
+    if (browser === 'chromium' || browser === 'webkit') {
         const { launchOfflineBrowser } = await import('./offline-browser.mjs');
-        const app = await launchOfflineBrowser();
+        const app =
+            browser === 'webkit'
+                ? await (await import('playwright')).webkit.launch()
+                : await launchOfflineBrowser();
         try {
             const page = await app.newPage({ acceptDownloads: true });
             if (process.env.CANTUS_TEST_GL === 'broken') {
@@ -60,7 +63,8 @@ export async function withBrowser(browser, folder, run) {
         }
     }
     const safari = browser === 'safari';
-    if (!safari && browser !== 'firefox') throw Error('Choose safari or firefox.');
+    if (!safari && browser !== 'firefox')
+        throw Error('Choose safari, firefox, chromium or webkit.');
     const exe = safari ? '/usr/bin/safaridriver' : process.env.GECKODRIVER || 'geckodriver';
     const port = await freePort();
     const driver = spawn(exe, ['--port', String(port)], {
