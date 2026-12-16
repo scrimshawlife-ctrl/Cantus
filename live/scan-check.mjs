@@ -38,7 +38,8 @@ try {
         });
     const file = (name, mimeType, buffer) => ({ name, mimeType, buffer: Buffer.from(buffer) });
     const pdf = (...pages) => file('test.pdf', 'application/pdf', pdfTarget(pages));
-    const wait = () => p.waitForFunction(() => !cantus.studio.maker.busy, null, { timeout: 120000 });
+    const wait = () =>
+        p.waitForFunction(() => !cantus.studio.maker.busy, null, { timeout: 120000 });
     const upload = async (input) => {
         await picker.setInputFiles(input);
         await wait();
@@ -62,7 +63,12 @@ try {
                 ctx.putImageData(rgba, 0, 0);
                 return canvas.toDataURL(mime, 0.96);
             },
-            { pixels: Buffer.from(data.gray).toString('base64'), w: data.width, h: data.height, mime },
+            {
+                pixels: Buffer.from(data.gray).toString('base64'),
+                w: data.width,
+                h: data.height,
+                mime,
+            },
         );
         assert.ok(result.startsWith('data:' + mime + ';'));
         return file('staff.' + mime.slice(6), mime, Buffer.from(result.split(',')[1], 'base64'));
@@ -73,7 +79,25 @@ try {
         bitmap(chart, 'image/webp'),
         bitmap(blank, 'image/png'),
     ]);
+    // Simulate a browser that revokes the handle when the file picker is reset.
+    await picker.evaluate((input) => {
+        const read = File.prototype.arrayBuffer;
+        input.addEventListener(
+            'change',
+            () => {
+                const selected = input.files[0];
+                selected.arrayBuffer = async () => {
+                    await Promise.resolve();
+                    if (input.files[0] !== selected)
+                        throw Error('File selection released before read');
+                    return read.call(selected);
+                };
+            },
+            { capture: true, once: true },
+        );
+    });
     const a = await upload(pdf(blank, chart));
+    assert.equal(await picker.inputValue(), '');
     assert.ok(a.ready);
     assert.equal(a.drive.kind, 'Printed score', await status());
     assert.deepEqual(a.rows, [0, 1]);
@@ -274,7 +298,11 @@ try {
     await older.locator('#cm-file').setInputFiles(pdf(blank, chart));
     await older.waitForFunction(() => !cantus.studio.maker.busy);
     const restoredChart = await older.evaluate(() => cantus.studio.maker.drive);
-    assert.equal(restoredChart.kind, 'Printed score', await older.locator('#cm-status').innerText());
+    assert.equal(
+        restoredChart.kind,
+        'Printed score',
+        await older.locator('#cm-status').innerText(),
+    );
     assert.deepEqual(restoredChart.scan.skipped, [1]);
     assert.equal(restoredChart.entries[0].hz, 440);
     await older.close();

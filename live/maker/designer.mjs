@@ -99,7 +99,6 @@ export class Maker {
         el('file').onchange = async (e) => {
             const files = Array.from(e.target.files),
                 file = files[0];
-            e.target.value = '';
             if (!file) return;
             if (this.pending) this.rebuild();
             this.manual = null;
@@ -165,6 +164,8 @@ export class Maker {
                     !controller.signal.aborted,
                 );
             } finally {
+                // Keep file access alive through asynchronous reads. Reset for reselection.
+                e.target.value = '';
                 this.controller = null;
                 this.buttons('abort').hidden = true;
                 this.lock(false);
