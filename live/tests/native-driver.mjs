@@ -28,6 +28,11 @@ export async function withBrowser(browser, folder, run) {
         const app = await launchOfflineBrowser();
         try {
             const page = await app.newPage({ acceptDownloads: true });
+            if (process.env.CANTUS_TEST_GL === 'broken') {
+                await page.addInitScript(() => {
+                    WebGL2RenderingContext.prototype.getShaderPrecisionFormat = () => null;
+                });
+            }
             if (process.env.CANTUS_TEST_GL === 'none') {
                 await page.addInitScript(() => {
                     const context = HTMLCanvasElement.prototype.getContext;

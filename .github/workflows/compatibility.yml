@@ -88,6 +88,12 @@ jobs:
           npm ci --ignore-scripts
           npm run build
           npm test
+      - name: Check unavailable shader information with Chromium
+        if: runner.os == 'macOS'
+        env:
+          CANTUS_CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+          CANTUS_TEST_GL: broken
+        run: node live/native-flow.mjs chromium
       - name: Open the desktop app and run real Blender jobs
         shell: bash
         run: |

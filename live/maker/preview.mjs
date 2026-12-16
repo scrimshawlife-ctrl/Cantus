@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { materials } from '../atlas/catalog.mjs';
 import { limit } from './plate.mjs';
 import { SoftwarePreview } from './software-preview.mjs';
+import { graphicsContext } from '../webgl.mjs';
 
 export function renderField(canvas, r, p, rows, printing = false) {
     const box = canvas.getBoundingClientRect(),
@@ -71,13 +72,19 @@ export function renderField(canvas, r, p, rows, printing = false) {
 export class Preview {
     constructor(canvas) {
         const options = { alpha: true, antialias: true, preserveDrawingBuffer: true };
-        const context = canvas.getContext('webgl2', options);
+        const context = graphicsContext(canvas, options);
         if (context) {
             const renderer = (this.renderer = new T.WebGLRenderer({ canvas, context, ...options }));
             renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = T.PCFSoftShadowMap;
         } else {
+            // A canvas bound to a failed GL context cannot switch to 2D.
+            if (!canvas.getContext('2d')) {
+                const replacement = canvas.cloneNode(false);
+                canvas.replaceWith(replacement);
+                canvas = replacement;
+            }
             this.renderer = new SoftwarePreview(canvas);
         }
         this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 2000);

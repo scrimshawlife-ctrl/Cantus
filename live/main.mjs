@@ -12,6 +12,7 @@ import {
 } from './concert.mjs';
 import { AudioEngine, roomAcoustics } from './audio.mjs';
 import { Nave, MeshQueue, view } from './render.mjs';
+import { graphicsContext } from './webgl.mjs';
 import { meshHall } from './mesh.mjs';
 import { Studio } from './atlas/studio.mjs';
 import { Maker } from './maker/designer.mjs';
@@ -876,7 +877,7 @@ function animate(now) {
 }
 async function init() {
     if (
-        !canvas.getContext('webgl2', {
+        !graphicsContext(canvas, {
             alpha: false,
             antialias: false,
             powerPreference: 'high-performance',
