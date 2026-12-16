@@ -29,6 +29,8 @@ The PR review identified a large allocation risk from compressed files. Create n
 
 ## Open verification on Mac
 
+The [first native Mac run](docs/validation/Mac-native.md) used an Apple M4 with macOS 26.3.1, Safari 26.3.1, Chrome 159 and Blender 5.3.0. The Node, Python, Mac kit, Chrome import and Blender checks passed. `Start Cantus.command` now finds a Python with Tk behind Homebrew's default `python3`. Safari automation and the physical picker and Finder drag remain untested. Safari's **Allow remote automation** was off, and enabling it needs the machine owner. Hosted CI jobs are not starting because of an account billing or spending limit.
+
 The unresolved case is the direct Safari disk grant. Record the macOS and Safari versions and whether the machine is Intel or Apple Silicon. Open the designer with `sh "./Start Cantus Live.command"`. Test the picker with `Try/Scan.pdf` and a Finder drag with `Try/Score #1.png`. Check the displayed filename, review, model and downloaded ZIP. If access fails, test the same file through `sh "./Open File in Safari.command"` and compare the results. These launchers need Python 3.
 
 For engineering follow-up, keep the [Safari control and app checks](docs/validation/Direct-import.md) separate. A browser-created FileList cannot establish that Finder supplied a readable file. Check the latest PR and Actions results before assuming a hosted runner started. Do not upload user files for diagnostics.

@@ -46,7 +46,8 @@ Optional desktop workflow
 -------------------------
 
 For an editable Blender scene from a recording, use Python 3 with Tk and
-Blender. The tested versions are 5.3 on Apple Silicon and 4.5.18 LTS x64
+Blender. Homebrew Python needs brew install python-tk, or use the
+python.org installer. The tested versions are 5.3 on Apple Silicon and 4.5.18 LTS x64
 on Intel. Run sh "./Start Cantus.command" from this folder. Select the
 Blender application and a writable project folder. See Guide.html.
 
