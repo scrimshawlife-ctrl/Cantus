@@ -1,4 +1,6 @@
-# CPython 3.13 development wheels for Linux and macOS (x64/arm64) and Windows x64.
+# Development tools for CPython 3.13. The NumPy hashes cover every file PyPI
+# publishes for that release, and CI installs wheels only. The Ruff hashes cover
+# Linux and macOS (x64/arm64) and Windows x64.
 # The shipped application uses Blender's built-in NumPy and never invokes pip.
 numpy==2.5.5 \
     --hash=sha256:08f1b9abf1707fa89c125aaa17e78389c063fb20ce37a141b47821e996f4a1db \

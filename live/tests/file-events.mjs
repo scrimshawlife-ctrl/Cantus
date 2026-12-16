@@ -127,7 +127,9 @@ export async function checkBatch(execute, drop, browser) {
         console.log(
             'Matched scan',
             expected,
-            '; PNG within one gray level at',
+            '; PNG',
+            result.hashes[1].slice(0, 8),
+            'within one gray level at',
             result.changed,
             'of',
             result.sizes[0],

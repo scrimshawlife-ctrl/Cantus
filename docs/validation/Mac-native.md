@@ -72,6 +72,24 @@ Separate probes isolated the step:
 
 Cantus cannot request Safari's raw PNG samples through `createImageBitmap`, and the one-level shift did not change the batch summary. `checkBatch` in `live/tests/file-events.mjs` now still requires the exact hash for both pages in other engines. In Safari it requires the exact PDF hash, equal page sizes and a PNG within one gray level of the scan, and it prints how many values moved. If the `f65ad620…` variant recurs with a larger step, the check fails and reports the step.
 
+On the tree with the four dependency updates, one Safari `--file-list` run reported 264,157 changed values, still within one level. Its hash was not printed then. The log line now prints the first eight characters of the PNG hash. Two later runs printed `205d9533` at 386,989 values.
+
+## Dependency updates
+
+Pull requests 1, 3, 4 and 5 update NumPy to 2.5.5, Playwright to 1.66.0, Three.js to 0.187.0 and esbuild to 0.28.2. Before merging, all four and this branch were merged together in a scratch worktree and checked on this Mac. Pull request 5 conflicted with 3 on adjacent lines of `package.json` and `package-lock.json`. The resolution keeps both new versions, and `npm ci` accepted the lock.
+
+| Check on the combined tree | Result |
+| --- | --- |
+| Python 3.13 venv, `pip --require-hashes` | NumPy 2.5.5 installed. All 66 NumPy hashes match the files PyPI publishes for 2.5.5. |
+| `ruff check .`, `ruff format --check .`, `cantus.py --help`, 22 unittest tests | Passed. |
+| `tests/smoke_desktop.py` with python.org 3.14 and Tk 9.0 | Tk previews, Live path and Blender picker passed. |
+| `npm ci --ignore-scripts`, `npm test`, `npm run build` | 151 tests: 150 passed, the opt-in timing sample skipped. Build passed. |
+| `npm run verify:imports` with Chrome 159 | 13 same-mesh export packages, every import format, GLB and JSON passed with no external requests. |
+| `npm run verify:architecture` | Failed once while the Python checks ran at the same time. The assertion message was lost to a `tail` filter. It then passed four times in a row on a quiet machine. |
+| `native-flow.mjs safari` and `chromium`, `--file-list` and `--drop` | All four passed. Chrome matched both hashes. Safari matched the scan and kept the PNG within one level. |
+
+Three.js 0.187.0 bundles fflate 0.8.3, but the credits in the built page still named Three.js r180 and fflate 0.8.2. `live/build.mjs` now reads both versions from the installed package. With Three.js 0.180.0 the built page was byte-identical to before. With 0.187.0 it credits r187 and fflate 0.8.3.
+
 ## Still open on this Mac
 
 The human check is still open. Run `sh "./Start Cantus Live.command"` from the extracted kit, choose `Try/Scan.pdf` with the Safari picker, then drag `Try/Score #1.png` from Finder onto the designer. Check the displayed name, one A4 in **Review detected notes**, the model and the downloaded ZIP. If either fails, repeat with `sh "./Open File in Safari.command"` and record which operation failed. Do not upload user files for diagnostics.
