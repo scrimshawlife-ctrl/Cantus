@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { target, pdfTarget } from './tests/print-fixture.mjs';
+import { scannedPDF } from './tests/scanned-pdf.mjs';
 import { generate } from './maker/building.mjs';
 import { response } from './maker/plate.mjs';
 import { dxf, sections } from './maker/drawings.mjs';
@@ -79,6 +80,15 @@ try {
         bitmap(chart, 'image/webp'),
         bitmap(blank, 'image/png'),
     ]);
+    const scan = await upload(
+        file(
+            'scanned.pdf',
+            'application/pdf',
+            scannedPDF(target({ width: 947, height: 243, skew: 0.036 })),
+        ),
+    );
+    assert.deepEqual(scan.rows, [1]);
+    assert.equal(scan.drive.entries[0].hz, 440);
     // Simulate a browser that revokes the handle when the file picker is reset.
     await picker.evaluate((input) => {
         const read = File.prototype.arrayBuffer;

@@ -1,5 +1,5 @@
 import { spectrum } from './plate.mjs';
-import { timed } from './input.mjs';
+import { noteHz, timed } from './input.mjs';
 // Diatonic step at the middle line, with C0 as step zero.
 export const centers = { treble: 34, bass: 22, alto: 28, tenor: 26 };
 const sharpOrder = [3, 0, 4, 1, 5, 2, 6];
@@ -16,7 +16,7 @@ export function pitch(row, note, carried) {
     const midi = 12 * (octave + 1) + [0, 2, 4, 5, 7, 9, 11][i] + alter;
     return {
         name: 'CDEFGAB'[i] + (alter > 0 ? '♯' : alter < 0 ? '♭' : '') + octave,
-        hz: 440 * 2 ** ((midi - 69) / 12),
+        hz: noteHz(midi),
     };
 }
 export function readings(row) {

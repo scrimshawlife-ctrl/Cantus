@@ -27,7 +27,8 @@ export function demonstration() {
 export function timed(events, total) {
     const values = new Map();
     for (const { hz, start, end, power } of events) {
-        if (!Number.isFinite(hz) || hz < 10 || hz > 22000 || !(end > start) || !(power > 0)) continue;
+        if (!Number.isFinite(hz) || hz < 10 || hz > 22000 || !(end > start) || !(power > 0))
+            continue;
         if (!values.has(hz)) values.set(hz, Array(slots).fill(0));
         const frames = values.get(hz);
         for (let i = 0; i < slots; i++)
@@ -39,6 +40,19 @@ export function timed(events, total) {
                 );
     }
     return values;
+}
+// A4 = 440 Hz, 12-tone equal temperament. Round 440 * 2^((m-69)/12)
+// once to binary64, then shift by exact octaves. Browser pow implementations
+// differ by one ulp for some semitones, including E-flat 4.
+const octaveFour = [
+    261.6255653005986, 277.1826309768721, 293.6647679174076, 311.1269837220809, 329.6275569128699,
+    349.2282314330039, 369.9944227116344, 391.99543598174927, 415.3046975799451, 440,
+    466.1637615180899, 493.8833012561241,
+];
+export function noteHz(midi) {
+    if (!Number.isInteger(midi)) return 440 * 2 ** ((midi - 69) / 12);
+    const octave = Math.floor(midi / 12);
+    return octaveFour[midi - octave * 12] * 2 ** (octave - 5);
 }
 // MusicXML describes a performance only partially. Interpret the written
 // measures once, including backup/forward voices and transposing parts.
@@ -72,7 +86,8 @@ export function musicXML(text) {
                     const bpm =
                         Number(sound?.getAttribute('tempo')) ||
                         number(mark, 'per-minute') *
-                            ({ whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25 }[unit] || 1) *
+                            ({ whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25 }[unit] ||
+                                1) *
                             (child(mark, 'beat-unit-dot') ? 1.5 : 1);
                     if (bpm > 0 && Number.isFinite(bpm))
                         tempi.push({ index, beat: beat + number(el, 'offset') / div, bpm });
@@ -99,7 +114,7 @@ export function musicXML(text) {
                             index,
                             beat: prev,
                             d,
-                            hz: 440 * 2 ** ((midi - 69) / 12),
+                            hz: noteHz(midi),
                             power: level ** 2,
                         });
                     } else if (!child(el, 'rest')) skipped++;

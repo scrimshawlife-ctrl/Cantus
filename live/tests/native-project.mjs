@@ -7,7 +7,7 @@ import { sections, dxf, sheet, schedule } from '../maker/drawings.mjs';
 import { target, pdfTarget } from './print-fixture.mjs';
 
 // A single printed calibration mark and a mono measurement tone. No playback.
-function png({ width, height, gray }) {
+export function png({ width, height, gray }) {
     function chunk(tag, data) {
         const block = Buffer.alloc(data.length + 12);
         block.writeUInt32BE(data.length);

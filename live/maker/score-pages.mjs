@@ -1,4 +1,5 @@
 import { localBytes } from './local-file.mjs';
+import { fullPageImage, resampleRGB } from './scan-raster.mjs';
 
 const maxPages = 48;
 const maxBytes = 120 * 1024 * 1024;
@@ -107,10 +108,11 @@ async function pdfPages(file, consume, remaining, signal) {
     // browser-only globals when a PDF is selected. Both this entry point
     // and the worker use the compatibility build for browsers without
     // Map.getOrInsertComputed, including Playwright's Chromium 141.
-    const [{ getDocument, PDFWorker }, bytes] = await Promise.all([
+    const [pdfjs, bytes] = await Promise.all([
         import('pdfjs-dist/legacy/build/pdf.mjs'),
         localBytes(file),
     ]);
+    const { getDocument, PDFWorker, ImageKind } = pdfjs;
     const data = new Uint8Array(bytes);
     signal.throwIfAborted();
     const local = localWorker(PDF_BUNDLE);
@@ -152,6 +154,8 @@ async function pdfPages(file, consume, remaining, signal) {
             worker,
             useWasm: false,
             useWorkerFetch: false,
+            isImageDecoderSupported: false,
+            isOffscreenCanvasSupported: false,
             isEvalSupported: false,
             enableXfa: false,
             useSystemFonts: true,
@@ -167,14 +171,26 @@ async function pdfPages(file, consume, remaining, signal) {
             const unit = page.getViewport({ scale: 1 });
             const view = pageCanvas(unit.width, unit.height);
             try {
-                await waitFor(
-                    page.render({
-                        canvasContext: view.ctx,
-                        viewport: page.getViewport({ scale: view.scale }),
-                        annotationMode: 0,
-                        background: 'white',
-                    }).promise,
-                );
+                const ops = await waitFor(page.getOperatorList({ annotationMode: 0 }));
+                const id = fullPageImage(ops, unit, pdfjs);
+                let scan;
+                if (id) {
+                    const cache = id.startsWith('g_') ? page.commonObjs : page.objs;
+                    scan = await waitFor(new Promise((done, fail) => cache.get(id, done, fail)));
+                }
+                if (scan?.data && [ImageKind.RGB_24BPP, ImageKind.RGBA_32BPP].includes(scan.kind)) {
+                    const pixels = view.ctx.createImageData(view.canvas.width, view.canvas.height);
+                    view.ctx.putImageData(resampleRGB(scan, pixels), 0, 0);
+                } else {
+                    await waitFor(
+                        page.render({
+                            canvasContext: view.ctx,
+                            viewport: page.getViewport({ scale: view.scale }),
+                            annotationMode: 0,
+                            background: 'white',
+                        }).promise,
+                    );
+                }
                 await consume(view, n, pdf.numPages);
             } finally {
                 page.cleanup();
