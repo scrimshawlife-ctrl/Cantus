@@ -453,7 +453,8 @@ export class Studio {
     }
     frame(now, info, f) {
         if (!this.on) return;
-        if (info.running && this.c.mode === 'living' && info.tick - this.lastGrowth >= 15) {
+        const growing = info.running && this.c.mode === 'living';
+        if (growing && info.tick - this.lastGrowth >= 15) {
             this.lastGrowth = info.tick;
             const value = evolve(
                 this.c,
@@ -471,8 +472,21 @@ export class Studio {
         if (this.acousticChange && now - this.lastSolve > 86) this.solve();
         if (info.running && this.needsKernel && now - (this.kernelAt || 0) > 240 && !this.pending)
             this.audio();
+        // If a growth redraw stalled the next animation frame, give input a
+        // frame before painting the latest geometry. Never drop solver steps.
+        const lastDraw = this.lastGrowthDraw;
+        this.lastGrowthDraw = null;
+        if (growing && this.dirty && lastDraw != null && now - lastDraw > 250) {
+            this.reducedPreview = true;
+            return;
+        }
+        if (!growing && this.reducedPreview) {
+            this.reducedPreview = false;
+            this.dirty = true;
+        }
         if (this.dirty) {
-            this.art.draw(this.pose, this.lens, this.orbit);
+            this.art.draw(this.pose, this.lens, this.orbit, this.reducedPreview ? 0.5 : 1);
+            if (growing) this.lastGrowthDraw = now;
             this.dirty = false;
         }
     }

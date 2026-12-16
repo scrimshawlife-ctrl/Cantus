@@ -437,8 +437,18 @@ try {
     await p.waitForFunction(() => cantus.studio.state.steps >= 4);
     qa.growth = await p.evaluate(() => cantus.studio.state.log.slice(-4));
     assert(qa.growth.at(-1).growth > qa.growth[0].growth);
+    const size = () =>
+        p.evaluate(() => {
+            const target = cantus.studio.art.target;
+            return [target.width, target.height];
+        });
+    const growing = await size();
     await click('close');
     await click('toggle');
+    await p.waitForFunction(() => !cantus.running && !cantus.studio.reducedPreview);
+    const paused = await size();
+    assert.deepEqual(paused, [1366, 820]);
+    console.log('York preview pixels, growing and paused', growing, paused);
     await click('classic');
     await p.locator('#architecture').click();
     await p.locator('#aName').waitFor();

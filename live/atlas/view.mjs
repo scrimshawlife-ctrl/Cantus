@@ -88,12 +88,15 @@ function coat(name) {
     };
     return mat;
 }
-function release(group) {
+function release(group, nextBuffers) {
+    const retained = nextBuffers && new Map();
     for (const obj of group.children) {
         obj.geometry?.dispose();
-        obj.material?.dispose();
+        if (retained && Object.hasOwn(nextBuffers, obj.name)) retained.set(obj.name, obj.material);
+        else obj.material?.dispose();
     }
     group.clear();
+    return retained;
 }
 export class Gallery {
     constructor(renderer) {
@@ -159,7 +162,8 @@ export class Gallery {
         this.exposure = 1;
     }
     set(g) {
-        release(this.object);
+        // Retain shader programs only for finishes present in the next mesh.
+        const retained = release(this.object, g.buffers);
         this.g = g;
         this.triangles = 0;
         for (const [name, pos] of Object.entries(g.buffers)) {
@@ -167,7 +171,7 @@ export class Gallery {
             geo.setAttribute('position', new T.BufferAttribute(pos, 3));
             geo.computeVertexNormals();
             geo.computeBoundingSphere();
-            const mesh = new T.Mesh(geo, coat(name));
+            const mesh = new T.Mesh(geo, retained.get(name) ?? coat(name));
             mesh.name = name;
             this.triangles += pos.length / 9;
             mesh.castShadow = mesh.receiveShadow = true;
@@ -228,8 +232,8 @@ export class Gallery {
                 devicePixelRatio * quality,
                 Math.sqrt((2300000 * quality * quality) / (W * H)),
             ),
-            w = Math.round(W * d),
-            h = Math.round(H * d);
+            w = Math.max(1, Math.round(W * d)),
+            h = Math.max(1, Math.round(H * d));
         if (
             this.target.width !== w ||
             this.target.height !== h ||
