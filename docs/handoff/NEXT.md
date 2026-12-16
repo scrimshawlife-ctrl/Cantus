@@ -11,7 +11,7 @@ Updated 16 December 2026, when pull requests 1, 3, 4, 5 and 6 merged into `main`
 1. Check the first full run on `main`. The four dependency updates were checked only on the M4 Mac. Windows, Linux, the native Firefox jobs, the hosted Safari 27.2 jobs and the Blender job have not run with them.
 2. Confirm the Safari 27.2 native jobs pass `node live/native-flow.mjs safari --file-list` and `--drop` with the Safari-only one-level PNG allowance in `live/tests/file-events.mjs`. Record the PNG hash prefix and changed-value count each job prints. If the step exceeds one gray level, the check fails and prints the step. Investigate before widening it.
 3. On macOS 26, Safari's PNG page usually prints `205d9533` at 386,989 changed values. Two other variants appeared once each: `f65ad620…`, and an unprinted hash at 264,157 values. Both stayed within one level. Record the hash if either recurs.
-4. `npm run verify:architecture` failed once on the Mac while other checks ran at the same time, and the assertion message was lost. It passed four times on a quiet machine. If it fails again, keep the full log.
+4. `npm run verify:architecture` failed once on the Mac while other checks ran at the same time, and the assertion message was lost. It then passed 22 times, including under full CPU load and the same concurrent checks. If it fails again, keep the full log. The growth check now names its series. The [Mac report](../validation/Mac-native.md#architecture-suite-repeats) lists the margins of the two timing checks.
 
 ## Next for a person at the Mac
 

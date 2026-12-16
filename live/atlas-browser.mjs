@@ -478,7 +478,13 @@ try {
     await click('live');
     await p.waitForFunction(() => cantus.studio.state.steps >= 4);
     qa.growth = await p.evaluate(() => cantus.studio.state.log.slice(-4));
-    assert(qa.growth.at(-1).growth > qa.growth[0].growth);
+    // A step taken before playback reaches the analyser lowers growth. Report
+    // the series so a failure shows whether the first steps were silent.
+    const growthSeries = qa.growth.map((s) => +s.growth.toFixed(5));
+    assert(
+        qa.growth.at(-1).growth > qa.growth[0].growth,
+        'York growth did not rise over four steps: ' + JSON.stringify(growthSeries),
+    );
     const size = () =>
         p.evaluate(() => {
             const target = cantus.studio.art.target;
@@ -502,6 +508,7 @@ try {
     await click('toggle');
     await p.close();
     console.log('QA', qa.wave, qa.peak, qa.glb);
+    console.log('York growth over four steps', growthSeries);
     const pub = await setup(1366, 820, 'Cantus Live.html', true);
     assert.equal(await pub.evaluate(() => !!window.cantus), false);
     for (const [width, height] of [
