@@ -4,7 +4,7 @@
 
 **Linux, macOS and Windows** · Open **Cantus Live.html** from the extracted release in a current desktop browser with JavaScript. Firefox opens this file directly, even offline. If you cloned the source, [build the HTML first](docs/Developer.md#build-the-local-document). For an editable Blender scene from a recording, see the [classic desktop setup](#classic-desktop-setup).
 
-**Safari on Mac** · With Python 3 installed, open **Start Cantus Live.command** or run `sh "./Start Cantus Live.command"` in the extracted folder. This opens the same document at a private address on your computer. The launcher sends only the application and immediately closes. Run the launcher again to reopen or refresh. Your scores and recordings stay in the browser. If Safari restricts a local file, open the HTML in Firefox.
+**Safari on Mac** · Install Python 3. In the extracted folder, run `sh "./Open File in Safari.command"`. Select one score, image, recording or saved design when Finder asks. It opens directly in Create. Run the command again to choose a different file. For the library, use `sh "./Start Cantus Live.command"`. The launcher sends the app and any file you selected once to Safari over your computer's loopback connection. It closes after loading. The normal Safari file picker failed under automation. For direct browser selection or multiple images, open the HTML in Firefox.
 
 **Without WebGL 2** · Select **Create a building**. The CPU preview supports orbit, zoom, cutaway and the full project download. The library walk-throughs require WebGL 2.
 

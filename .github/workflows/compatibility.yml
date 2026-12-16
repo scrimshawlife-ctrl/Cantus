@@ -2,7 +2,7 @@ name: Native compatibility
 
 on:
   push:
-    branches: ["test/platforms-*"]
+    branches: ["test/platforms-*", "test/safari-launch-*"]
   workflow_dispatch:
 
 permissions:
@@ -43,7 +43,14 @@ jobs:
         run: |
           /usr/bin/safaridriver --version
           sudo /usr/bin/safaridriver --enable
-          node live/native-flow.mjs safari
+          case "$GITHUB_REF_NAME" in
+            test/safari-launch-*)
+              test -x "Open File in Safari.command"
+              sh -n "Open File in Safari.command"
+              echo "Open a selected document through the Finder launcher"
+              node live/native-flow.mjs safari --selected ;;
+            *) node live/native-flow.mjs safari ;;
+          esac
       - name: Run installed Firefox with Mozilla WebDriver
         if: matrix.browser == 'firefox'
         shell: bash

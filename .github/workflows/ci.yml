@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "test/platforms-*"]
+    branches: [main, "test/platforms-*", "test/safari-launch-*"]
   pull_request:
   workflow_dispatch:
 
@@ -116,7 +116,7 @@ jobs:
 
   render:
     name: Blender 5.3 (${{ matrix.os }})
-    if: startsWith(github.ref, 'refs/heads/test/platforms-') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/heads/test/platforms-') || startsWith(github.ref, 'refs/heads/test/safari-launch-') || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
