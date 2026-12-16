@@ -62,6 +62,18 @@ const makeNoise = () => {
     return { name: 'test-response.wav', mimeType: 'audio/wav', buffer: d };
 };
 try {
+    const unsupported = await browser.newPage();
+    await unsupported.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+            return kind === 'webgl2' ? null : get.call(this, kind, ...args);
+        };
+    });
+    await unsupported.goto(pathToFileURL(path.resolve('Cantus Live.html')).href);
+    const advice = await unsupported.locator('#loading small').innerText();
+    assert.match(advice, /WebGL 2/);
+    assert.doesNotMatch(advice, /\.cmd\b/);
+    await unsupported.close();
     const p = await setup(1366, 820, 'Cantus.qa.html');
     const click = (action) =>
             p

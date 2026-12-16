@@ -867,7 +867,7 @@ async function init() {
         })
     )
         throw Error(
-            'WebGL 2 is unavailable. Enable graphics acceleration or use the desktop Blender workflow in Start Cantus.cmd.',
+            'WebGL 2 is unavailable. Enable graphics acceleration or open this file in another browser. For the desktop Blender workflow, see Guide.html in the Cantus folder.',
         );
     view3d = new Nave(canvas);
     studio = new Studio(view3d.renderer, {
