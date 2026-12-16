@@ -54,15 +54,17 @@ export async function deliver(execute, files, drop) {
     );
 }
 
-export async function checkBatch(execute, drop) {
+export async function checkBatch(execute, drop, browser) {
     // Compare the bytes actually sent to the notation reader. Keep the
     // release bundle unmodified and remove the observer after this import.
     await execute(`
         window.hashes=[];
+        window.grays=[];
         window.originalPost=Worker.prototype.postMessage;
         Worker.prototype.postMessage=function(data,...rest) {
             if (data?.gray instanceof Uint8Array) {
                 const index=hashes.push(null)-1;
+                grays[index]=data.gray.slice();
                 crypto.subtle.digest('SHA-256',data.gray).then(hash=>{
                     hashes[index]=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
                 });
@@ -85,11 +87,21 @@ export async function checkBatch(execute, drop) {
             () =>
                 execute(`
             if (document.querySelector('[data-cm="all"]').disabled) return null;
+            const [scan,image]=grays;
+            let changed=0,largest=0;
+            for (let i=0;image && i<image.length;i++) {
+                const step=Math.abs(scan[i]-image[i]);
+                if (step) changed++;
+                if (step>largest) largest=step;
+            }
             return {
                 name:document.querySelector('#cm-label').textContent,
                 summary:document.querySelector('#cm-info').textContent,
                 status:document.querySelector('#cm-status').textContent,
-                hashes
+                hashes,
+                sizes:grays.map(g=>g.length),
+                changed,
+                largest
             };
         `),
             'PDF and image batch',
@@ -97,11 +109,34 @@ export async function checkBatch(execute, drop) {
         assert.equal(result.name, name + ' + 1', result.status);
         assert.match(result.summary, /^2 notes · 2 staves · 2 pages\./);
         const expected = 'b8f2d3f8e261b29060a6f1e6c68e856f45c5a2a93b58931ce23fa737a00e5906';
-        assert.deepEqual(result.hashes, [expected, expected]);
-        console.log('Matched scan and PNG', expected, result.summary);
+        if (browser !== 'safari') {
+            assert.deepEqual(result.hashes, [expected, expected]);
+            console.log('Matched scan and PNG', expected, result.summary);
+            return;
+        }
+        // Safari 26.3.1 color-manages an untagged grayscale PNG while decoding
+        // it, even with colorSpaceConversion: 'none'. The scan must still match
+        // exactly. The PNG copy may differ from it by at most one gray level.
+        assert.equal(result.hashes[0], expected, 'Scanned PDF page');
+        assert.equal(result.sizes.length, 2);
+        assert.equal(result.sizes[1], result.sizes[0], 'PNG and scan sizes');
+        assert.ok(
+            result.largest <= 1,
+            'PNG differs from the scan by ' + result.largest + ' gray levels',
+        );
+        console.log(
+            'Matched scan',
+            expected,
+            '; PNG within one gray level at',
+            result.changed,
+            'of',
+            result.sizes[0],
+            'pixels;',
+            result.summary,
+        );
     } finally {
         await execute(
-            'Worker.prototype.postMessage=originalPost;delete window.originalPost;delete window.hashes',
+            'Worker.prototype.postMessage=originalPost;delete window.originalPost;delete window.hashes;delete window.grays',
         );
     }
 }

@@ -102,7 +102,7 @@ async function run({ execute, navigate, click, selectFile }) {
     `);
     }
     if (!selected) await start();
-    if (events) await checkBatch(execute, drop);
+    if (events) await checkBatch(execute, drop, browser);
     async function upload(name, bytes, expected) {
         const file = join(folder, name);
         await writeFile(file, bytes);

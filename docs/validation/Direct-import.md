@@ -1,6 +1,6 @@
 # Direct file import and score recognition
 
-The five published scores now produce identical musical inputs, GLBs, SVGs, three DXF views, column schedules and plate CSVs across the three Windows test engines. Native Safari still has an open verification issue. Its automated file selection returned a file size but no readable contents, even on a page containing only a file picker. The two final hosted runs stopped before checkout. Neither tested the new release on a Mac. The [native Mac run](Mac-native.md) on macOS 26.3.1 later covered Chrome, the kit and Blender, but not Safari.
+The five published scores now produce identical musical inputs, GLBs, SVGs, three DXF views, column schedules and plate CSVs across the three Windows test engines. Native Safari still has an open verification issue. Its automated file selection returned a file size but no readable contents, even on a page containing only a file picker. The two final hosted runs stopped before checkout. Neither tested the new release on a Mac. The [native Mac run](Mac-native.md) on macOS 26.3.1 later covered Chrome, the kit, Blender and Safari 26.3.1 automation. The SafariDriver disk path was still unreadable there, while the launcher route, FileList and drop flows passed.
 
 ## Using the Mac package
 

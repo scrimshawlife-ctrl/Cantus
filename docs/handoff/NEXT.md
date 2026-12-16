@@ -5,18 +5,11 @@ Updated 16 December 2026 on `mac/native-verification`. Evidence: [native Mac run
 ## Needs the owner
 
 1. Hosted CI is not starting. Every job since pull request 2 was refused for an account payment or spending limit. Fix it under GitHub **Settings → Billing and plans**, then rerun CI on the open pull request.
-2. Safari automation is off on the M4 Mac. To allow it, run `sudo safaridriver --enable` or tick **Allow remote automation** under Safari **Settings → Developer**.
 
-## Next for an agent once Safari automation is on
+## Next for an agent once hosted CI runs
 
-On the M4 Mac from this branch, after `npm ci --ignore-scripts` and `npm run build`, run each command separately and add the results to `docs/validation/Mac-native.md`.
-
-~~~sh
-node live/safari-access.mjs
-node live/native-flow.mjs safari --selected
-node live/native-flow.mjs safari --file-list
-node live/native-flow.mjs safari --drop
-~~~
+1. Confirm the Safari 27.2 native jobs pass `node live/native-flow.mjs safari --file-list` and `--drop` with the Safari-only one-level PNG allowance in `live/tests/file-events.mjs`. Record the changed-value count each job prints. If the step exceeds one gray level, the check fails and prints the step. Investigate before widening it.
+2. If the `f65ad620…` PNG variant seen once on macOS 26 recurs, capture its step size with the method in the Mac report.
 
 ## Next for a person at the Mac
 

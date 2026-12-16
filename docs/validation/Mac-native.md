@@ -35,15 +35,43 @@ The first `verify:imports` run stopped in `maker-check.mjs` after the 12-second 
 
 The launcher now tries `python3`, then `python3.15` down to `python3.10` on `PATH`, then the python.org framework at `/Library/Frameworks/Python.framework/Versions/Current/bin/python3`. It uses the first one that imports `tkinter`. The error now names `brew install python-tk` and the python.org installer. On this Mac it opened the desktop window with Python 3.12. Linux behaviour is unchanged when `python3` has Tk. `live/tests/launcher.test.mjs` covers the fallback with stub interpreters.
 
+## Safari automation
+
+At first SafariDriver refused the session: "You must enable 'Allow remote automation' in the Developer section of Safari Settings to control Safari via WebDriver." The owner then turned the setting on in Safari.
+
+After that, every attempt to open a session from the agent's shell timed out after 30 seconds with "Finding or launching a compatible local Safari and waiting for its RWIApplication to appear and become ready." Safari never started. The system log showed the WebDriver service choosing the system Safari and then waiting. In the same seconds, `webinspectord` was refused LaunchServices lookups with "Sandbox restriction". When Safari was already open (`open -g -a Safari`), a session opened in 4 seconds. Each command below ran with Safari open first. This may be specific to how the agent's processes were started, since hosted runners launched Safari themselves. If a local session times out this way, open Safari and run the command again.
+
+`node live/safari-access.mjs` checked the project folder only, which is its local default. It matched the hosted macOS 15.8.3 runs on Safari 27.2:
+
+| Selection method | Safari 26.3.1 on this Mac |
+| --- | --- |
+| In-memory File | All five readers returned `Cantus file check`. |
+| FileList populated through DataTransfer | All five readers returned `Cantus file check`. |
+| SafariDriver disk path, `ordinary.pdf` | Correct 17-byte size. Blob text, FileReader and worker FileReaderSync returned `NotReadableError`. Blob fetch and Response returned `TypeError`. |
+| `space #1.pdf`, literal and encoded path | SafariDriver rejected both. |
+
+So the automated disk path still produces a File that Safari will not read, on macOS 26 as on macOS 15.
+
+The app flows ran against `Cantus Live.html` built from this branch. Outside hosted runners the script checks each project ZIP in memory rather than in `~/Downloads`, so "0 of 10 on-disk" is expected here.
+
+| Command | Result |
+| --- | --- |
+| `node live/native-flow.mjs safari --selected` | Passed in 105 s. PDF, PNG, MusicXML, MXL and PCM WAV, each named `calibration #1`, opened through the single-response loopback route that `Open File in Safari.command` uses. All five projects verified, with 10 exports, GLB positions, SVG, DXF and JSON reload. |
+| `node live/native-flow.mjs safari --file-list` | First run failed in the PDF and PNG batch check, before the five formats. After the `checkBatch` change below it passed twice, in 14 and 16 s, covering the batch and all five formats with 10 exports, GLB positions, SVG, DXF and JSON reload. |
+| `node live/native-flow.mjs safari --drop` | First run failed at the same assertion. After the change it passed twice, in 15 s each, with the same coverage. |
+
+### PNG pixels in Safari
+
+The batch check delivers one scanned page twice, as a PDF and as an 8-bit grayscale PNG, and hashes the gray image each copy sends to the notation reader. The test expects `b8f2d3f8…` for both copies. Chrome 159 on this Mac produced it for both, through `--file-list` and `--drop`. Safari produced `b8f2d3f8…` for the PDF and a different hash for the PNG. The batch summary still read `2 notes · 2 staves · 2 pages`.
+
+Separate probes isolated the step:
+
+- Decoding the PNG with `createImageBitmap` and reading it from a canvas changed 41,198 of 230,121 pixels by up to 2 levels, mostly pure black and white. The result was identical across sessions. `colorSpaceConversion: 'none'` and `'default'` gave the same pixels. This points to Safari color-managing the untagged grayscale image.
+- A `putImageData` and `getImageData` round trip through an opaque canvas was exact.
+- In the app, the PNG page reached the reader as `205d9533…` in 8 of 9 sessions, with 386,989 of 927,200 values differing from the PDF page by exactly 1 level. One `--file-list` run produced `f65ad620…`, and its size of difference was not captured. The four passing runs after the change each reported the same 386,989 values.
+
+Cantus cannot request Safari's raw PNG samples through `createImageBitmap`, and the one-level shift did not change the batch summary. `checkBatch` in `live/tests/file-events.mjs` now still requires the exact hash for both pages in other engines. In Safari it requires the exact PDF hash, equal page sizes and a PNG within one gray level of the scan, and it prints how many values moved. If the `f65ad620…` variant recurs with a larger step, the check fails and reports the step.
+
 ## Still open on this Mac
 
-Safari automation did not run. SafariDriver refused the session: "You must enable 'Allow remote automation' in the Developer section of Safari Settings to control Safari via WebDriver." Turning that on is a Safari security setting, and `safaridriver --enable` needs an administrator password. Neither was changed in this run. Once it is enabled, run each of these separately.
-
-~~~sh
-node live/safari-access.mjs
-node live/native-flow.mjs safari --selected
-node live/native-flow.mjs safari --file-list
-node live/native-flow.mjs safari --drop
-~~~
-
-The human check is also still open. Run `sh "./Start Cantus Live.command"` from the extracted kit, choose `Try/Scan.pdf` with the Safari picker, then drag `Try/Score #1.png` from Finder onto the designer. Check the displayed name, one A4 in **Review detected notes**, the model and the downloaded ZIP. If either fails, repeat with `sh "./Open File in Safari.command"` and record which operation failed. Do not upload user files for diagnostics.
+The human check is still open. Run `sh "./Start Cantus Live.command"` from the extracted kit, choose `Try/Scan.pdf` with the Safari picker, then drag `Try/Score #1.png` from Finder onto the designer. Check the displayed name, one A4 in **Review detected notes**, the model and the downloaded ZIP. If either fails, repeat with `sh "./Open File in Safari.command"` and record which operation failed. Do not upload user files for diagnostics.
