@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node live/build.mjs",
+    "package:mac": "npm run build && node live/mac-kit.mjs",
     "test": "node --test live/tests/*.test.mjs",
     "bench": "node live/bench.mjs",
     "verify:imports": "node live/build.mjs --qa && node live/maker-check.mjs && node live/scan-check.mjs",
