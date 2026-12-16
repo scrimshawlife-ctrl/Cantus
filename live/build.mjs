@@ -58,18 +58,32 @@ async function notices() {
         docs.join('\n')
     ).replaceAll('--', '- -');
 }
-const [worker, template, css, license, atlas, atelier, maker, pdf, reader, noticesText] =
+// Credit the Three.js and fflate copies that are bundled, read from the
+// installed package, so a dependency update cannot leave the credits stale.
+const threeRoot = resolve(dirname(require.resolve('three')), '..');
+async function bundledVersions() {
+    const [pkg, fflate] = await Promise.all([
+        readFile(resolve(threeRoot, 'package.json'), 'utf8'),
+        readFile(resolve(threeRoot, 'examples/jsm/libs/fflate.module.js'), 'utf8'),
+    ]);
+    const three = /^0\.(\d+)\.\d+$/.exec(JSON.parse(pkg).version)?.[1];
+    const deflate = /^version (\d+\.\d+\.\d+)$/m.exec(fflate.slice(0, 400))?.[1];
+    if (!three || !deflate) throw Error('Unreadable Three.js or fflate version');
+    return { three: 'r' + three, fflate: deflate };
+}
+const [worker, template, css, license, atlas, atelier, maker, pdf, reader, noticesText, versions] =
     await Promise.all([
         build({ ...options, entryPoints: ['live/worker.mjs'] }),
         readFile('live/layout.html', 'utf8'),
         readFile('live/style.css', 'utf8'),
-        readFile(resolve(dirname(require.resolve('three')), '../LICENSE'), 'utf8'),
+        readFile(resolve(threeRoot, 'LICENSE'), 'utf8'),
         build({ ...options, entryPoints: ['live/atlas/jobs.mjs'] }),
         readFile('live/atlas/studio.css', 'utf8'),
         readFile('live/maker/designer.css', 'utf8'),
         pdfBundle(),
         build({ ...options, entryPoints: ['live/maker/reader.mjs'] }),
         notices(),
+        bundledVersions(),
     ]);
 const js = (
     await build({
@@ -93,9 +107,13 @@ const html = template
     .replace(
         '<!--CREDITS-->',
         () =>
-            '<!-- Three.js r180\n' +
+            '<!-- Three.js ' +
+            versions.three +
+            '\n' +
             license +
-            '\nfflate 0.8.2\n' +
+            '\nfflate ' +
+            versions.fflate +
+            '\n' +
             license.replace(/Copyright[^\n]+/, 'Copyright (c) 2023 Arjun Barrett') +
             '\n' +
             noticesText +

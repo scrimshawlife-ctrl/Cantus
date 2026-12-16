@@ -75,7 +75,7 @@ On both rendering hosts CI checks the downloaded [Blender archive](https://downl
 
 ## Reproduction
 
-Follow [Contributing](../../CONTRIBUTING.md) to install the pinned test tools. Their macOS and Linux hashes come from [NumPy 2.3.4](https://pypi.org/project/numpy/2.3.4/#files) and [Ruff 0.17.7](https://pypi.org/project/ruff/0.17.7/#files). In the source folder use the following commands after setting [the browser path](../Developer.md#reproduce-graphics-and-audio-tests).
+Follow [Contributing](../../CONTRIBUTING.md) to install the pinned test tools. Their hashes come from [NumPy 2.5.5](https://pypi.org/project/numpy/2.5.5/#files) and [Ruff 0.17.7](https://pypi.org/project/ruff/0.17.7/#files). In the source folder use the following commands after setting [the browser path](../Developer.md#reproduce-graphics-and-audio-tests).
 
 ~~~sh
 npm ci --ignore-scripts
