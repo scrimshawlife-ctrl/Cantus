@@ -93,11 +93,16 @@ jobs:
         run: |
           test -x "Start Cantus.command"
           sh -n "Start Cantus.command"
+          test -x "Start Cantus Live.command"
+          sh -n "Start Cantus Live.command"
           if [[ "$RUNNER_OS" == Linux ]]; then
             xvfb-run -a python tests/smoke_desktop.py
             sudo apt-get update
-            sudo apt-get install -y blender
+            # The distro Blender embeds system Python, separate from setup-python.
+            sudo apt-get install -y blender python3-numpy
             blender --version
+            blender -b --factory-startup --disable-autoexec --offline-mode --python-exit-code 1 \
+              --python-expr "import bpy, sys, importlib.util as util; print('Blender runtime', sys.path, bpy.app.build_options, util.find_spec('numpy'), util.find_spec('aud'))"
             python tests/smoke_blender.py
           else
             python tests/smoke_desktop.py
