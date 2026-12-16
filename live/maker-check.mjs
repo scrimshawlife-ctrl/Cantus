@@ -1,7 +1,5 @@
-import { chromium } from 'playwright';
+import { launchOfflineBrowser, openInstrument } from './tests/offline-browser.mjs';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { zipSync, unzipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
 import { generate, families } from './maker/building.mjs';
@@ -9,10 +7,7 @@ import { response } from './maker/plate.mjs';
 import { sections, dxf } from './maker/drawings.mjs';
 const dir = 'reports/creator';
 await mkdir(dir, { recursive: true });
-const b = await chromium.launch({
-    executablePath: process.env.CANTUS_CHROME || undefined,
-    args: ['--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-networking'],
-});
+const b = await launchOfflineBrowser();
 const errors = [],
     checks = [];
 try {
@@ -22,7 +17,7 @@ try {
     p.on('request', (r) => {
         if (/^https?:/.test(r.url())) errors.push('External ' + r.url());
     });
-    await p.goto(pathToFileURL(path.resolve('Cantus.qa.html')).href);
+    await openInstrument(p);
     await p.locator('[data-do="create"]').first().click();
     const button = (a) => p.locator('[data-cm="' + a + '"]');
     const click = (a) => button(a).click();

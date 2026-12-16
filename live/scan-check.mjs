@@ -1,8 +1,7 @@
 import { comparePage } from './tests/print-reference.mjs';
-import { chromium } from 'playwright';
+import { launchOfflineBrowser, openInstrument } from './tests/offline-browser.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { target, pdfTarget } from './tests/print-fixture.mjs';
@@ -10,10 +9,7 @@ import { generate } from './maker/building.mjs';
 import { response } from './maker/plate.mjs';
 import { dxf, sections } from './maker/drawings.mjs';
 
-const b = await chromium.launch({
-    executablePath: process.env.CANTUS_CHROME || undefined,
-    args: ['--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-networking'],
-});
+const b = await launchOfflineBrowser();
 const errors = [];
 try {
     const p = await b.newPage({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
@@ -23,7 +19,7 @@ try {
         if (/^https?:/.test(r.url())) errors.push('External ' + r.url());
     });
     await p.context().setOffline(true);
-    await p.goto(pathToFileURL(path.resolve('Cantus.qa.html')).href);
+    await openInstrument(p);
     await p.locator('[data-do=create]').first().click();
     const button = (name) => p.locator('[data-cm=' + name + ']');
     const editor = (name) => p.locator('#cs-' + name);
@@ -270,7 +266,7 @@ try {
             delete prototype.getOrInsertComputed;
         }
     });
-    await older.goto(pathToFileURL(path.resolve('Cantus.qa.html')).href);
+    await openInstrument(older);
     await older.locator('[data-do=create]').first().click();
     await older.locator('#cm-file').setInputFiles(pdf(blank, chart));
     await older.waitForFunction(() => !cantus.studio.maker.busy);

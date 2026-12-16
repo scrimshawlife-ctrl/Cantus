@@ -1,4 +1,4 @@
-import { chromium } from 'playwright';
+import { launchOfflineBrowser, openInstrument } from './tests/offline-browser.mjs';
 import { createRequire } from 'node:module';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -8,10 +8,7 @@ import finite from '../docs/validation/finite.json' with { type: 'json' };
 import combined from '../docs/validation/ensemble.json' with { type: 'json' };
 import { surveys } from './atlas/surveys.mjs';
 import { places } from './atlas/catalog.mjs';
-const browser = await chromium.launch({
-    executablePath: process.env.CANTUS_CHROME || undefined,
-    args: ['--mute-audio', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-networking'],
-});
+const browser = await launchOfflineBrowser();
 const qa = { browser: browser.version(), errors: [], layout: [], network: [], geometry: [], axes: [] };
 const root = 'reports/atlas';
 await mkdir(root, { recursive: true });
@@ -27,8 +24,7 @@ const setup = async (w, h, entry, axe = false) => {
     });
     if (axe)
         await p.addInitScript({ path: createRequire(import.meta.url).resolve('axe-core/axe.min.js') });
-    await p.goto(pathToFileURL(path.resolve(entry)).href);
-    await p.locator('#aName').waitFor();
+    await openInstrument(p, entry);
     return p;
 };
 const shot = async (p, name) => {
@@ -88,6 +84,7 @@ try {
                 .click(),
         select = (key, v) => p.locator('[data-key="' + key + '"]').selectOption(String(v));
     qa.gpu = await p.evaluate(() => cantus.view3d.gpu);
+    console.log('Browser', qa.browser, 'WebGL renderer', qa.gpu);
     await shot(p, 'entry');
     await click('collection');
     await shot(p, 'library');

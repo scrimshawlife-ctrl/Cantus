@@ -62,6 +62,7 @@ jobs:
           # This Playwright version cannot install its browser on Ubuntu 26.04.
           if [[ "$RUNNER_OS" == Linux ]]; then
             chrome="$(command -v google-chrome)"
+            echo 'CANTUS_TEST_GL=software' >> "$GITHUB_ENV"
             if ! command -v xvfb-run || ! command -v xauth; then
               sudo apt-get update
               sudo apt-get install -y xvfb xauth
