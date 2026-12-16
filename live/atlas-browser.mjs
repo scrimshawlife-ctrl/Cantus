@@ -62,6 +62,12 @@ const makeNoise = () => {
     return { name: 'test-response.wav', mimeType: 'audio/wav', buffer: d };
 };
 try {
+    const noScript = await browser.newPage({ javaScriptEnabled: false });
+    await noScript.goto(pathToFileURL(path.resolve('Cantus Live.html')).href);
+    const instructions = await noScript.locator('#loading').innerText();
+    assert.match(instructions, /JavaScript/);
+    assert.doesNotMatch(instructions, /Preparing|\.cmd\b/);
+    await noScript.close();
     const unsupported = await browser.newPage();
     await unsupported.addInitScript(() => {
         const get = HTMLCanvasElement.prototype.getContext;
