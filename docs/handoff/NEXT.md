@@ -1,6 +1,12 @@
 # Next work order
 
-Updated 17 December 2026, after the repository became public and the site was deployed to cantus.zer0state.com. Evidence: [native Mac run](../validation/Mac-native.md) and [hosted runs](../validation/Mac-native.md#hosted-ci-while-public).
+Updated 17 December 2026, after **Architecture 2.0 RC 11** (`cantus/architecture/2`, PR #17 merged to `main` at `af40c6b`) and live site deployment to `cantus.zer0state.com`. Evidence: [RC 11 release handoff](RC11-RELEASE-HANDOFF.md), [capability matrix](../validation/Capability-Matrix.md), [native Mac run](../validation/Mac-native.md) and [hosted runs](../validation/Mac-native.md#hosted-ci-while-public).
+
+## Completed in RC 11 (PR #17)
+
+- Shipped `cantus/architecture/2` walkable music-driven architecture (**The Returning Court**, **The Branching Hall**, **The Excavated Terrace**), high-resolution local analysis (`1,200/1,200` event recovery `< 1 ms`, `108/108` audio burst detection `3.37 ms` median), PBR daylight/overcast/clay rendering, swept-collision Free/Follow/Reverse/Inspect walking, coupled multi-cell room acoustics, clipped A2 Blueprint + Developed Walk Section + 4 mm DXFs + Blender 5.0.1 Cycles verification (`0.000000 m` bounds diff), and 3-cycle independent critique (`38.75 → 67.50 → 87.50 / 100` PASS).
+- Added defensive `encodeCanvasBlob` (`toBlob` → `toDataURL` → pure-JS `fflate` `zlibSync` PNG fallback + diagnostic logging in `live/maker/canvas-encode.mjs`) wired into `score-pages.mjs` and `designer.mjs` to mitigate the Arm Safari 27.2 `canvas.toBlob` null issue (item 5 below still awaits verification on a real Arm macOS runner).
+- Verified locally: `npm test` (`230/230`), `python3 -m unittest` (`22/22`), `verify:audio`, `verify`, `verify:imports`, `verify:architecture`, `12/12` DXFs, `0` `axe-core` violations, `package:mac`, and `package:web`.
 
 ## Needs the owner
 

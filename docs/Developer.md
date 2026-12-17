@@ -43,7 +43,7 @@ Open **Cantus Live.html** locally. For browsers requiring localhost for media de
 
 For a quick check of the [room panels and York listener heights](validation/Panels.md), run `node --test live/tests/panels.test.mjs live/tests/york-panel.test.mjs`. The browser check also moves between Centre and R02 using the actual selectors.
 
-Run `npm run verify:imports` to build the QA document once and exercise both the MusicXML, recording and project checks and the direct PDF and image checks in Chromium. The checks may write to reports/creator. Use `npm run verify:creator` or `npm run verify:scans` for one suite. Run `npm run verify:architecture` to exercise all twelve rooms and accessibility checks. The [architecture guide](Architecture.md) lists the slower checks against numerical reference data.
+Run `npm run verify:imports` to build the QA document once and exercise both the MusicXML, recording and project checks and the direct PDF and image checks in Chromium. The checks may write to reports/creator. Use `npm run verify:creator` or `npm run verify:scans` for one suite. Run `npm run verify:architecture` to exercise all twelve rooms and accessibility checks. Run `npm run reproduce:study` to deterministically export the `cantus/architecture/2` Returning Court study (`Design.json`, `Building.glb`, clipped `Blueprint.svg`, four millimetre DXFs including `Developed-Section.dxf`, `Columns.csv`, and `Share-Plate.svg`), then verify DXFs with `python3 live/dxf_verify.py` and Blender 5.x bounds/renders with `blender --background --factory-startup --disable-autoexec --offline-mode --python-exit-code 1 --python live/blender_compare.py -- <export_dir> <out_dir>`. The [architecture guide](Architecture.md) lists the slower checks against numerical reference data.
 
 For coverage on Node 26, set CANTUS_FIELD_BENCH as above. Use the following command to measure the unit tests.
 
@@ -97,7 +97,11 @@ On Windows, replace blender with `& "C:\Program Files\Blender Foundation\Blender
 | live/atlas/study-actions.mjs | Room, evidence and ranked seat selection without renderer effects |
 | live/atlas/catalog.mjs, buildings.mjs, east.mjs and fabric.mjs | Configuration, room prototypes and surfaces in metres |
 | live/atlas/paths.mjs, decay.mjs, outdoor.mjs and jobs.mjs | Acoustic paths, response estimates and background studies |
-| live/maker/designer.mjs, input.mjs and score-pages.mjs | Create workspace and the recording, notation and document boundaries |
+| live/maker/designer.mjs, input.mjs, score-pages.mjs and canvas-encode.mjs | Create workspace, recording/notation/document boundaries and pure-JS `fflate` PNG fallback for `canvas.toBlob` |
+| live/maker/analysis.mjs and schema.mjs | High-resolution onset/recurrence analysis (`cantus-analysis-1`), `cantus/architecture/2` schema, unified opener router and immutable revisions |
+| live/maker/proposals.mjs, craft.mjs and walker.mjs | Returning Court, Branching Hall and Excavated Terrace generators, 3-scale tectonic detailing (`J-01..J-08`) and swept-collision walking |
+| live/maker/materials.mjs, world-view.mjs, acoustics.mjs and experience.mjs | Linear-light PBR daylight/clay renderer, coupled multi-cell acoustics and minimal accessible HUD/inspector |
+| live/maker/exchange.mjs, live/reproduce-study.mjs, live/dxf_verify.py and live/blender_compare.py | `cantus/architecture/2` GLB, mm DXFs (+ Developed Walk Section), clipped Blueprint/Share Plate, CAD verifier and Blender Cycles parity check |
 | live/maker/reader.mjs, staff.mjs, heads.mjs and score-events.mjs | Page recognition, review and conversion to the shared frequency representation |
 | live/maker/plate.mjs, building.mjs and drawings.mjs | Plate response, geometric mapping and plan and section cuts for export |
 | live/concert.mjs | One simulation tick, input normalization, score transport, controlled coupling, timeline validation, measurements and OBJ serialization |

@@ -2,6 +2,14 @@
 
 Open **Cantus Live.html** in a WebGL 2 browser. The document contains its own renderer, calculations and example performance. Internet access is unnecessary unless you follow a research link. Audio starts on request.
 
+## Walkable music-driven architecture (`cantus/architecture/2`)
+
+Select **Create**, choose **Returning Court**, **Branching Hall**, or **Excavated Terrace**, and select **Walk** (or open `/live/#example`). The same immutable content-addressed revision drives the real-time PBR world (`live/maker/world-view.mjs`, `live/maker/materials.mjs`), swept-collision human walking (`live/maker/walker.mjs`), coupled multi-cell room acoustics (`live/maker/acoustics.mjs`), inspection UI (`live/maker/experience.mjs`), and CAD/GLB/Blender exports (`live/maker/exchange.mjs`).
+
+- **High-resolution local analysis (`live/maker/analysis.mjs`)** retains fine onset timing, hierarchical phrase/group segmentation, self-similarity, recurrence breaks, energy peaks, voice splits, and sustained codas with zero piece hardcoding. Every architectural decision carries a plain-language reason, confidence score, and independent off-switch in the editable `Recipe`, with `sourceInfluence = 0` producing a deterministic source-independent baseline.
+- **Three contrasting spatial proposals (`live/maker/proposals.mjs`, `live/maker/craft.mjs`)** share the same site, exposure, and camera conventions while generating distinct spatial graphs, structural load paths, tectonic joints (`J-01..J-08`), and circulation experiences.
+- **Exports & verification:** `Download project` and `npm run reproduce:study` emit `Design.json` (`cantus/architecture/2`), `Building.glb` (metres, Y-up), clipped A2 `Blueprint.svg`, four layered millimetre DXFs (`Plan`, `Section-A`, `Section-B`, and `Developed-Section` along the walk), `Columns.csv`, `Share-Plate.svg`, and `Provenance.json`. Use `python3 live/dxf_verify.py` and `live/blender_compare.py` for independent CAD and Blender 5.x Cycles verification. See the [evolution spec](architecture/cantus-evolution-spec.md), [capability matrix](validation/Capability-Matrix.md), and [RC 11 release handoff](handoff/RC11-RELEASE-HANDOFF.md).
+
 ## Create a building from sound
 
 Select **Create** in the top bar. A self-contained design workspace opens. Try **Plate** to see the displacement field, **3D model** to orbit or cut the building, then **Blueprint** to inspect the horizontal cut and two sections. Select **Download project** for a model, A2 sheet, three full-scale CAD cuts, support schedule, plate image, response grid and a design file you can reopen. The process is local and silent.

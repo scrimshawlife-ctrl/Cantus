@@ -1,6 +1,8 @@
 # Validation and critique
 
-For the current twelve-building workspace see [Architecture 2.0](../Architecture.md), [browser results](architecture-browser.json), [Blender imports](architecture-blender.json), [York errors](york.json) and [eleven further field comparisons](surveys.json). The records below cover the earlier eight studies and desktop release.
+For **Architecture 2.0 RC 11** (`cantus/architecture/2` — Returning Court, Branching Hall, Excavated Terrace, 3-cycle independent critique `38.75 → 67.50 → 87.50 / 100` PASS, 1,200-step event & 108-burst audio timing benchmarks, 12/12 DXF & Blender 5.0.1 `0.000000 m` parity, and open human/hardware gates), see [RC11-RELEASE-HANDOFF.md](../handoff/RC11-RELEASE-HANDOFF.md) and the [Capability Matrix](Capability-Matrix.md).
+
+For the twelve-building workspace see [Architecture 2.0](../Architecture.md), [browser results](architecture-browser.json), [Blender imports](architecture-blender.json), [York errors](york.json) and [eleven further field comparisons](surveys.json). The records below cover the earlier eight studies and desktop release.
 
 ## Numerical and product evidence
 
