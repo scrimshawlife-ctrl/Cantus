@@ -226,7 +226,10 @@ function summary(c = sim) {
 function renderTitle() {
     const title = demos[sim.demo].title;
     $('title').innerHTML = title.replace(' of ', ' <em>of</em> ');
-    $('counter').textContent = 'Study ' + number(sim.demo + 1) + ' / 08';
+    const counter = 'Study ' + number(sim.demo + 1) + ' / 08';
+    $('counter').textContent = counter;
+    // Speech users name a control by its visible text, so the name starts with it.
+    $('study').setAttribute('aria-label', counter + ', browse eight studies');
 }
 function refresh(replace = true) {
     meshTick = sim.tick;
