@@ -723,3 +723,30 @@ body.playing h1 {
         scroll-behavior: auto;
     }
 }
+
+#world-experience {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: #101618;
+    overflow: hidden;
+}
+#world-experience[hidden] {
+    display: none;
+}
+#world-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+}
+#world-shell {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+#world-shell > * {
+    pointer-events: auto;
+}

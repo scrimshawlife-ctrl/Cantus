@@ -71,7 +71,7 @@ async function bundledVersions() {
     if (!three || !deflate) throw Error('Unreadable Three.js or fflate version');
     return { three: 'r' + three, fflate: deflate };
 }
-const [worker, template, css, license, atlas, atelier, maker, pdf, reader, noticesText, versions] =
+const [worker, template, css, license, atlas, atelier, maker, experienceCss, pdf, reader, noticesText, versions] =
     await Promise.all([
         build({ ...options, entryPoints: ['live/worker.mjs'] }),
         readFile('live/layout.html', 'utf8'),
@@ -80,6 +80,7 @@ const [worker, template, css, license, atlas, atelier, maker, pdf, reader, notic
         build({ ...options, entryPoints: ['live/atlas/jobs.mjs'] }),
         readFile('live/atlas/studio.css', 'utf8'),
         readFile('live/maker/designer.css', 'utf8'),
+        readFile('live/maker/experience.css', 'utf8'),
         pdfBundle(),
         build({ ...options, entryPoints: ['live/maker/reader.mjs'] }),
         notices(),
@@ -104,7 +105,7 @@ const cantusLicense = await readFile('LICENSE', 'utf8');
 if (cantusLicense.includes('--')) throw Error('The license cannot sit inside an HTML comment');
 const hash = createHash('sha256').update(js).digest('base64');
 const html = template
-    .replace('/*STYLES*/', () => css + '\n' + atelier + '\n' + maker)
+    .replace('/*STYLES*/', () => css + '\n' + atelier + '\n' + maker + '\n' + experienceCss)
     .replace('/*CODE*/', () => js)
     .replace('HASH', hash)
     .replace(

@@ -1,5 +1,6 @@
 import { localBytes } from './local-file.mjs';
 import { fullPageImage, resampleRGB } from './scan-raster.mjs';
+import { encodeCanvasBlob } from './canvas-encode.mjs';
 
 const maxPages = 48;
 const maxBytes = 120 * 1024 * 1024;
@@ -113,13 +114,9 @@ function thumbnail(canvas) {
     preview.width = Math.min(1300, canvas.width);
     preview.height = Math.round((canvas.height * preview.width) / canvas.width);
     preview.getContext('2d').drawImage(canvas, 0, 0, preview.width, preview.height);
-    return new Promise((resolve, reject) =>
-        preview.toBlob(
-            (blob) => (blob ? resolve(blob) : reject(Error('Cannot preview the score.'))),
-            'image/jpeg',
-            0.9,
-        ),
-    );
+    return encodeCanvasBlob(preview, 'image/jpeg', 0.9).catch(() => {
+        throw Error('Cannot preview the score.');
+    });
 }
 function recognize(port, { canvas, ctx }, signal) {
     const w = canvas.width,
