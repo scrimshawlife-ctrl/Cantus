@@ -2,7 +2,7 @@
 
 ## Cantus Live · Architecture 2.0 RC 10 · Printed score edition
 
-**Mac handoff** · Extract `Cantus-macOS.zip`, open `Cantus Live.html` in Firefox or Chrome and choose **Create**. Start with `Try/Scan.pdf`. The [Mac instructions](docs/Mac.txt) cover Safari, the sample inputs and opening a saved design. For a Git checkout, run `npm ci --ignore-scripts` and `npm run package:mac` with Node 22.13 or later. The archive appears in `dist/`. See the [handoff](HANDOFF.md) for verification and the remaining Safari check.
+**Mac handoff** · Extract `Cantus-macOS.zip`, open `Cantus Live.html` in Firefox or Chrome and choose **Create**. Start with `Try/Scan.pdf`. The [Mac instructions](docs/Mac.txt) cover Safari, the sample inputs and opening a saved design. For a Git checkout, run `npm ci --ignore-scripts` and `npm run package:mac` with Node 22.13 or later. The archive appears in `dist/`. See the [handoff](HANDOFF.md) for verification and the remaining Safari check. `npm run package:web` prepares the same document for static hosting; see [Host Cantus Live](docs/Developer.md#host-cantus-live).
 
 **Linux, macOS and Windows** · Open **Cantus Live.html** from the extracted release in a current desktop browser with JavaScript. Firefox opens this file directly, even offline. If you cloned the source, [build the HTML first](docs/Developer.md#build-the-local-document). For an editable Blender scene from a recording, see the [classic desktop setup](#classic-desktop-setup).
 

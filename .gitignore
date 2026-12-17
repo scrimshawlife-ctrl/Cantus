@@ -52,3 +52,4 @@ node_modules/
 /Cantus.qa.html
 /Cantus Live.html
 /reports/
+.wrangler/

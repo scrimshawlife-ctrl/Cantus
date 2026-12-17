@@ -103,3 +103,20 @@ Only two checks in the suite depend on timing, and both kept a wide margin. The 
 ## Still open on this Mac
 
 The human check is still open. Run `sh "./Start Cantus Live.command"` from the extracted kit, choose `Try/Scan.pdf` with the Safari picker, then drag `Try/Score #1.png` from Finder onto the designer. Check the displayed name, one A4 in **Review detected notes**, the model and the downloaded ZIP. If either fails, repeat with `sh "./Open File in Safari.command"` and record which operation failed. Do not upload user files for diagnostics.
+
+## Hosted page
+
+On 16 December 2026 the release document was served from a local HTTP server and then from Wrangler 4.175.0's local Worker runtime, built from `wrangler.jsonc` and `dist/web`. Nothing was deployed.
+
+- The runtime served `index.html` at `/` with the `_headers` values. `/index.html` redirected to `/`, `/_headers` returned 404, and the body matched the staged file's SHA-256.
+- Chrome 159 loaded the page as a secure context, saved the default design as GLB, imported a generated 440 Hz WAV in **Create** and saved that design as GLB. The page requested only `/` and raised no errors.
+- Safari 26.3.1, driven by SafariDriver, loaded the same address, opened **Create** and imported the WAV through a DataTransfer FileList. A Finder-chosen file over HTTP was not tried.
+- `wrangler deploy --dry-run` read two files, 0.33 KiB of Worker upload, and no bindings. The 3.9 MB page uploads as a static asset.
+
+## Hosted CI while public
+
+Hosted jobs are refused while the repository is private because of an account billing limit. On 17 December 2026 the repository was public for about an hour so they could run.
+
+- [CI on `main`](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49959922041), started by hand so the Blender jobs run, at `6ed8102`: Windows, Ubuntu and macOS 15 verify jobs, the Linux room suite, and Blender 5.3 on Ubuntu 24.04 and macOS 15 passed.
+- [CI on pull request 9](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49958425303): all four jobs passed.
+- [Native compatibility on `main`](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49959820252): the desktop jobs on Ubuntu 26.04 Arm and macOS 15 Intel passed, with real Blender jobs. Safari 27.2 on macOS 15 Arm, macOS 15 Intel and macOS 26, and Firefox 162 on Ubuntu 26.04 Arm and macOS 15 Intel, failed. [The work order](../handoff/NEXT.md) gives each cause.
