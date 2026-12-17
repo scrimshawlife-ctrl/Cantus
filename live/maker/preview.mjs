@@ -77,7 +77,7 @@ export class Preview {
             const renderer = (this.renderer = new T.WebGLRenderer({ canvas, context, ...options }));
             renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
             renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = T.PCFSoftShadowMap;
+            renderer.shadowMap.type = T.PCFShadowMap;
         } else {
             // A canvas bound to a failed GL context cannot switch to 2D.
             if (!canvas.getContext('2d')) {

@@ -270,7 +270,7 @@ export class Gallery {
         this.ramp.constant = g.outside ? this.H * 0.8 : Math.max(2.75, this.H * 0.23);
         r.clippingPlanes = cut ? [this.ramp] : [];
         r.shadowMap.enabled = true;
-        r.shadowMap.type = T.PCFSoftShadowMap;
+        r.shadowMap.type = T.PCFShadowMap;
         r.shadowMap.autoUpdate = false;
         r.toneMapping = T.NoToneMapping;
         r.info.reset();
