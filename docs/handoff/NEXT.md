@@ -20,3 +20,5 @@ From the extracted `dist/Cantus-macOS.zip`, run `sh "./Start Cantus Live.command
 ## Dependency updates
 
 Merged on 16 December 2026: NumPy 2.5.5 (pull request 1), Three.js 0.187.0 (4), Playwright 1.66.0 (3) and esbuild 0.28.2 (5). Pull request 5 conflicted with 3 on adjacent lines of `package.json` and `package-lock.json`. Commit `216d4f5` keeps both new versions. The combined tree passed the macOS CI steps and the Safari and Chromium file flows on the M4 Mac. Results are in [the Mac report](../validation/Mac-native.md#dependency-updates). The built page now takes its Three.js and fflate credits from the installed package.
+
+axe-core 4.14.1 followed without waiting for Dependabot. Its label-in-name rule found two buttons whose labels omitted their visible text. Both were fixed, and `npm test`, `npm run verify`, `npm run verify:imports` and `npm run verify:architecture` passed on the Mac. All five direct npm dependencies were then current.

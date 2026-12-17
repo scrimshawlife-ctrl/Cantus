@@ -291,8 +291,10 @@ export class Studio {
         plan($('aPlan'), this.g, this.pose, this.solution, this.paths);
         const canvas = $('aLargePlan');
         if (canvas) this.toWorld = plan(canvas, this.g, this.pose, this.solution, this.paths);
-        $('aRoom').textContent =
-            this.g.cells[this.g.zone(this.pose.x, this.pose.z, this.pose.y)].name + '  ↗';
+        const room = this.g.cells[this.g.zone(this.pose.x, this.pose.z, this.pose.y)].name;
+        $('aRoom').textContent = room + '  ↗';
+        // Speech users name a control by its visible text, so the name starts with it.
+        $('aMapButton').setAttribute('aria-label', room + ', explore listening positions');
     }
     stats() {
         if ($('aStats')) $('aStats').innerHTML = metrics(this);
