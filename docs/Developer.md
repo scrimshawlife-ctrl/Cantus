@@ -21,11 +21,19 @@ The build script bundles the application, worker sources, PDF decoders and licen
 
 ## Host Cantus Live
 
-Cantus Live can be served as a static page because it makes no network requests. `npm run package:web` builds the release document and writes `dist/web/index.html` with a `_headers` file. The [web kit script](../live/web-kit.mjs) refuses the QA build and any document that has lost its offline content policy. The headers forbid framing, MIME sniffing and referrers. The document's own policy still blocks every connection, so visitors' files stay in their browser.
+Cantus Live can be served as static files because it makes no network requests. `npm run package:web` builds the release document and writes the site to `dist/web`:
 
-[`wrangler.jsonc`](../wrangler.jsonc) serves that folder as a Cloudflare Worker with static assets only, on the custom domain `cantus.zer0state.com`. The `workers.dev` and preview addresses are off. `npm run deploy:web` packages the page and deploys it with Wrangler 4.175.0, using the Wrangler login stored on this Mac. Deploying creates or updates the Worker, and on first deploy the DNS record and certificate. It publishes the page, so run it only with the owner's agreement. Hosted CI does not deploy.
+- a landing page at `/` and a not-found page, both from [web-page.mjs](../live/web-page.mjs), with no scripts and no requests beyond the site's own hero image;
+- Cantus Live at `/live/`;
+- the Mac kit from `npm run package:mac`'s input list at `/download/Cantus-macOS.zip`, and the release document at `/download/Cantus-Live`;
+- `download/SHA256SUMS.txt` with both checksums, which the landing page also shows beside each download with its size;
+- the hero image from `docs/validation/entry.jpg`, and a `_headers` file.
 
-To try the hosted form locally, run `npm run package:web` and then `npx wrangler@4.175.0 dev --ip 127.0.0.1 --port 8799`. Open http://127.0.0.1:8799/ and stop the process with Ctrl+C. `npx wrangler@4.175.0 deploy --dry-run` lists the files that would be uploaded.
+The [web kit script](../live/web-kit.mjs) refuses the QA build and any document that has lost its offline content policy. The headers forbid framing, MIME sniffing and referrers, and make both downloads save as files. Cloudflare serves `download/Cantus-Live.html` without its suffix and redirects the `.html` address, so the page and the header rule use `/download/Cantus-Live`. Each header is set by one rule only, because Cloudflare joins repeated values with commas. The document's own policy still blocks every connection, so visitors' files stay in their browser.
+
+[`wrangler.jsonc`](../wrangler.jsonc) serves that folder as a Cloudflare Worker with static assets only, on the custom domain `cantus.zer0state.com`. The `workers.dev` and preview addresses are off. Unknown paths get `404.html` with status 404. `npm run deploy:web` packages the page and deploys it with Wrangler 4.175.0, using the Wrangler login stored on this Mac. Deploying creates or updates the Worker, and on first deploy the DNS record and certificate. It publishes the page, so run it only with the owner's agreement. Hosted CI does not deploy.
+
+To try the hosted form locally, run `npm run package:web` and then `npx wrangler@4.175.0 dev --ip 127.0.0.1 --port 8799`. Open http://127.0.0.1:8799/, then `/live/` and both downloads, and stop the process with Ctrl+C. `npx wrangler@4.175.0 deploy --dry-run` lists the files that would be uploaded.
 
 ## Open the local document
 

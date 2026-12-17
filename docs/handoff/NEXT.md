@@ -4,7 +4,7 @@ Updated 17 December 2026, after the first hosted CI run since pull request 2. Ev
 
 ## Needs the owner
 
-1. Decide whether to publish Cantus Live at `https://cantus.zer0state.com`. The repository is private, but the page carries the whole browser application. `npm run deploy:web` deploys it from the Mac. After a deploy, load the address in Safari and Chrome, check that `http://` redirects to `https://`, and record the result in [the Mac report](../validation/Mac-native.md#hosted-page).
+1. Decide whether to publish the site at `https://cantus.zer0state.com`. It holds a landing page, Cantus Live at `/live/`, and the Mac kit and offline page as downloads. The repository is private, but the site carries the whole browser application and the Mac kit's desktop scripts. `npm run deploy:web` deploys it from the Mac. After a deploy, load `/`, `/live/` and both downloads in Safari and Chrome, check that `http://` redirects to `https://`, compare each download with `/download/SHA256SUMS.txt`, and record the result in [the Mac report](../validation/Mac-native.md#hosted-page).
 2. Hosted CI does not start while the repository is private. Every job since pull request 2 was refused for an account payment or spending limit. On 17 December 2026 the repository was made public for about an hour so CI could run, then made private again. Fix billing under GitHub **Settings → Billing and plans** before relying on CI again.
 
 ## Next for an agent once hosted CI runs

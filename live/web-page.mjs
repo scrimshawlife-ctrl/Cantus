@@ -188,7 +188,8 @@ footer p { margin: 0 0 8px; max-width: 780px; }
     }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(64px); filter: blur(12px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes lit { from { color: #faf7ec4d; } to { color: var(--paper); } }
+/* The resting tone keeps 3.9:1 against the page, enough for large text. */
+@keyframes lit { from { color: #707470; } to { color: var(--paper); } }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     * { transition: none !important; }
@@ -242,7 +243,7 @@ const faq = [
     ],
     [
         'Which files can it read?',
-        'Printed or scanned scores as PDF, PNG or JPEG, MusicXML and compressed MXL, and WAV recordings. Drop several images or PDF pages together to assemble one score.',
+        'Printed or scanned scores as PDF, PNG, JPEG, WebP, BMP or AVIF, MusicXML and compressed MXL, and recordings as WAV, FLAC, MP3, M4A or OGG. Keep compressed audio to five minutes or less. Drop several images or PDF pages together to assemble one score.',
     ],
     [
         'What can I export?',
@@ -290,7 +291,7 @@ export function landingPage({ version, commit, mac, page }) {
             <a class="button" href="/live/">Open Cantus Live${arrow}</a>
             <a class="quiet" href="#download">Or download it for offline use</a>
         </div>
-        <p class="proof">Twelve walkable buildings · eight studies · five input formats · no account, nothing to install</p>
+        <p class="proof">Twelve walkable buildings · eight studies · scans, MusicXML or audio · no account, nothing to install</p>
         <figure class="shot">
             <img src="/assets/cathedral.jpg" width="1440" height="900" alt="Cantus Live showing the Cathedral of Harmonics study: a ribbed nave lit by a rose window, with playback controls for Bach’s Prelude in C major" fetchpriority="high">
         </figure>
@@ -300,7 +301,7 @@ export function landingPage({ version, commit, mac, page }) {
         <div class="wrap">
             <h2 id="how" class="reveal">From notes to a building in three steps</h2>
             <ol class="steps">
-                <li class="reveal"><h3>Bring a score or recording</h3><p>Choose a PDF or image scan, MusicXML, MXL or a WAV file. Start with the sample scan in the Mac kit if you have nothing to hand.</p></li>
+                <li class="reveal"><h3>Bring a score or recording</h3><p>Choose a PDF or image scan, MusicXML, MXL or an audio file. Start with the sample scan in the Mac kit if you have nothing to hand.</p></li>
                 <li class="reveal"><h3>Cantus reads it locally</h3><p>It finds the staves and notes, or measures the pitches in a recording, and shows what it detected so you can correct it.</p></li>
                 <li class="reveal"><h3>Walk, listen and export</h3><p>Explore the hall, run a wave check, then save a project with the model, blueprint and drawings.</p></li>
             </ol>
