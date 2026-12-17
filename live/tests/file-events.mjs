@@ -57,15 +57,22 @@ export async function deliver(execute, files, drop) {
 export async function checkBatch(execute, drop, browser) {
     // Compare the bytes actually sent to the notation reader. Keep the
     // release bundle unmodified and remove the observer after this import.
+    // Geckodriver runs these scripts in a sandbox that sees the page through
+    // Xray wrappers. Patch the page's own prototype there, and test the typed
+    // array without instanceof, which fails across realms.
     await execute(`
+        const page=window.wrappedJSObject||window;
         window.hashes=[];
         window.grays=[];
-        window.originalPost=Worker.prototype.postMessage;
-        Worker.prototype.postMessage=function(data,...rest) {
-            if (data?.gray instanceof Uint8Array) {
+        window.posts=0;
+        window.originalPost=page.Worker.prototype.postMessage;
+        page.Worker.prototype.postMessage=function(data,...rest) {
+            posts++;
+            const gray=data&&data.gray;
+            if (gray&&ArrayBuffer.isView(gray)&&gray.BYTES_PER_ELEMENT===1) {
                 const index=hashes.push(null)-1;
-                grays[index]=data.gray.slice();
-                crypto.subtle.digest('SHA-256',data.gray).then(hash=>{
+                grays[index]=gray.slice();
+                crypto.subtle.digest('SHA-256',gray).then(hash=>{
                     hashes[index]=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
                 });
             }
@@ -99,6 +106,7 @@ export async function checkBatch(execute, drop, browser) {
                 summary:document.querySelector('#cm-info').textContent,
                 status:document.querySelector('#cm-status').textContent,
                 hashes,
+                posts,
                 sizes:grays.map(g=>g.length),
                 changed,
                 largest
@@ -110,7 +118,11 @@ export async function checkBatch(execute, drop, browser) {
         assert.match(result.summary, /^2 notes · 2 staves · 2 pages\./);
         const expected = 'b8f2d3f8e261b29060a6f1e6c68e856f45c5a2a93b58931ce23fa737a00e5906';
         if (browser !== 'safari') {
-            assert.deepEqual(result.hashes, [expected, expected]);
+            assert.deepEqual(
+                result.hashes,
+                [expected, expected],
+                'Reader pages after ' + result.posts + ' worker messages',
+            );
             console.log('Matched scan and PNG', expected, result.summary);
             return;
         }
@@ -138,7 +150,7 @@ export async function checkBatch(execute, drop, browser) {
         );
     } finally {
         await execute(
-            'Worker.prototype.postMessage=originalPost;delete window.originalPost;delete window.hashes;delete window.grays',
+            '(window.wrappedJSObject||window).Worker.prototype.postMessage=originalPost;delete window.originalPost;delete window.hashes;delete window.grays;delete window.posts',
         );
     }
 }
