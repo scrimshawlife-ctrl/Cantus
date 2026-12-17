@@ -4,7 +4,8 @@ Updated 16 December 2026, when pull requests 1, 3, 4, 5 and 6 merged into `main`
 
 ## Needs the owner
 
-1. Hosted CI is not starting. Every job since pull request 2 was refused for an account payment or spending limit. Fix it under GitHub **Settings → Billing and plans**, then rerun CI on `main`.
+1. Decide whether to publish Cantus Live at `https://cantus.zer0state.com`. The repository is private, but the page carries the whole browser application. `npm run deploy:web` deploys it from the Mac. After a deploy, load the address in Safari and Chrome, check that `http://` redirects to `https://`, and record the result in [the Mac report](../validation/Mac-native.md#hosted-page).
+2. Hosted CI is not starting. Every job since pull request 2 was refused for an account payment or spending limit. Fix it under GitHub **Settings → Billing and plans**, then rerun CI on `main`.
 
 ## Next for an agent once hosted CI runs
 

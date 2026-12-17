@@ -1,0 +1,10 @@
+{
+    "name": "cantus",
+    "compatibility_date": "2026-12-16",
+    "assets": {
+        "directory": "./dist/web"
+    },
+    "routes": [{ "pattern": "cantus.zer0state.com", "custom_domain": true }],
+    "workers_dev": false,
+    "preview_urls": false
+}

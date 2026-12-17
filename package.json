@@ -6,6 +6,8 @@
   "scripts": {
     "build": "node live/build.mjs",
     "package:mac": "npm run build && node live/mac-kit.mjs",
+    "package:web": "npm run build && node live/web-kit.mjs",
+    "deploy:web": "npm run package:web && npx --yes wrangler@4.175.0 deploy",
     "test": "node --test live/tests/*.test.mjs",
     "bench": "node live/bench.mjs",
     "verify:imports": "node live/build.mjs --qa && node live/maker-check.mjs && node live/scan-check.mjs",

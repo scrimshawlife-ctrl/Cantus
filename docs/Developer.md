@@ -19,6 +19,16 @@ To produce a portable Mac folder after installing dependencies, run `npm run pac
 
 The build script bundles the application, worker sources, PDF decoders and license notices into one offline document and sets its script digest in the document policy. It never loads a CDN. The installer has no project lifecycle scripts. The plain Node suite does not need a graphics device. The timing probe is opt-in. In PowerShell, run `$env:CANTUS_FIELD_BENCH = '1'` before `npm test` to include it. The baseline Blender instructions remain in [CONTRIBUTING](../CONTRIBUTING.md).
 
+## Host Cantus Live
+
+Cantus Live can be served as a static page because it makes no network requests. `npm run package:web` builds the release document and writes `dist/web/index.html` with a `_headers` file. The [web kit script](../live/web-kit.mjs) refuses the QA build and any document that has lost its offline content policy. The headers forbid framing, MIME sniffing and referrers. The document's own policy still blocks every connection, so visitors' files stay in their browser.
+
+[`wrangler.jsonc`](../wrangler.jsonc) serves that folder as a Cloudflare Worker with static assets only, on the custom domain `cantus.zer0state.com`. The `workers.dev` and preview addresses are off. `npm run deploy:web` packages the page and deploys it with Wrangler 4.175.0, using the Wrangler login stored on this Mac. Deploying creates or updates the Worker, and on first deploy the DNS record and certificate. It publishes the page, so run it only with the owner's agreement. Hosted CI does not deploy.
+
+To try the hosted form locally, run `npm run package:web` and then `npx wrangler@4.175.0 dev --ip 127.0.0.1 --port 8799`. Open http://127.0.0.1:8799/ and stop the process with Ctrl+C. `npx wrangler@4.175.0 deploy --dry-run` lists the files that would be uploaded.
+
+## Open the local document
+
 Open **Cantus Live.html** locally. For browsers requiring localhost for media devices, first copy just that HTML to an empty directory, change into that directory and run `python -m http.server 8077 --bind 127.0.0.1`. Open [the loopback document](http://127.0.0.1:8077/Cantus%20Live.html) and stop the process with Ctrl+C when finished. Keep private files, repositories and projects outside that directory.
 
 ## Check reader and room changes

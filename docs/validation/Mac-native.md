@@ -103,3 +103,12 @@ Only two checks in the suite depend on timing, and both kept a wide margin. The 
 ## Still open on this Mac
 
 The human check is still open. Run `sh "./Start Cantus Live.command"` from the extracted kit, choose `Try/Scan.pdf` with the Safari picker, then drag `Try/Score #1.png` from Finder onto the designer. Check the displayed name, one A4 in **Review detected notes**, the model and the downloaded ZIP. If either fails, repeat with `sh "./Open File in Safari.command"` and record which operation failed. Do not upload user files for diagnostics.
+
+## Hosted page
+
+On 16 December 2026 the release document was served from a local HTTP server and then from Wrangler 4.175.0's local Worker runtime, built from `wrangler.jsonc` and `dist/web`. Nothing was deployed.
+
+- The runtime served `index.html` at `/` with the `_headers` values. `/index.html` redirected to `/`, `/_headers` returned 404, and the body matched the staged file's SHA-256.
+- Chrome 159 loaded the page as a secure context, saved the default design as GLB, imported a generated 440 Hz WAV in **Create** and saved that design as GLB. The page requested only `/` and raised no errors.
+- Safari 26.3.1, driven by SafariDriver, loaded the same address, opened **Create** and imported the WAV through a DataTransfer FileList. A Finder-chosen file over HTTP was not tried.
+- `wrangler deploy --dry-run` read two files, 0.33 KiB of Worker upload, and no bindings. The 3.9 MB page uploads as a static asset.
