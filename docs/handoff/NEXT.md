@@ -5,7 +5,7 @@ Updated 17 December 2026, after the repository became public and the site was de
 ## Needs the owner
 
 1. The site has been live at `https://cantus.zer0state.com` since 17 December 2026 ([checks](../validation/Mac-native.md#deployed)). The zone's Web Analytics automatic setup injects its beacon into every page. The pages' content policy blocks it before it loads, so no analytics run, but each page logs one console error. To remove it, open **Web Analytics → Manage site** for zer0state.com, then **Advanced options → Add rule**, and disable it for the hostname `cantus.zer0state.com`. Do not add `Cache-Control: no-transform` instead: it also turns off Cloudflare's compression, which takes `/live/` from 1.19 MB to 3.89 MB on the wire.
-2. Decide whether to turn on secret scanning with push protection, private vulnerability reporting and Dependabot alerts for the public repository. All are off. [SECURITY.md](../../SECURITY.md) already points reporters to private vulnerability reporting when it is available.
+2. Secret scanning with push protection, private vulnerability reporting and Dependabot alerts were turned on for the public repository on 17 December 2026. Dependabot security updates, which open fix pull requests automatically, remain off; turn them on under **Settings → Code security** if wanted. Check the **Security** tab for alerts after the first full secret scan.
 3. The repository has been public under the MIT License since 17 December 2026, and hosted CI runs on public repositories without the billing limit that refused every job from pull request 2 onward. If the repository is ever made private again, fix billing under GitHub **Settings → Billing and plans** first.
 
 ## Next for an agent once hosted CI runs
