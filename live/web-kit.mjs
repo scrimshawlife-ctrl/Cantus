@@ -27,8 +27,11 @@ export const headers = [
     '  Referrer-Policy: no-referrer',
     '/download/Cantus-macOS.zip',
     '  Content-Disposition: attachment; filename="Cantus-macOS.zip"',
-    // Static assets serve Cantus-Live.html at this address, without the suffix.
+    // The offline page is stored without an extension, so it is served as a
+    // file rather than a page. Cloudflare's zone features then leave its bytes,
+    // and so its published checksum, unchanged.
     '/download/Cantus-Live',
+    '  Content-Type: application/octet-stream',
     '  Content-Disposition: attachment; filename="Cantus Live.html"',
     '/assets/*',
     '  Cache-Control: public, max-age=86400',
@@ -64,7 +67,7 @@ export function webKit(document, { macZip, image, version, commit }) {
         '404.html': Buffer.from(notFoundPage()),
         'live/index.html': page,
         'download/Cantus-macOS.zip': zip,
-        'download/Cantus-Live.html': page,
+        'download/Cantus-Live': page,
         'download/SHA256SUMS.txt': Buffer.from(
             `${mac.sha256}  ${mac.name}\n${live.sha256}  ${live.name}\n`,
         ),
