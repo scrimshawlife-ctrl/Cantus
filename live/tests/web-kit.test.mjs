@@ -54,6 +54,7 @@ test('Landing page links each download with its checksum and loads nothing exter
     assert.ok(landing.includes(sha256(release)));
     assert.match(landing, /Cantus Live 2\.0\.0 RC 10/);
     assert.match(landing, /build <code>abc1234<\/code>/);
+    assert.match(landing, /href="https:\/\/github\.com\/scrimshawlife-ctrl\/Cantus\/blob\/main\/LICENSE">MIT License<\/a>/);
     assert.match(files['404.html'].toString(), /<meta name="robots" content="noindex">/);
 });
 

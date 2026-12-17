@@ -3,6 +3,7 @@
 // The colors and type follow the application so the two read as one product.
 
 export const site = 'https://cantus.zer0state.com';
+export const source = 'https://github.com/scrimshawlife-ctrl/Cantus';
 
 const policy = [
     "default-src 'none'",
@@ -254,6 +255,10 @@ const faq = [
         'No. These are idealized studies. Cantus models normalized waves and an approximate room response. It does not predict structural safety or how a real hall will sound.',
     ],
     [
+        'Is Cantus open source?',
+        'Yes. Cantus is free to use, change and share under the MIT License. The source code, including the desktop app and these pages, is on GitHub.',
+    ],
+    [
         'Is there a version for Windows or Linux?',
         'Use the offline page. It is one HTML file that runs in Firefox or Chrome on any desktop system, with or without a connection. The Mac kit adds launchers that only run on macOS.',
     ],
@@ -356,7 +361,7 @@ export function landingPage({ version, commit, mac, page }) {
 </main>
 <footer>
     <div class="wrap">
-        <p>Cantus ${escape(version)} · build <code>${escape(commit)}</code></p>
+        <p>Cantus ${escape(version)} · build <code>${escape(commit)}</code> · open source under the <a href="${source}/blob/main/LICENSE">MIT License</a> · <a href="${source}">source code on GitHub</a></p>
         <p>Privacy: this site serves static files only. The pages set no cookies of their own, run no analytics and cannot send your files anywhere.</p>
         <p>Cantus Live includes Three.js (MIT License) and PDF.js (Apache License 2.0). Their notices are inside the application.</p>
     </div>

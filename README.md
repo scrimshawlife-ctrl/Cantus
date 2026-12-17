@@ -115,6 +115,10 @@ The bundled data came from a synthesized piano adaptation of J. S. Bach's Prelud
 
 Python and Tk provide the desktop interface. Blender runs the script in its bundled Python and supplies NumPy, Audaspace, Cycles and Open Image Denoise. The live document bundles the MIT-licensed Three.js renderer and retains its license notice. No hosted models, sample libraries or external fonts are required.
 
+## License
+
+Cantus is released under the [MIT License](LICENSE). Cantus Live and the Mac kit each carry a copy. The components bundled in Cantus Live keep their own licenses, and their notices are inside the document: Three.js and fflate under the MIT License, and PDF.js under the Apache License 2.0.
+
 ## Development
 
 See [Contributing](CONTRIBUTING.md) for the pinned development environment, automated tests and local Blender checks. Use [Security and privacy](SECURITY.md) for reporting guidance.

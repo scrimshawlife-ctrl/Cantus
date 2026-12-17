@@ -10,6 +10,7 @@ test('Mac kit includes the supplied document, local launchers and calibration fi
     const files = unzipSync(zip);
     const get = (name) => Buffer.from(files['Cantus/' + name]);
     assert.deepEqual(get('Cantus Live.html'), release);
+    assert.match(get('LICENSE').toString(), /^MIT License\n\nCopyright \(c\) 2026 Daniel Meyer\n/);
     assert.equal(get('Try/Scan.pdf').toString('ascii', 0, 5), '%PDF-');
     assert.equal(get('Try/Score #1.png').toString('hex', 0, 8), '89504e470d0a1a0a');
     assert.equal(get('Try/Measurement.wav').readUInt32LE(24), 24000);

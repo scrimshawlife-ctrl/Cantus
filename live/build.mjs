@@ -99,6 +99,9 @@ const js = (
     })
 ).outputFiles[0].text;
 if (exclude.test(js)) throw Error('Unsafe inline script');
+// Every copy of the document carries Cantus's own license with the bundled ones.
+const cantusLicense = await readFile('LICENSE', 'utf8');
+if (cantusLicense.includes('--')) throw Error('The license cannot sit inside an HTML comment');
 const hash = createHash('sha256').update(js).digest('base64');
 const html = template
     .replace('/*STYLES*/', () => css + '\n' + atelier + '\n' + maker)
@@ -107,7 +110,9 @@ const html = template
     .replace(
         '<!--CREDITS-->',
         () =>
-            '<!-- Three.js ' +
+            '<!-- Cantus\n' +
+            cantusLicense +
+            '\nThree.js ' +
             versions.three +
             '\n' +
             license +

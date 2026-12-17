@@ -8,7 +8,7 @@ To check the transfer, open the extracted Cantus folder in Terminal and run `sha
 
 ## Continue development
 
-With access to the private repository, run the following in a new working directory.
+Clone the [public repository](https://github.com/scrimshawlife-ctrl/Cantus) and run the following in a new working directory.
 
 ~~~sh
 git clone https://github.com/scrimshawlife-ctrl/Cantus.git Cantus-source
@@ -29,7 +29,7 @@ The PR review identified a large allocation risk from compressed files. Create n
 
 ## Open verification on Mac
 
-The [first native Mac run](docs/validation/Mac-native.md) used an Apple M4 with macOS 26.3.1, Safari 26.3.1, Chrome 159 and Blender 5.3.0. The Node, Python, Mac kit, Chrome import and Blender checks passed. `Start Cantus.command` now finds a Python with Tk behind Homebrew's default `python3`. Safari automation then ran. A file set by SafariDriver's disk path is still unreadable, as on macOS 15. The loopback launcher route, a DataTransfer FileList and a synthetic drop all passed with every format. Safari shifts an untagged grayscale PNG by one gray level, so the batch check now allows that in Safari only. If SafariDriver times out launching Safari, open Safari first. The physical picker and Finder drag remain untested. NumPy 2.5.5, Playwright 1.66.0, Three.js 0.187.0 and esbuild 0.28.2 were merged after the combined tree passed the same checks on this Mac. Hosted CI jobs do not start while the repository is private because of an account billing or spending limit. With the repository briefly public on 17 December 2026, CI passed on Windows, Ubuntu and macOS, with Blender 5.3. The native Safari and Firefox jobs failed for the reasons in [the work order](docs/handoff/NEXT.md).
+The [first native Mac run](docs/validation/Mac-native.md) used an Apple M4 with macOS 26.3.1, Safari 26.3.1, Chrome 159 and Blender 5.3.0. The Node, Python, Mac kit, Chrome import and Blender checks passed. `Start Cantus.command` now finds a Python with Tk behind Homebrew's default `python3`. Safari automation then ran. A file set by SafariDriver's disk path is still unreadable, as on macOS 15. The loopback launcher route, a DataTransfer FileList and a synthetic drop all passed with every format. Safari shifts an untagged grayscale PNG by one gray level, so the batch check now allows that in Safari only. If SafariDriver times out launching Safari, open Safari first. The physical picker and Finder drag remain untested. NumPy 2.5.5, Playwright 1.66.0, Three.js 0.187.0 and esbuild 0.28.2 were merged after the combined tree passed the same checks on this Mac. While the repository was private, hosted CI jobs did not start because of an account billing or spending limit. It has been public under the MIT License since 17 December 2026, so hosted CI runs again. CI passed on Windows, Ubuntu and macOS, with Blender 5.3. The native Firefox jobs and the Safari job on macOS 15 Intel pass. The Safari jobs on Arm runners still fail, as [the work order](docs/handoff/NEXT.md) describes.
 
 The unresolved case is the direct Safari disk grant. Record the macOS and Safari versions and whether the machine is Intel or Apple Silicon. Open the designer with `sh "./Start Cantus Live.command"`. Test the picker with `Try/Scan.pdf` and a Finder drag with `Try/Score #1.png`. Check the displayed filename, review, model and downloaded ZIP. If access fails, test the same file through `sh "./Open File in Safari.command"` and compare the results. These launchers need Python 3.
 
@@ -51,13 +51,13 @@ The [compatibility report](docs/validation/Compatibility.md) covers [native brow
 
 SafariDriver could not read files selected in Safari's web control in the [earlier run](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49720895665). The Mac launcher transfers one selected file through a one-use loopback document instead. The automated tests use real file paths after the system selection step. Finder clicks and operating-system permissions still need a manual check. Use Firefox for batch page images. CPU rendering supports design and export. Interactive walk-throughs need WebGL 2.
 
-The local branch is `maintenance/cantus-cross-browser`. The verified source at `c5fc56d` shares its Git tree with [the private launcher branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/safari-launch-fcab01a) at `c81e67e`. Its parent work is preserved on `test/platforms-641b110`. Documentation follows locally. Main is unchanged.
+The local branch is `maintenance/cantus-cross-browser`. The verified source at `c5fc56d` shares its Git tree with [the launcher branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/safari-launch-fcab01a) at `c81e67e`. Its parent work is preserved on `test/platforms-641b110`. Documentation follows locally. Main is unchanged.
 
 ## Earlier Linux and macOS review
 
 Start with **Cantus Live.html** for PDF, image, MusicXML or audio input. Choose **Create** and then **Open score or recording**. Select **Download project** to save the GLB, concept plan, sections, DXFs and supporting data. The [classic desktop setup](README.md#classic-desktop-setup) uses Python with Tk and Blender 5.3. In the extracted folder run `sh "./Start Cantus.command"` on Linux or macOS. Windows retains its existing launcher.
 
-The checked-out branch is `maintenance/cantus-platforms`. Its tested source at `a94324a` has the same Git tree as [the private test branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/platforms-641b110) at `d20f1ea`. The two histories differ because the test branch started with a snapshot of earlier local work. Only the final documentation and evidence notes follow that source locally. Main is unchanged. There is no deployment.
+The checked-out branch is `maintenance/cantus-platforms`. Its tested source at `a94324a` has the same Git tree as [the test branch](https://github.com/scrimshawlife-ctrl/Cantus/tree/test/platforms-641b110) at `d20f1ea`. The two histories differ because the test branch started with a snapshot of earlier local work. Only the final documentation and evidence notes follow that source locally. Main is unchanged. There is no deployment.
 
 All six [native jobs](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49701042154) passed. See the [versions, limitations and recovery steps](docs/validation/Platforms.md), [findings](docs/Quality.md) and [conventions](docs/Maintenance.md). The software-rendered Linux runner needed adaptive resolution during live growth. Pausing restored the normal preview size. Geometry, acoustic measurements and export units remain unchanged. Intel macOS, Linux ARM64, Safari, Firefox, interactive system dialogs and hardware performance still lack native qualification.
 
@@ -95,7 +95,7 @@ The default entry point is the twelve-building workspace. See [Architecture](doc
 
 ## Original 1.0 RC 1 handoff
 
-Start with [release status](docs/Release.md), [test evidence](docs/validation/README.md), [reproduction](docs/Developer.md) and [the shared contracts](docs/architecture/README.md). The private upstream is [scrimshawlife-ctrl/Cantus](https://github.com/scrimshawlife-ctrl/Cantus). Main at audit was ad2ccecfe96646b64c5206592849a9f5ba845ba9. Development is local on feature/resonant-architecture. The delivered bundle identifies its exact head via `git bundle list-heads Cantus.bundle`. The previous source and hosted repository are unchanged.
+Start with [release status](docs/Release.md), [test evidence](docs/validation/README.md), [reproduction](docs/Developer.md) and [the shared contracts](docs/architecture/README.md). The upstream is [scrimshawlife-ctrl/Cantus](https://github.com/scrimshawlife-ctrl/Cantus). Main at audit was ad2ccecfe96646b64c5206592849a9f5ba845ba9. Development is local on feature/resonant-architecture. The delivered bundle identifies its exact head via `git bundle list-heads Cantus.bundle`. The previous source and hosted repository are unchanged.
 
 ## Resume locally
 
