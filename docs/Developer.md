@@ -25,11 +25,11 @@ Cantus Live can be served as static files because it makes no network requests. 
 
 - a landing page at `/` and a not-found page, both from [web-page.mjs](../live/web-page.mjs), with no scripts and no requests beyond the site's own hero image;
 - Cantus Live at `/live/`;
-- the Mac kit from `npm run package:mac`'s input list at `/download/Cantus-macOS.zip`, and the release document at `/download/Cantus-Live`;
+- the Mac kit from `npm run package:mac`'s input list at `/download/Cantus-macOS.zip`, and the release document at `/download/Cantus-Live`, which saves as `Cantus Live.html`;
 - `download/SHA256SUMS.txt` with both checksums, which the landing page also shows beside each download with its size;
 - the hero image from `docs/validation/entry.jpg`, and a `_headers` file.
 
-The [web kit script](../live/web-kit.mjs) refuses the QA build and any document that has lost its offline content policy. The headers forbid framing, MIME sniffing and referrers, and make both downloads save as files. Cloudflare serves `download/Cantus-Live.html` without its suffix and redirects the `.html` address, so the page and the header rule use `/download/Cantus-Live`. Each header is set by one rule only, because Cloudflare joins repeated values with commas. The document's own policy still blocks every connection, so visitors' files stay in their browser.
+The [web kit script](../live/web-kit.mjs) refuses the QA build and any document that has lost its offline content policy. The headers forbid framing, MIME sniffing and referrers, and make both downloads save as files. The offline page is stored as `download/Cantus-Live`, with no extension, so it is served as `application/octet-stream` rather than as a page. Zone features that rewrite HTML, such as the AI Search tags on zer0state.com, then leave its bytes and its published checksum unchanged. Each header is set by one rule only, because Cloudflare joins repeated values with commas. The document's own policy still blocks every connection, so visitors' files stay in their browser.
 
 [`wrangler.jsonc`](../wrangler.jsonc) serves that folder as a Cloudflare Worker with static assets only, on the custom domain `cantus.zer0state.com`. The `workers.dev` and preview addresses are off. Unknown paths get `404.html` with status 404. `npm run deploy:web` packages the page and deploys it with Wrangler 4.175.0, using the Wrangler login stored on this Mac. Deploying creates or updates the Worker, and on first deploy the DNS record and certificate. It publishes the page, so run it only with the owner's agreement. Hosted CI does not deploy.
 

@@ -21,14 +21,14 @@ test('Web kit publishes the landing page, the application and the two downloads 
         '404.html',
         '_headers',
         'assets/cathedral.jpg',
-        'download/Cantus-Live.html',
+        'download/Cantus-Live',
         'download/Cantus-macOS.zip',
         'download/SHA256SUMS.txt',
         'index.html',
         'live/index.html',
     ]);
     assert.deepEqual(files['live/index.html'], release);
-    assert.deepEqual(files['download/Cantus-Live.html'], release);
+    assert.deepEqual(files['download/Cantus-Live'], release);
     assert.deepEqual(files['download/Cantus-macOS.zip'], extras.macZip);
     assert.equal(
         files['download/SHA256SUMS.txt'].toString(),
@@ -67,7 +67,10 @@ test('Headers forbid framing and name each download once', () => {
     // Cloudflare joins a header repeated by overlapping rules with commas.
     assert.equal(headers.match(/Content-Disposition/g).length, 2);
     assert.doesNotMatch(headers, /^\/download\/\*/m);
-    assert.match(headers, /\/download\/Cantus-Live\n {2}Content-Disposition: attachment; filename="Cantus Live\.html"/);
+    assert.match(
+        headers,
+        /\/download\/Cantus-Live\n {2}Content-Type: application\/octet-stream\n {2}Content-Disposition: attachment; filename="Cantus Live\.html"/,
+    );
 });
 
 test('Web kit refuses the QA build and a document without the offline policy', () => {
