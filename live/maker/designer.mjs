@@ -8,6 +8,82 @@ import { families, generate, designDefaults } from './building.mjs';
 import { sections, sheet, dxf, schedule } from './drawings.mjs';
 import { Preview, renderField } from './preview.mjs';
 import { localBytes, localText, takeSelection } from './local-file.mjs';
+import { encodeCanvasBlob } from './canvas-encode.mjs';
+import { pcm } from './pcm.mjs';
+import { demonstrationForces } from '../audio.mjs';
+import { analyzeEvents, analyzeAudio } from './analysis.mjs';
+import {
+    PROPOSAL_IDS as V2_PROPOSAL_IDS,
+    generateBuildingModel,
+} from './proposals.mjs';
+import { tessellateBuildingModel, mapBuffersToLegacy } from './craft.mjs';
+import {
+    buildModelDrawings,
+    buildModelExportPackage,
+    buildModelGLB,
+} from './exchange.mjs';
+import {
+    SCHEMA_V2,
+    LEGACY_SCHEMAS,
+    classifyProjectInput,
+    migrateProject,
+    defaultRecipe,
+    createDesignRevision,
+} from './schema.mjs';
+
+const V2_PROPOSAL_OPTIONS = [
+    ['returning-court', 'Returning Court (Proposal A)'],
+    ['branching-hall', 'Branching Hall (Proposal B)'],
+    ['excavated-terrace', 'Excavated Terrace (Proposal C)'],
+];
+const isV2Proposal = (id) => V2_PROPOSAL_IDS.includes(id);
+
+function deriveAnalysisFromDrive(drive, rawAudio = null) {
+    if (rawAudio?.samples && rawAudio?.rate) {
+        return analyzeAudio(rawAudio.samples, rawAudio.rate, {
+            info: drive?.info || 'Recording',
+        });
+    }
+    if (drive?.kind === 'BWV 846') {
+        const events = demonstrationForces();
+        const duration = Math.max(...events.map((e) => e.end));
+        return analyzeEvents(events, duration, {
+            kind: 'BWV 846',
+            info: 'Bach · Prelude in C major (1866 Bach-Gesellschaft)',
+        });
+    }
+    const duration = Number.isFinite(drive?.seconds) && drive.seconds > 0 ? drive.seconds : 12;
+    const entries = Array.isArray(drive?.entries) ? drive.entries : [];
+    const events = [];
+    for (const entry of entries) {
+        if (!Number.isFinite(entry?.hz)) continue;
+        if (Array.isArray(entry.frames) && entry.frames.length > 0) {
+            const step = duration / entry.frames.length;
+            for (let i = 0; i < entry.frames.length; i++) {
+                const power = entry.frames[i];
+                if (power > 0.001) {
+                    events.push({
+                        hz: entry.hz,
+                        start: i * step,
+                        end: (i + 1) * step,
+                        power,
+                    });
+                }
+            }
+        } else {
+            events.push({
+                hz: entry.hz,
+                start: 0,
+                end: duration,
+                power: Number.isFinite(entry.weight) ? entry.weight : 1,
+            });
+        }
+    }
+    return analyzeEvents(events, duration, {
+        kind: drive?.kind || 'Events',
+        info: drive?.info || '',
+    });
+}
 
 const pct = (n) => Math.round(100 * n) + '%';
 const slider = (name, label, a, b, step, unit = '') =>
@@ -18,8 +94,8 @@ function html() {
     return `<header><div><span class="cm-mark">C A N T U S</span><h2 id="cm-title">Form from sound</h2></div><div><button data-cm="all" class="cm-primary">Download project ↓</button><button data-cm="close" aria-label="Close designer">Close ×</button></div></header>
     <div class="cm-body"><aside>
         <h3><span>01</span> Excitation</h3>
-        <label class="cm-open">Open score or recording<input id="cm-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp,.avif,application/pdf,image/png,image/jpeg,image/webp,.xml,.musicxml,.mxl,.json,audio/*,.wav,.flac,.mp3,.m4a,.ogg"></label>
-        <p>Choose or drop a PDF, score image, MusicXML, MXL, recording or design JSON here. Files stay on this device.</p>
+        <label class="cm-open">Open score or recording<input id="cm-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp,.avif,application/pdf,image/png,image/jpeg,image/webp,.xml,.musicxml,.mxl,.json,.zip,application/zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg"></label>
+        <p>Choose or drop a PDF, score image, MusicXML, MXL, recording, project ZIP or design JSON here. Files stay on this device.</p>
         <div class="cm-signal"><strong id="cm-label"></strong><span id="cm-info"></span><button data-cm="demo">Bach example</button> <button data-cm="lab">Use a test frequency</button></div>
         <button data-cm="review" hidden>Review detected notes</button>
         <button data-cm="manual" hidden>Mark the new score manually</button>
@@ -38,11 +114,10 @@ function html() {
         ${slider('u', 'Force X', 0.01, 0.99, 0.01)}${slider('v', 'Force Z', 0.01, 0.99, 0.01)}
         <p>Simply supported along all four edges. In Plate view, click to move the force.</p></details>
         <h3><span>03</span> Architecture</h3>
-        ${select(
-            'id',
-            'Building type',
-            families.map((f) => [f.id, f.type]),
-        )}
+        ${select('id', 'Building type', [
+            ...families.map((f) => [f.id, f.type]),
+            ...V2_PROPOSAL_OPTIONS,
+        ])}
         ${select('target', 'Place supports near', [
             ['quiet', 'Low motion'],
             ['active', 'High motion'],
@@ -54,7 +129,7 @@ function html() {
         <button data-cm="reset">Reset settings</button>
     </aside>
     <section class="cm-main">
-        <div class="cm-nav"><div role="group" aria-label="Inspect design"><button data-cm="model">3D model</button><button data-cm="plate">Plate</button><button data-cm="sheet">Blueprint</button></div><div id="cm-camera"><button data-cm="clip">Cutaway</button><button data-cm="home">Fit</button></div><button data-cm="zoom">Enlarge</button></div>
+        <div class="cm-nav"><div role="group" aria-label="Inspect design"><button data-cm="model">3D model</button><button data-cm="plate">Plate</button><button data-cm="sheet">Blueprint</button><button data-cm="walk">Walk</button></div><div id="cm-camera"><button data-cm="clip">Cutaway</button><button data-cm="home">Fit</button></div><button data-cm="zoom">Enlarge</button></div>
         <div class="cm-stage">
           <canvas id="cm-world" aria-label="Building preview. Drag to rotate, scroll to zoom."></canvas>
           <canvas id="cm-field" aria-label="Normalized plate displacement with a movable point force"></canvas>
@@ -67,8 +142,17 @@ function html() {
     </section></div>`;
 }
 export class Maker {
-    constructor(download) {
+    static hooks = {};
+    constructor(download, options = {}) {
         this.download = download;
+        this.onEnterWorld = options.onEnterWorld || Maker.hooks.onEnterWorld || null;
+        this.onExternalProject = options.onExternalProject || Maker.hooks.onExternalProject || null;
+        this.rawAudio = null;
+        this.analysis = null;
+        this.v2Revision = null;
+        this.v2Model = null;
+        this.v2Tess = null;
+        this.v2Recipe = null;
         const box = (this.box = document.createElement('dialog'));
         box.id = 'cm';
         box.setAttribute('aria-labelledby', 'cm-title');
@@ -130,6 +214,8 @@ export class Maker {
             try {
                 let pages = null,
                     drive,
+                    rawAudio = null,
+                    restoredV2 = null,
                     label = file.name;
                 if (files.length > 1 || isPrinted(file)) {
                     this.buttons('abort').hidden = false;
@@ -148,39 +234,89 @@ export class Maker {
                         );
                     }
                     drive = printedDrive(pages);
-                } else if (/\.json$/i.test(file.name)) {
-                    if (file.size > 8e6) throw Error('Design file too large.');
-                    const text = await localText(file);
+                } else if (/\.(json|zip)$/i.test(file.name)) {
+                    const isZip = /\.zip$/i.test(file.name);
+                    if (!isZip && file.size > 10e6) throw Error('Design file too large.');
+                    if (isZip && file.size > 48 * 1024 * 1024)
+                        throw Error('Project ZIP file too large.');
+                    const rawInput = isZip
+                        ? new Uint8Array(await localBytes(file))
+                        : await localText(file);
                     controller.signal.throwIfAborted();
-                    const q = JSON.parse(text);
-                    if (q.schema !== 'cantus-plate-1')
+                    const classified = classifyProjectInput(rawInput, file.name);
+                    const innerKind =
+                        classified.kind === 'zip-project' ? classified.innerKind : classified.kind;
+                    if (innerKind === 'plate-v1') {
+                        const q = classified.data;
+                        const def = { ...q.plate, ...q.design };
+                        if (
+                            ![
+                                'Recording',
+                                'MusicXML',
+                                'Laboratory force',
+                                'BWV 846',
+                                'Printed score',
+                            ].includes(q.drive.kind)
+                        )
+                            throw Error('Unknown drive type.');
+                        generate(response(def, q.drive), def);
+                        this.setValues({
+                            ...def,
+                            hz: q.drive.kind === 'Laboratory force' ? q.drive.entries[0].hz : 235,
+                        });
+                        drive = q.drive;
+                        label = q.drive.kind + ' · restored';
+                    } else if (innerKind === 'architecture-v2') {
+                        const migrated = migrateProject(rawInput, file.name);
+                        restoredV2 = migrated.project;
+                        const pid = restoredV2.recipe.proposalId;
+                        const uiId = pid === 'cymatic-hall' ? 'hall' : pid;
+                        const plateCfg = restoredV2.plate || defaults;
+                        this.setValues({
+                            ...defaults,
+                            ...plateCfg,
+                            id: uiId,
+                            span: restoredV2.recipe.parameters.span,
+                            bays: restoredV2.recipe.parameters.bays,
+                            target: restoredV2.recipe.parameters.target,
+                            strength: restoredV2.recipe.rules.plateInfluence,
+                        });
+                        drive = restoredV2.legacyDrive || demonstration();
+                        label =
+                            (restoredV2.analysis?.source?.info ||
+                                restoredV2.model?.title ||
+                                pid) + ' · restored';
+                    } else if (
+                        innerKind === 'architecture-v1' ||
+                        innerKind === 'session-v1'
+                    ) {
+                        const migrated = migrateProject(rawInput, file.name);
+                        if (this.onExternalProject) {
+                            this.box.close();
+                            await this.onExternalProject(migrated);
+                            return;
+                        }
                         throw Error('Open a Form from sound design JSON.');
-                    const def = { ...q.plate, ...q.design };
-                    if (
-                        ![
-                            'Recording',
-                            'MusicXML',
-                            'Laboratory force',
-                            'BWV 846',
-                            'Printed score',
-                        ].includes(q.drive.kind)
-                    )
-                        throw Error('Unknown drive type.');
-                    generate(response(def, q.drive), def);
-                    this.setValues({
-                        ...def,
-                        hz: q.drive.kind === 'Laboratory force' ? q.drive.entries[0].hz : 235,
-                    });
-                    drive = q.drive;
-                    label = q.drive.kind + ' · restored';
+                    } else {
+                        throw Error('Open a Form from sound design JSON.');
+                    }
                 } else {
+                    if (/\.wav$/i.test(file.name)) {
+                        try {
+                            const wavBytes = new Uint8Array(await localBytes(file));
+                            controller.signal.throwIfAborted();
+                            rawAudio = pcm(wavBytes);
+                        } catch {
+                            rawAudio = null;
+                        }
+                    }
                     drive = await readDrive(file, (f) => {
                         controller.signal.throwIfAborted();
                         this.message('Measuring spectrum · ' + pct(f));
                     });
                     controller.signal.throwIfAborted();
                 }
-                this.#applySource({ drive, label, printed: pages });
+                this.#applySource({ drive, label, printed: pages, rawAudio, restoredV2 });
             } catch (err) {
                 this.message(
                     controller.signal.aborted
@@ -264,20 +400,80 @@ export class Maker {
     }
     // A readable score can lie outside the plate bandwidth. Let imports and
     // review edits fail before replacing the last exportable design.
-    #applySource({ drive, label, printed, fit = true }) {
+    #applySource({ drive, label, printed, fit = true, rawAudio = this.rawAudio, restoredV2 = null }) {
         const plate = this.settings(defaults),
             design = this.settings(designDefaults);
         const key = JSON.stringify(plate);
         const r = this.source === drive && this.key === key ? this.r : response(plate, drive);
-        const model = generate(r, design),
-            views = sections(model),
+        let model, views, svg, v2Revision = null, v2Model = null, v2Tess = null, v2Recipe = null, analysis = null;
+        if (isV2Proposal(design.id)) {
+            analysis =
+                restoredV2?.analysis ||
+                (this.source === drive && this.rawAudio === rawAudio && this.analysis
+                    ? this.analysis
+                    : deriveAnalysisFromDrive(drive, rawAudio));
+            v2Recipe =
+                restoredV2?.recipe ||
+                defaultRecipe(design.id, {
+                    rules: {
+                        ...(this.v2Recipe?.rules || {}),
+                        plateInfluence: design.strength,
+                    },
+                    parameters: {
+                        span: design.span,
+                        bays: design.bays,
+                        target: design.target,
+                        eyeHeight: 1.6,
+                    },
+                    curatorOverrides: this.v2Recipe?.curatorOverrides || [],
+                    sectionEdits: this.v2Recipe?.sectionEdits || [],
+                });
+            v2Model = restoredV2?.model || generateBuildingModel(analysis, v2Recipe, plate);
+            v2Tess = tessellateBuildingModel(v2Model);
+            const cleanV2Model = { ...v2Model };
+            delete cleanV2Model.buffers;
+            delete cleanV2Model.normals;
+            delete cleanV2Model.uvs;
+            v2Revision =
+                restoredV2 ||
+                createDesignRevision({
+                    analysis,
+                    recipe: v2Recipe,
+                    plate,
+                    model: cleanV2Model,
+                    parentRevisionId: this.v2Revision?.revisionId ?? null,
+                });
+            const drawings = buildModelDrawings(v2Model, v2Tess, analysis);
+            svg = drawings.blueprintSvg;
+            views = [];
+            model = {
+                buffers: mapBuffersToLegacy(v2Tess.buffers),
+                bounds: v2Tess.bounds,
+                members: v2Model.members || [],
+                floors: [],
+                title: v2Model.title || design.id,
+                rules: {
+                    kind: 'Architectural proposal',
+                    description:
+                        (v2Model.title || design.id) +
+                        ' · ' +
+                        v2Revision.revisionId +
+                        ' · Select Walk to enter and hear the building.',
+                    rows: null,
+                },
+            };
+        } else {
+            model = generate(r, design);
+            views = sections(model);
             svg = sheet(model, views, r, design, plate, drive);
+        }
         this.preview.set(model, fit);
         this.preview.cut(this.clipped);
         Object.assign(this, {
             drive,
             label,
             printed,
+            rawAudio,
             source: drive,
             key,
             r,
@@ -286,6 +482,11 @@ export class Maker {
             model,
             views,
             svg,
+            analysis,
+            v2Revision,
+            v2Model,
+            v2Tess,
+            v2Recipe,
         });
         this.needsFit = false;
         this.ready = true;
@@ -400,6 +601,29 @@ export class Maker {
         }
         if (!this.ready) throw Error('Resolve the input or plate settings before exporting.');
         if (['plate', 'model', 'sheet'].includes(key)) return this.page(key);
+        if (key === 'walk') {
+            if (!this.onEnterWorld) return;
+            let rev = this.v2Revision;
+            let tess = this.v2Tess;
+            if (!rev) {
+                const analysis = this.analysis || deriveAnalysisFromDrive(this.drive, this.rawAudio);
+                const recipe = defaultRecipe('returning-court', {
+                    rules: { plateInfluence: this.design.strength },
+                    parameters: {
+                        span: Math.max(24, this.design.span),
+                        bays: this.design.bays,
+                        target: this.design.target,
+                        eyeHeight: 1.6,
+                    },
+                });
+                const v2Model = generateBuildingModel(analysis, recipe, this.plate);
+                tess = tessellateBuildingModel(v2Model);
+                rev = createDesignRevision({ analysis, recipe, plate: this.plate, model: v2Model });
+            }
+            this.box.close();
+            this.onEnterWorld(rev, tess, this.label);
+            return;
+        }
         if (key === 'zoom') {
             this.buttons('zoom').textContent = this.el('sheet').classList.toggle('big')
                 ? 'Fit sheet'
@@ -420,6 +644,53 @@ export class Maker {
                 stem = design.id + '-';
             const save = (bytes, name, mime) =>
                 this.download(new Blob([bytes], { type: mime }), stem + name);
+            if (this.v2Revision && this.v2Model) {
+                const tess = this.v2Tess || tessellateBuildingModel(this.v2Model);
+                const drawings = buildModelDrawings(this.v2Model, tess, this.analysis);
+                if (key === 'svg') save(drawings.blueprintSvg, 'Blueprint.svg', 'image/svg+xml');
+                else if (key === 'json')
+                    save(
+                        JSON.stringify(this.v2Revision, null, 2),
+                        'Design.json',
+                        'application/json',
+                    );
+                else if (key === 'glb')
+                    save(buildModelGLB(this.v2Model, tess), 'Building.glb', 'model/gltf-binary');
+                else if (key === 'dxf') {
+                    save(
+                        zipSync(
+                            {
+                                'Plan.dxf': strToU8(drawings.planDxf),
+                                'Section-A.dxf': strToU8(drawings.sectionADxf),
+                                'Section-B.dxf': strToU8(drawings.sectionBDxf),
+                                'Developed-Section.dxf': strToU8(drawings.developedSectionDxf),
+                            },
+                            { level: 5 },
+                        ),
+                        'Drawings.zip',
+                        'application/zip',
+                    );
+                } else {
+                    const canvas = document.createElement('canvas');
+                    renderField(canvas, r, plate, null, true);
+                    let platePng;
+                    try {
+                        platePng = new Uint8Array(
+                            await localBytes(await encodeCanvasBlob(canvas, 'image/png')),
+                        );
+                    } catch {
+                        platePng = undefined;
+                    }
+                    const pkg = buildModelExportPackage(this.v2Revision, tess, { platePng });
+                    save(pkg.zipBytes, 'Project.zip', 'application/zip');
+                }
+                this.message(
+                    'Export ready (' +
+                        SCHEMA_V2 +
+                        '). Full 3D model, drawings, share plate and Design.json included.',
+                );
+                return;
+            }
             const data = {
                 schema: 'cantus-plate-1',
                 drive,
@@ -446,11 +717,9 @@ export class Maker {
                 if (key === 'all') {
                     const canvas = document.createElement('canvas');
                     renderField(canvas, r, plate, model.rules.rows, true);
-                    const png = await new Promise((ok, fail) =>
-                        canvas.toBlob((blob) =>
-                            blob ? ok(blob) : fail(Error('Plate image could not be encoded.')),
-                        ),
-                    );
+                    const png = await encodeCanvasBlob(canvas, 'image/png').catch(() => {
+                        throw Error('Plate image could not be encoded.');
+                    });
                     files['Plate.png'] = new Uint8Array(await localBytes(png));
                     const n = r.summary.N + 1;
                     const responseCSV = Array.from({ length: n }, (_, j) =>

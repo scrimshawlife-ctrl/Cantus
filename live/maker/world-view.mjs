@@ -1,0 +1,1198 @@
+// Real-Time Three.js WebGL 2 Architectural World Renderer for Cantus (`cantus/architecture/2`).
+//
+// Features:
+// - Coherent linear-light pipeline: ACESFilmicToneMapping, SRGBColorSpace output,
+//   controlled exposure (~1.05 morning / ~1.12 overcast), zero fake bloom, zero camera-attached light.
+// - Strict world-space daylight & sky agreement from `model.site.sun` (ESE 102° / 32° default).
+// - Live-switchable lighting presets (`morning` | `overcast`), diagnostic clay mode (`plain_plaster`),
+//   quality tiers (`low` | `default` | `high`), architectural still mode (`pitch = 0`),
+//   and semantic element highlight overlays.
+// - Lean draw calls (merged by material bucket, ~8-10 draw calls total) for fast software & GPU rendering.
+// - Full `createWalker` binding, raycast screen picking via `meshGroups`, and leak-free `dispose()`.
+
+import * as T from 'three';
+import { graphicsContext } from '../webgl.mjs';
+import { tessellateBuildingModel, resolveMaterialKey } from './craft.mjs';
+import { createMaterialLibrary } from './materials.mjs';
+import { createWalker, wrapAngle, clamp } from './walker.mjs';
+
+export const QUALITY_PRESETS = Object.freeze({
+    low: Object.freeze({
+        id: 'low',
+        shadowMapSize: 1024,
+        maxPixelRatio: 1.0,
+        anisotropy: 1,
+        maxBounceLights: 0,
+    }),
+    default: Object.freeze({
+        id: 'default',
+        shadowMapSize: 2048,
+        maxPixelRatio: 1.5,
+        anisotropy: 4,
+        maxBounceLights: 0,
+    }),
+    high: Object.freeze({
+        id: 'high',
+        shadowMapSize: 4096,
+        maxPixelRatio: 2.0,
+        anisotropy: 8,
+        maxBounceLights: 0,
+    }),
+});
+
+export const LIGHTING_PRESETS = Object.freeze({
+    morning: Object.freeze({
+        id: 'morning',
+        exposure: 1.08,
+        sunColor: 0xfff2da,
+        sunIntensity: 2.85,
+        hemiSkyColor: 0xc2d8ee,
+        hemiGroundColor: 0xcbbba5,
+        hemiIntensity: 0.92,
+        bounceColor: 0xf4e5cc,
+        bounceIntensity: 0.34,
+        skyZenith: [0.36, 0.54, 0.74],
+        skyHorizon: [0.89, 0.87, 0.82],
+        skyGround: [0.68, 0.65, 0.59],
+        sunDiscColor: [1.0, 0.94, 0.82],
+        sunDiscStrength: 1.1,
+        fogColor: 0xe3dfd5,
+        fogDensity: 0.0038,
+        horizonGroundColor: 0xb6afa0,
+        castShadow: true,
+    }),
+    overcast: Object.freeze({
+        id: 'overcast',
+        exposure: 1.14,
+        sunColor: 0xe8eff6,
+        sunIntensity: 0.45,
+        hemiSkyColor: 0xdce4ec,
+        hemiGroundColor: 0xb4afa6,
+        hemiIntensity: 1.32,
+        bounceColor: 0xdce2e8,
+        bounceIntensity: 0.28,
+        skyZenith: [0.68, 0.73, 0.78],
+        skyHorizon: [0.86, 0.88, 0.90],
+        skyGround: [0.64, 0.63, 0.60],
+        sunDiscColor: [0.92, 0.94, 0.96],
+        sunDiscStrength: 0.06,
+        fogColor: 0xdbe0e6,
+        fogDensity: 0.0046,
+        horizonGroundColor: 0xa6a39c,
+        castShadow: true,
+    }),
+});
+
+// --- Pure Sun Vector & Camera Math ---
+
+/**
+ * Compute unit vector pointing TOWARD the sun in Cantus world space:
+ *   +X = East, +Y = Up, -Z = North.
+ *   azimuthDeg clockwise from North (-Z): 0° = N, 90° = E, 102° = ESE.
+ *   altitudeDeg above horizon: 32° default.
+ * For (102°, 32°): [+0.830, +0.530, +0.176].
+ */
+export function computeSunVector(azimuthDeg = 102, altitudeDeg = 32) {
+    const azDeg = Number.isFinite(azimuthDeg) ? azimuthDeg : 102;
+    const altDeg = Number.isFinite(altitudeDeg) ? clamp(altitudeDeg, 1, 89) : 32;
+    const az = (azDeg * Math.PI) / 180;
+    const alt = (altDeg * Math.PI) / 180;
+    const cosAlt = Math.cos(alt);
+    const x = Math.sin(az) * cosAlt;
+    const y = Math.sin(alt);
+    const z = -Math.cos(az) * cosAlt;
+    const len = Math.hypot(x, y, z) || 1;
+    return [x / len, y / len, z / len];
+}
+
+export function resolveModelSun(model) {
+    const sun = model?.site?.sun;
+    const azimuthDeg = Number.isFinite(sun?.azimuthDeg) ? sun.azimuthDeg : 102;
+    const altitudeDeg = Number.isFinite(sun?.altitudeDeg) ? sun.altitudeDeg : 32;
+    const direction = computeSunVector(azimuthDeg, altitudeDeg);
+    return { azimuthDeg, altitudeDeg, direction };
+}
+
+// --- Sky Dome Shader (Agrees strictly with DirectionalLight sun vector) ---
+
+const SKY_VERTEX_SHADER = `
+varying vec3 vWorldDir;
+void main() {
+    vWorldDir = normalize(position);
+    vec4 mvPos = viewMatrix * vec4(position + cameraPosition, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+}
+`;
+
+const SKY_FRAGMENT_SHADER = `
+uniform vec3 uSunDir;
+uniform vec3 uZenithColor;
+uniform vec3 uHorizonColor;
+uniform vec3 uGroundColor;
+uniform vec3 uSunDiscColor;
+uniform float uSunDiscStrength;
+varying vec3 vWorldDir;
+
+void main() {
+    vec3 dir = normalize(vWorldDir);
+    float up = dir.y;
+    vec3 col;
+    if (up >= 0.0) {
+        float h = pow(clamp(up, 0.0, 1.0), 0.58);
+        col = mix(uHorizonColor, uZenithColor, h);
+        float sunCos = max(0.0, dot(dir, normalize(uSunDir)));
+        float halo = pow(sunCos, 16.0) * 0.22 * uSunDiscStrength;
+        float disc = smoothstep(0.9985, 0.9996, sunCos) * 1.65 * uSunDiscStrength;
+        col += uSunDiscColor * (halo + disc);
+    } else {
+        float g = smoothstep(0.0, 0.16, -up);
+        col = mix(uHorizonColor, uGroundColor, g);
+    }
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+}
+`;
+
+// --- Bounds & Indirect Bounce Probe Helpers ---
+
+function normalizeBounds(model, tess) {
+    const b = tess?.bounds || model?.bounds;
+    const low = b?.low || b?.min || [-20, -1, -20];
+    const high = b?.high || b?.max || [20, 12, 20];
+    const size = [
+        Math.max(1, high[0] - low[0]),
+        Math.max(1, high[1] - low[1]),
+        Math.max(1, high[2] - low[2]),
+    ];
+    const center = [
+        (low[0] + high[0]) * 0.5,
+        (low[1] + high[1]) * 0.5,
+        (low[2] + high[2]) * 0.5,
+    ];
+    const radius = Math.hypot(size[0], size[1], size[2]) * 0.5;
+    return { low, high, size, center, radius };
+}
+
+// Tightly bound the directional shadow frustum to the architectural building envelope
+// (excluding distant site horizon berms) so 2048px shadow maps achieve crisp texel density.
+function computeBuildingShadowBounds(model, fallbackBounds) {
+    const elements = Array.isArray(model?.elements) ? model.elements : [];
+    const low = [Infinity, Infinity, Infinity];
+    const high = [-Infinity, -Infinity, -Infinity];
+    let count = 0;
+    for (const el of elements) {
+        if (!el || el.structuralRole === 'site' || el.roomId === 'site') continue;
+        const lo = el.bounds?.low;
+        const hi = el.bounds?.high;
+        if (!Array.isArray(lo) || !Array.isArray(hi)) continue;
+        for (let i = 0; i < 3; i++) {
+            if (lo[i] < low[i]) low[i] = lo[i];
+            if (hi[i] > high[i]) high[i] = hi[i];
+        }
+        count++;
+    }
+    if (count === 0 || !Number.isFinite(low[0])) return fallbackBounds;
+    const size = [
+        Math.max(4, high[0] - low[0]),
+        Math.max(4, high[1] - low[1]),
+        Math.max(4, high[2] - low[2]),
+    ];
+    const center = [
+        (low[0] + high[0]) * 0.5,
+        (low[1] + high[1]) * 0.5,
+        (low[2] + high[2]) * 0.5,
+    ];
+    const radius = Math.hypot(size[0], size[1], size[2]) * 0.5;
+    return { low, high, size, center, radius };
+}
+
+// --- Architectural World Renderer ---
+
+export class WorldView {
+    constructor(canvas = null, options = {}) {
+        this.canvas = canvas || null;
+        this._disposed = false;
+        this._rafId = null;
+        this._lastTickMs = 0;
+
+        this.quality = QUALITY_PRESETS[options.quality] ? options.quality : 'default';
+        this.lightingMode = LIGHTING_PRESETS[options.lightingMode] ? options.lightingMode : 'morning';
+        this.clayMode = Boolean(options.clayMode);
+        this.architecturalStillMode = Boolean(options.architecturalStillMode);
+        this.reducedMotion = Boolean(options.reducedMotion);
+
+        // Initialize WebGL2 renderer if a canvas and usable WebGL2 context are available.
+        this.renderer = null;
+        this.rendererKind = 'headless';
+        let maxAnisotropy = 4;
+
+        if (this.canvas) {
+            const glOpts = {
+                alpha: false,
+                antialias: this.quality !== 'low',
+                powerPreference: 'high-performance',
+                preserveDrawingBuffer: Boolean(options.preserveDrawingBuffer),
+            };
+            const context = graphicsContext(this.canvas, glOpts);
+            if (context) {
+                const renderer = new T.WebGLRenderer({
+                    canvas: this.canvas,
+                    context,
+                    ...glOpts,
+                });
+                renderer.outputColorSpace = T.SRGBColorSpace;
+                renderer.toneMapping = T.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = LIGHTING_PRESETS[this.lightingMode].exposure;
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = T.PCFSoftShadowMap;
+                renderer.shadowMap.autoUpdate = true;
+                const qPreset = QUALITY_PRESETS[this.quality];
+                const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+                renderer.setPixelRatio(Math.min(dpr, qPreset.maxPixelRatio));
+                this.renderer = renderer;
+                this.rendererKind = 'webgl2';
+                maxAnisotropy = renderer.capabilities?.getMaxAnisotropy?.() || 4;
+            }
+        }
+
+        this.materials = createMaterialLibrary({
+            quality: this.quality,
+            maxAnisotropy,
+            useTextures: options.useTextures !== false,
+        });
+
+        this.scene = new T.Scene();
+        this.camera = new T.PerspectiveCamera(
+            Number.isFinite(options.fov) ? options.fov : 58,
+            16 / 9,
+            0.08,
+            420,
+        );
+        this.camera.rotation.order = 'YXZ';
+
+        // Scene hierarchy
+        this.buildingGroup = new T.Group();
+        this.buildingGroup.name = 'cantus-building';
+        this.highlightGroup = new T.Group();
+        this.highlightGroup.name = 'cantus-highlight';
+        this.bounceGroup = new T.Group();
+        this.bounceGroup.name = 'cantus-bounce-probes';
+        this.scene.add(this.buildingGroup, this.highlightGroup, this.bounceGroup);
+
+        // Sky dome (sun vector synced strictly with directional light)
+        this._sunInfo = { azimuthDeg: 102, altitudeDeg: 32, direction: computeSunVector(102, 32) };
+        this._skyUniforms = {
+            uSunDir: { value: new T.Vector3(...this._sunInfo.direction) },
+            uZenithColor: { value: new T.Color() },
+            uHorizonColor: { value: new T.Color() },
+            uGroundColor: { value: new T.Color() },
+            uSunDiscColor: { value: new T.Color() },
+            uSunDiscStrength: { value: 1.0 },
+        };
+        this.skyMesh = new T.Mesh(
+            new T.SphereGeometry(260, 32, 16),
+            new T.ShaderMaterial({
+                uniforms: this._skyUniforms,
+                vertexShader: SKY_VERTEX_SHADER,
+                fragmentShader: SKY_FRAGMENT_SHADER,
+                side: T.BackSide,
+                depthWrite: false,
+                fog: false,
+            }),
+        );
+        this.skyMesh.name = 'cantus-sky-dome';
+        this.skyMesh.frustumCulled = false;
+        this.scene.add(this.skyMesh);
+
+        // Horizon ground plane
+        this.horizonGround = new T.Mesh(
+            new T.PlaneGeometry(480, 480),
+            new T.MeshStandardMaterial({
+                color: 0x9b9284,
+                roughness: 0.94,
+                metalness: 0.0,
+            }),
+        );
+        this.horizonGround.name = 'cantus-horizon-ground';
+        this.horizonGround.rotation.x = -Math.PI / 2;
+        this.horizonGround.position.y = -0.64;
+        this.horizonGround.receiveShadow = true;
+        this.scene.add(this.horizonGround);
+
+        // World-space lighting rig (ZERO camera-attached point light, ZERO fake point-light blobs!)
+        this.hemisphereLight = new T.HemisphereLight(0xc2d8ee, 0xcbbba5, 0.92);
+        this.sunLight = new T.DirectionalLight(0xfff2da, 2.85);
+        this.sunLight.castShadow = true;
+        const smSize = this._resolveShadowMapSize(this.quality);
+        this.sunLight.shadow.mapSize.set(smSize, smSize);
+        this.sunLight.shadow.bias = -0.0005;
+        this.sunLight.shadow.normalBias = 0.045;
+        this.sunLight.shadow.radius = 2.0;
+
+        // Gentle shadowless upward-opposing floor-to-soffit limestone bounce fill
+        this.bounceLight = new T.DirectionalLight(0xf4e5cc, 0.34);
+        this.bounceLight.castShadow = false;
+        this.scene.add(
+            this.hemisphereLight,
+            this.sunLight,
+            this.sunLight.target,
+            this.bounceLight,
+            this.bounceLight.target,
+        );
+
+        // Click-to-walk ground indicator ring
+        const ringGeo = new T.RingGeometry(0.18, 0.27, 28);
+        ringGeo.rotateX(-Math.PI / 2);
+        this.walkRing = new T.Mesh(
+            ringGeo,
+            new T.MeshBasicMaterial({
+                color: 0xe6d4b3,
+                transparent: true,
+                opacity: 0.82,
+                side: T.DoubleSide,
+                depthWrite: false,
+            }),
+        );
+        this.walkRing.name = 'cantus-walk-ring';
+        this.walkRing.visible = false;
+        this.scene.add(this.walkRing);
+
+        // Model, tessellation, walker, and picking state
+        this.model = null;
+        this.tess = null;
+        this.bounds = normalizeBounds(null, null);
+        this.shadowBounds = this.bounds;
+        this.walker = null;
+        this._meshGroupsByMaterial = new Map();
+        this._meshGroupsByElement = new Map();
+        this._buildingMeshes = [];
+        this._buildingTriangles = 0;
+        this._highlightState = { elementId: null, relatedIds: [] };
+        this._raycaster = new T.Raycaster();
+
+        // Metrics tracking
+        this._metrics = {
+            fps: 0,
+            frameMs: 0,
+            drawCalls: 0,
+            triangles: 0,
+            renderTriangles: 0,
+            frameCount: 0,
+        };
+
+        // Interactive input state
+        this._keysDown = new Set();
+        this._dragState = null;
+        this._listenersBound = false;
+        this._resizeObserver = null;
+        this._boundHandlers = {};
+
+        this._applyLightingPreset();
+
+        if (this.canvas && options.bindInputs !== false) {
+            this._bindInputListeners();
+        }
+        if (options.model) {
+            this.setModel(options.model, options);
+        }
+    }
+
+    // --- Model Loading & Geometry Management ---
+
+    setModel(model, options = {}) {
+        if (this._disposed) return this;
+        this.model = model || null;
+        this._clearBuildingMeshes();
+        this._clearHighlights();
+        this._clearBounceProbes();
+
+        if (!this.model) {
+            this.tess = null;
+            this._metrics.triangles = 0;
+            this._metrics.drawCalls = 0;
+            return this;
+        }
+
+        // Always tessellate with canonical default options so WorldView matches Building.glb 1:1
+        // and clay mode toggles instantaneously without rebuilding geometry.
+        const tess =
+            options.tess && options.tess.buffers && options.tess.normals && options.tess.uvs
+                ? options.tess
+                : tessellateBuildingModel(this.model, {
+                      quality: 'default',
+                      clayMode: false,
+                  });
+        this.tess = tess;
+        this.bounds = normalizeBounds(this.model, tess);
+        this.shadowBounds = computeBuildingShadowBounds(this.model, this.bounds);
+        this._sunInfo = resolveModelSun(this.model);
+
+        // Index meshGroups by material and by elementId for O(1)/fast picking and highlights
+        const groups = Array.isArray(tess.meshGroups) ? tess.meshGroups : [];
+        for (const g of groups) {
+            const matKey = resolveMaterialKey(g.material, { clayMode: false });
+            if (!this._meshGroupsByMaterial.has(matKey)) {
+                this._meshGroupsByMaterial.set(matKey, []);
+            }
+            this._meshGroupsByMaterial.get(matKey).push(g);
+            if (g.elementId) {
+                if (!this._meshGroupsByElement.has(g.elementId)) {
+                    this._meshGroupsByElement.set(g.elementId, []);
+                }
+                this._meshGroupsByElement.get(g.elementId).push(g);
+            }
+        }
+
+        let totalTriangles = 0;
+        for (const [rawKey, pos] of Object.entries(tess.buffers || {})) {
+            if (!pos || pos.length === 0) continue;
+            const matKey = resolveMaterialKey(rawKey, { clayMode: false });
+            const geo = new T.BufferGeometry();
+            geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+            const nor = tess.normals?.[rawKey];
+            if (nor && nor.length === pos.length) {
+                geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
+            } else {
+                geo.computeVertexNormals();
+            }
+            const uv = tess.uvs?.[rawKey];
+            if (uv && uv.length * 3 === pos.length * 2) {
+                geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+            }
+            geo.computeBoundingSphere();
+            geo.computeBoundingBox();
+
+            const mat = this.materials.get(matKey, { clayMode: this.clayMode });
+            const mesh = new T.Mesh(geo, mat);
+            mesh.name = matKey;
+            mesh.userData = { materialKey: matKey };
+            const isGlass = matKey === 'glazing_clear';
+            mesh.castShadow = !isGlass;
+            mesh.receiveShadow = true;
+            mesh.renderOrder = isGlass ? 2 : 0;
+            this.buildingGroup.add(mesh);
+            this._buildingMeshes.push(mesh);
+            totalTriangles += pos.length / 9;
+        }
+
+        this._buildingTriangles = Math.round(totalTriangles);
+        this._metrics.triangles = this._buildingTriangles;
+        this._metrics.drawCalls = this._buildingMeshes.length;
+
+        // Position horizon ground slightly below lowest site datum
+        this.horizonGround.position.set(
+            this.bounds.center[0],
+            this.bounds.low[1] - 0.04,
+            this.bounds.center[2],
+        );
+
+        // Rebuild bounded world-space indirect bounce probes
+        this._buildBounceProbes();
+
+        // Update sun position, tight shadow frustum, and lighting preset
+        this._updateSunAndShadowFrustum();
+        this._applyLightingPreset();
+
+        // Bind or update walker
+        if (options.walker) {
+            this.bindWalker(options.walker);
+        } else if (this.walker) {
+            this.walker.applyModelUpdate(this.model);
+            this._syncCameraFromWalker();
+        } else {
+            this.bindWalker(
+                createWalker(this.model, {
+                    levelHorizon: this.architecturalStillMode,
+                    reducedMotion: this.reducedMotion,
+                }),
+            );
+        }
+
+        if (this.renderer) {
+            this.renderer.shadowMap.needsUpdate = true;
+        }
+        return this;
+    }
+
+    _clearBuildingMeshes() {
+        for (const mesh of this._buildingMeshes) {
+            mesh.geometry?.dispose();
+        }
+        this.buildingGroup.clear();
+        this._buildingMeshes = [];
+        this._meshGroupsByMaterial.clear();
+        this._meshGroupsByElement.clear();
+    }
+
+    _clearBounceProbes() {
+        this.bounceGroup.clear();
+    }
+
+    _resolveShadowMapSize(quality) {
+        const target = QUALITY_PRESETS[quality]?.shadowMapSize ?? 2048;
+        const maxTex = this.renderer?.capabilities?.maxTextureSize;
+        if (Number.isFinite(maxTex) && maxTex > 0) {
+            return Math.min(target, maxTex);
+        }
+        return target;
+    }
+
+    _buildBounceProbes() {
+        // Localized PointLight bounce probes intentionally removed (T-04):
+        // global indirect bounce is handled cleanly by hemisphereLight + upward bounceLight
+        // with zero artificial circular hotspots on walls or floors.
+        this._clearBounceProbes();
+    }
+
+    _updateSunAndShadowFrustum() {
+        const [sx, sy, sz] = this._sunInfo.direction;
+        const sb = this.shadowBounds || this.bounds;
+        const [cx, cy, cz] = sb.center;
+        const r = Math.max(12, sb.radius);
+
+        // Directional light positioned along sun vector outside the building bounds
+        const sunDist = r * 2.4;
+        this.sunLight.position.set(cx + sx * sunDist, cy + sy * sunDist, cz + sz * sunDist);
+        this.sunLight.target.position.set(cx, cy, cz);
+        this.sunLight.target.updateMatrixWorld();
+
+        // Tightly fit orthographic shadow camera to building footprint + 4 m margin
+        const halfExtent = Math.max(sb.size[0], sb.size[2], sb.size[1]) * 0.5 + 4.0;
+        const cam = this.sunLight.shadow.camera;
+        cam.left = -halfExtent;
+        cam.right = halfExtent;
+        cam.top = halfExtent;
+        cam.bottom = -halfExtent;
+        cam.near = Math.max(0.5, sunDist - r * 1.5);
+        cam.far = sunDist + r * 1.6;
+        cam.updateProjectionMatrix();
+
+        // Tuned bias & normalBias to eliminate grazing shadow-acne moiré while keeping seams sealed
+        this.sunLight.shadow.bias = -0.0005;
+        this.sunLight.shadow.normalBias = 0.045;
+        this.sunLight.shadow.radius = 2.0;
+
+        // Opposing upward warm bounce directional light (illuminates -Y timber soffits & shaded reveals)
+        this.bounceLight.position.set(
+            cx - sx * r * 0.55,
+            cy - Math.max(8, r * 0.78),
+            cz - sz * r * 0.55,
+        );
+        this.bounceLight.target.position.set(cx, cy + 2.0, cz);
+        this.bounceLight.target.updateMatrixWorld();
+
+        // Sync sky dome sun vector strictly with directional light
+        this._skyUniforms.uSunDir.value.set(sx, sy, sz).normalize();
+    }
+
+    _applyLightingPreset() {
+        const preset = LIGHTING_PRESETS[this.lightingMode];
+        this.sunLight.color.setHex(preset.sunColor);
+        this.sunLight.intensity = preset.sunIntensity;
+        this.sunLight.castShadow = preset.castShadow;
+
+        this.hemisphereLight.color.setHex(preset.hemiSkyColor);
+        this.hemisphereLight.groundColor.setHex(preset.hemiGroundColor);
+        this.hemisphereLight.intensity = preset.hemiIntensity;
+
+        this.bounceLight.color.setHex(preset.bounceColor);
+        this.bounceLight.intensity = preset.bounceIntensity;
+
+        this._skyUniforms.uZenithColor.value.setRGB(...preset.skyZenith);
+        this._skyUniforms.uHorizonColor.value.setRGB(...preset.skyHorizon);
+        this._skyUniforms.uGroundColor.value.setRGB(...preset.skyGround);
+        this._skyUniforms.uSunDiscColor.value.setRGB(...preset.sunDiscColor);
+        this._skyUniforms.uSunDiscStrength.value = preset.sunDiscStrength;
+
+        this.horizonGround.material.color.setHex(preset.horizonGroundColor);
+        this.scene.fog = new T.FogExp2(preset.fogColor, preset.fogDensity);
+
+        if (this.renderer) {
+            this.renderer.toneMapping = T.ACESFilmicToneMapping;
+            this.renderer.toneMappingExposure = preset.exposure;
+            this.renderer.shadowMap.needsUpdate = true;
+        }
+    }
+
+    // --- Diagnostic & Inspection Modes ---
+
+    setClayMode(enabled) {
+        const next = Boolean(enabled);
+        if (next === this.clayMode) return this.clayMode;
+        this.clayMode = next;
+        for (const mesh of this._buildingMeshes) {
+            const matKey = mesh.userData?.materialKey || mesh.name;
+            mesh.material = this.materials.get(matKey, { clayMode: this.clayMode });
+        }
+        return this.clayMode;
+    }
+
+    getClayMode() {
+        return this.clayMode;
+    }
+
+    setLightingMode(mode) {
+        if (!LIGHTING_PRESETS[mode]) {
+            throw Error(`Unsupported lighting mode "${mode}". Expected "morning" or "overcast".`);
+        }
+        this.lightingMode = mode;
+        this._applyLightingPreset();
+        return this.lightingMode;
+    }
+
+    getLightingMode() {
+        return this.lightingMode;
+    }
+
+    setQuality(quality) {
+        if (!QUALITY_PRESETS[quality]) {
+            throw Error(`Unsupported quality tier "${quality}". Expected "low", "default", or "high".`);
+        }
+        this.quality = quality;
+        const preset = QUALITY_PRESETS[quality];
+
+        const smSize = this._resolveShadowMapSize(quality);
+        this.sunLight.shadow.mapSize.set(smSize, smSize);
+        if (this.sunLight.shadow.map) {
+            this.sunLight.shadow.map.dispose();
+            this.sunLight.shadow.map = null;
+        }
+        this.materials.setAnisotropy(preset.anisotropy);
+
+        if (this.renderer) {
+            const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+            this.renderer.setPixelRatio(Math.min(dpr, preset.maxPixelRatio));
+            this.renderer.shadowMap.needsUpdate = true;
+        }
+        if (this.model) {
+            this._buildBounceProbes();
+        }
+        return this.quality;
+    }
+
+    getQuality() {
+        return this.quality;
+    }
+
+    setArchitecturalStillMode(enabled) {
+        this.architecturalStillMode = Boolean(enabled);
+        if (this.architecturalStillMode) {
+            this.camera.rotation.x = 0;
+        }
+        if (this.walker) {
+            this.walker.setLevelHorizon(this.architecturalStillMode);
+            this._syncCameraFromWalker();
+        }
+        return this.architecturalStillMode;
+    }
+
+    getArchitecturalStillMode() {
+        return this.architecturalStillMode;
+    }
+
+    setReducedMotion(enabled) {
+        this.reducedMotion = Boolean(enabled);
+        if (this.walker) {
+            this.walker.setReducedMotion(this.reducedMotion);
+        }
+        return this.reducedMotion;
+    }
+
+    _clearHighlights() {
+        for (const child of this.highlightGroup.children) {
+            child.geometry?.dispose();
+            child.material?.dispose();
+        }
+        this.highlightGroup.clear();
+    }
+
+    setHighlightElement(elementId = null, relatedIds = []) {
+        this._clearHighlights();
+        const rel = Array.isArray(relatedIds) ? relatedIds.filter((id) => id && id !== elementId) : [];
+        this._highlightState = { elementId: elementId || null, relatedIds: rel };
+        if (!elementId && rel.length === 0) return this._highlightState;
+
+        const addBoxHighlight = (id, colorHex, opacity) => {
+            const groups = this._meshGroupsByElement.get(id);
+            let mn = null;
+            let mx = null;
+
+            if (groups && groups.length > 0) {
+                mn = [Infinity, Infinity, Infinity];
+                mx = [-Infinity, -Infinity, -Infinity];
+                for (const g of groups) {
+                    const lo = g.bounds?.low || g.bounds?.min;
+                    const hi = g.bounds?.high || g.bounds?.max;
+                    if (!lo || !hi) continue;
+                    for (let i = 0; i < 3; i++) {
+                        if (lo[i] < mn[i]) mn[i] = lo[i];
+                        if (hi[i] > mx[i]) mx[i] = hi[i];
+                    }
+                }
+            } else {
+                const el = this.model?.elements?.find((e) => e.id === id);
+                if (el?.bounds?.low && el?.bounds?.high) {
+                    mn = el.bounds.low;
+                    mx = el.bounds.high;
+                }
+            }
+
+            if (!mn || !mx || !Number.isFinite(mn[0])) return;
+            const dx = Math.max(0.05, mx[0] - mn[0]) + 0.025;
+            const dy = Math.max(0.05, mx[1] - mn[1]) + 0.025;
+            const dz = Math.max(0.05, mx[2] - mn[2]) + 0.025;
+            const cx = (mn[0] + mx[0]) * 0.5;
+            const cy = (mn[1] + mx[1]) * 0.5;
+            const cz = (mn[2] + mx[2]) * 0.5;
+
+            const boxGeo = new T.BoxGeometry(dx, dy, dz);
+            const edgesGeo = new T.EdgesGeometry(boxGeo);
+            boxGeo.dispose();
+
+            const lineMat = new T.LineBasicMaterial({
+                color: colorHex,
+                transparent: true,
+                opacity,
+                depthTest: true,
+            });
+            const wire = new T.LineSegments(edgesGeo, lineMat);
+            wire.position.set(cx, cy, cz);
+            wire.renderOrder = 5;
+            wire.userData = { elementId: id };
+            this.highlightGroup.add(wire);
+        };
+
+        if (elementId) addBoxHighlight(elementId, 0xe8a848, 0.92);
+        for (const rid of rel) addBoxHighlight(rid, 0x6ec4c8, 0.72);
+        return this._highlightState;
+    }
+
+    getHighlightState() {
+        return {
+            elementId: this._highlightState.elementId,
+            relatedIds: [...this._highlightState.relatedIds],
+            overlayCount: this.highlightGroup.children.length,
+        };
+    }
+
+    // --- Walker Binding & Camera Poses ---
+
+    bindWalker(walker) {
+        this.walker = walker || null;
+        if (this.walker) {
+            this.walker.setLevelHorizon(this.architecturalStillMode);
+            this.walker.setReducedMotion(this.reducedMotion);
+            this._syncCameraFromWalker();
+        }
+        return this.walker;
+    }
+
+    getWalker() {
+        return this.walker;
+    }
+
+    _syncCameraFromWalker() {
+        if (!this.walker) return;
+        const p = this.walker.getPose();
+        this.camera.position.set(p.x, p.y, p.z);
+        this.camera.rotation.set(
+            this.architecturalStillMode ? 0 : p.pitch,
+            p.yaw,
+            0,
+            'YXZ',
+        );
+        if (Number.isFinite(p.fov) && p.fov > 10 && p.fov < 140 && this.camera.fov !== p.fov) {
+            this.camera.fov = p.fov;
+            this.camera.updateProjectionMatrix();
+        }
+        this.camera.updateMatrixWorld();
+
+        const wt = this.walker.getWalkTarget?.();
+        if (wt && wt.active && wt.markerPose) {
+            this.walkRing.visible = true;
+            this.walkRing.position.set(wt.markerPose.x, wt.markerPose.y, wt.markerPose.z);
+        } else {
+            this.walkRing.visible = false;
+        }
+    }
+
+    setCameraPose({ x, y, z, yaw, pitch, fov } = {}) {
+        if (Number.isFinite(x)) this.camera.position.x = x;
+        if (Number.isFinite(y)) this.camera.position.y = y;
+        if (Number.isFinite(z)) this.camera.position.z = z;
+        const nextYaw = Number.isFinite(yaw) ? wrapAngle(yaw) : this.camera.rotation.y;
+        // Preserve explicit non-zero pitch overrides (e.g. CAM-09 Lantern look-up 1.2847 rad,
+        // CRITIC-02/03) even when architecturalStillMode is active.
+        let nextPitch;
+        if (Number.isFinite(pitch)) {
+            nextPitch = clamp(pitch, -Math.PI * 0.47, Math.PI * 0.47);
+        } else {
+            nextPitch = this.architecturalStillMode ? 0 : this.camera.rotation.x;
+        }
+        this.camera.rotation.set(nextPitch, nextYaw, 0, 'YXZ');
+        if (Number.isFinite(fov) && fov > 10 && fov < 140) {
+            this.camera.fov = fov;
+            this.camera.updateProjectionMatrix();
+        }
+        this.camera.updateMatrixWorld();
+        return this.getCameraPose();
+    }
+
+    goToCamera(cameraId) {
+        const cam = this.model?.cameras?.find((c) => c.id === cameraId);
+        if (!cam) return { ok: false, pose: this.getCameraPose() };
+
+        if (this.walker) {
+            this.walker.jumpToCamera(cameraId);
+        }
+        this.setCameraPose({
+            x: cam.position[0],
+            y: cam.position[1],
+            z: cam.position[2],
+            yaw: cam.yaw,
+            pitch: cam.pitch,
+            fov: cam.fov,
+        });
+        return { ok: true, camera: cam, pose: this.getCameraPose() };
+    }
+
+    getCameraPose() {
+        const walkerPose = this.walker?.getPose?.();
+        return {
+            x: this.camera.position.x,
+            y: this.camera.position.y,
+            z: this.camera.position.z,
+            yaw: wrapAngle(this.camera.rotation.y),
+            pitch: this.camera.rotation.x,
+            fov: this.camera.fov,
+            roomId: walkerPose?.roomId ?? null,
+        };
+    }
+
+    // --- Raycasting & Element Picking ---
+
+    raycastScreen(ndcX, ndcY) {
+        if (!Number.isFinite(ndcX) || !Number.isFinite(ndcY)) {
+            return { hit: false, elementId: null, roomId: null, worldPoint: null };
+        }
+        this.camera.updateMatrixWorld();
+        this._raycaster.setFromCamera(new T.Vector2(ndcX, ndcY), this.camera);
+
+        const hits = this._raycaster.intersectObjects(this._buildingMeshes, false);
+        if (hits.length > 0) {
+            const first = hits[0];
+            const matKey = first.object.userData?.materialKey || first.object.name;
+            const triIdx = Number.isFinite(first.faceIndex) ? first.faceIndex : -1;
+            const groups = this._meshGroupsByMaterial.get(matKey) || [];
+            let matched = null;
+            if (triIdx >= 0) {
+                for (const g of groups) {
+                    if (triIdx >= g.triStart && triIdx < g.triStart + g.triCount) {
+                        matched = g;
+                        break;
+                    }
+                }
+            }
+            return {
+                hit: true,
+                elementId: matched?.elementId ?? null,
+                roomId: matched?.roomId ?? null,
+                material: matKey,
+                worldPoint: [first.point.x, first.point.y, first.point.z],
+                distance: first.distance,
+                normal: first.face?.normal
+                    ? [first.face.normal.x, first.face.normal.y, first.face.normal.z]
+                    : null,
+                meshGroup: matched,
+            };
+        }
+
+        // Fallback to semantic walker ray pick if no tessellated mesh was hit
+        if (this.walker) {
+            const o = this._raycaster.ray.origin;
+            const d = this._raycaster.ray.direction;
+            const picked = this.walker.pickElementAtRay([o.x, o.y, o.z], [d.x, d.y, d.z]);
+            if (picked) {
+                return {
+                    hit: true,
+                    elementId: picked.elementId || null,
+                    roomId: picked.roomId || null,
+                    material: picked.material || null,
+                    worldPoint: picked.point || null,
+                    distance: picked.distance ?? null,
+                    normal: null,
+                    meshGroup: null,
+                };
+            }
+        }
+
+        return { hit: false, elementId: null, roomId: null, worldPoint: null };
+    }
+
+    // --- Interactive Controls (WASD/Arrows, Drag-to-Look, Click-to-Walk, Touch) ---
+
+    _bindInputListeners() {
+        if (this._listenersBound || !this.canvas || typeof window === 'undefined') return;
+        this._listenersBound = true;
+
+        const onKeyDown = (e) => {
+            if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+            this._keysDown.add(e.code);
+        };
+        const onKeyUp = (e) => {
+            this._keysDown.delete(e.code);
+        };
+        const onBlur = () => {
+            this._keysDown.clear();
+            this._dragState = null;
+        };
+
+        const onPointerDown = (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            this._dragState = {
+                pointerId: e.pointerId,
+                startX: e.clientX,
+                startY: e.clientY,
+                lastX: e.clientX,
+                lastY: e.clientY,
+                movedPx: 0,
+            };
+            this.canvas.setPointerCapture?.(e.pointerId);
+        };
+
+        const onPointerMove = (e) => {
+            if (!this._dragState || this._dragState.pointerId !== e.pointerId) return;
+            const dx = e.clientX - this._dragState.lastX;
+            const dy = e.clientY - this._dragState.lastY;
+            this._dragState.lastX = e.clientX;
+            this._dragState.lastY = e.clientY;
+            this._dragState.movedPx += Math.hypot(dx, dy);
+
+            if (this.walker) {
+                const sensitivity = 0.0042;
+                this.walker.step(0, {
+                    lookDeltaYaw: -dx * sensitivity,
+                    lookDeltaPitch: this.architecturalStillMode ? 0 : -dy * sensitivity,
+                });
+                this._syncCameraFromWalker();
+            }
+        };
+
+        const onPointerUp = (e) => {
+            if (!this._dragState || this._dragState.pointerId !== e.pointerId) return;
+            const wasClick = this._dragState.movedPx < 6;
+            this._dragState = null;
+            this.canvas.releasePointerCapture?.(e.pointerId);
+
+            if (wasClick && this.walker && this.canvas) {
+                const rect = this.canvas.getBoundingClientRect();
+                if (rect.width > 0 && rect.height > 0) {
+                    const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+                    const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+                    const pick = this.raycastScreen(ndcX, ndcY);
+                    if (pick.hit && pick.worldPoint && pick.normal && pick.normal[1] > 0.65) {
+                        this.walker.setWalkTarget(pick.worldPoint[0], pick.worldPoint[2]);
+                        this._syncCameraFromWalker();
+                    }
+                }
+            }
+        };
+
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('blur', onBlur);
+        this.canvas.addEventListener('pointerdown', onPointerDown);
+        this.canvas.addEventListener('pointermove', onPointerMove);
+        this.canvas.addEventListener('pointerup', onPointerUp);
+        this.canvas.addEventListener('pointercancel', onPointerUp);
+
+        this._boundHandlers = {
+            onKeyDown,
+            onKeyUp,
+            onBlur,
+            onPointerDown,
+            onPointerMove,
+            onPointerUp,
+        };
+
+        if (typeof ResizeObserver !== 'undefined') {
+            this._resizeObserver = new ResizeObserver(() => this.resize());
+            this._resizeObserver.observe(this.canvas);
+        }
+    }
+
+    _unbindInputListeners() {
+        if (!this._listenersBound) return;
+        this._listenersBound = false;
+        const h = this._boundHandlers;
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('keydown', h.onKeyDown);
+            window.removeEventListener('keyup', h.onKeyUp);
+            window.removeEventListener('blur', h.onBlur);
+        }
+        if (this.canvas) {
+            this.canvas.removeEventListener('pointerdown', h.onPointerDown);
+            this.canvas.removeEventListener('pointermove', h.onPointerMove);
+            this.canvas.removeEventListener('pointerup', h.onPointerUp);
+            this.canvas.removeEventListener('pointercancel', h.onPointerUp);
+        }
+        this._resizeObserver?.disconnect();
+        this._resizeObserver = null;
+        this._keysDown.clear();
+        this._dragState = null;
+    }
+
+    _readKeyboardInput() {
+        let forward = 0;
+        let right = 0;
+        if (this._keysDown.has('KeyW') || this._keysDown.has('ArrowUp')) forward += 1;
+        if (this._keysDown.has('KeyS') || this._keysDown.has('ArrowDown')) forward -= 1;
+        if (this._keysDown.has('KeyD') || this._keysDown.has('ArrowRight')) right += 1;
+        if (this._keysDown.has('KeyA') || this._keysDown.has('ArrowLeft')) right -= 1;
+        return { forward, right };
+    }
+
+    // --- Sizing, Frame Step, Render Loop & Metrics ---
+
+    resize(width, height) {
+        if (this._disposed) return;
+        const w = Math.max(1, Math.round(width ?? this.canvas?.clientWidth ?? 1280));
+        const h = Math.max(1, Math.round(height ?? this.canvas?.clientHeight ?? 720));
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        if (this.renderer) {
+            const preset = QUALITY_PRESETS[this.quality];
+            const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+            this.renderer.setPixelRatio(Math.min(dpr, preset.maxPixelRatio));
+            this.renderer.setSize(w, h, false);
+        }
+    }
+
+    tick(dtSec, extraInput = {}) {
+        if (this._disposed) return null;
+        if (this.walker) {
+            const kb = this._readKeyboardInput();
+            const res = this.walker.step(dtSec, {
+                forward: extraInput.forward ?? kb.forward,
+                right: extraInput.right ?? kb.right,
+                lookDeltaYaw: extraInput.lookDeltaYaw ?? 0,
+                lookDeltaPitch: this.architecturalStillMode ? 0 : extraInput.lookDeltaPitch ?? 0,
+                musicTimeSec: extraInput.musicTimeSec,
+                speed: extraInput.speed,
+            });
+            this._syncCameraFromWalker();
+            return res;
+        }
+        return null;
+    }
+
+    renderFrame() {
+        if (this._disposed) return this.getMetrics();
+        const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (this.renderer) {
+            this.renderer.render(this.scene, this.camera);
+            this._metrics.drawCalls = this.renderer.info?.render?.calls ?? this._buildingMeshes.length;
+            this._metrics.renderTriangles = this.renderer.info?.render?.triangles ?? this._buildingTriangles;
+            // Keep `triangles` equal to canonical BuildingModel mesh count (matching Building.glb 1:1)
+            this._metrics.triangles = this._buildingTriangles;
+        } else {
+            this.camera.updateMatrixWorld();
+            this._metrics.drawCalls = this._buildingMeshes.length;
+            this._metrics.triangles = this._buildingTriangles;
+            this._metrics.renderTriangles = this._buildingTriangles;
+        }
+        const dt = Math.max(0.01, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+        this._metrics.frameMs = this._metrics.frameCount === 0 ? dt : this._metrics.frameMs * 0.85 + dt * 0.15;
+        this._metrics.fps = Math.min(240, 1000 / Math.max(0.5, this._metrics.frameMs));
+        this._metrics.frameCount++;
+        return this.getMetrics();
+    }
+
+    start() {
+        if (this._disposed || this._rafId !== null || typeof requestAnimationFrame === 'undefined') return;
+        this._lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const loop = (now) => {
+            if (this._disposed || this._rafId === null) return;
+            const dt = Math.min(0.1, Math.max(0, (now - this._lastTickMs) / 1000));
+            this._lastTickMs = now;
+            this.tick(dt);
+            this.renderFrame();
+            this._rafId = requestAnimationFrame(loop);
+        };
+        this._rafId = requestAnimationFrame(loop);
+    }
+
+    stop() {
+        if (this._rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
+            cancelAnimationFrame(this._rafId);
+        }
+        this._rafId = null;
+    }
+
+    getMetrics() {
+        return {
+            fps: Math.round(this._metrics.fps * 10) / 10,
+            frameMs: Math.round(this._metrics.frameMs * 100) / 100,
+            drawCalls: this._metrics.drawCalls,
+            triangles: this._metrics.triangles,
+            renderTriangles: this._metrics.renderTriangles,
+            renderer: this.rendererKind,
+            shadowMapSize: this._resolveShadowMapSize(this.quality),
+            quality: this.quality,
+            lightingMode: this.lightingMode,
+            clayMode: this.clayMode,
+            architecturalStillMode: this.architecturalStillMode,
+            bounceLightCount: this.bounceGroup.children.length,
+        };
+    }
+
+    getState() {
+        return {
+            quality: this.quality,
+            lightingMode: this.lightingMode,
+            clayMode: this.clayMode,
+            architecturalStillMode: this.architecturalStillMode,
+            reducedMotion: this.reducedMotion,
+            sun: { ...this._sunInfo, direction: [...this._sunInfo.direction] },
+            highlight: this.getHighlightState(),
+            pose: this.getCameraPose(),
+            disposed: this._disposed,
+        };
+    }
+
+    dispose() {
+        if (this._disposed) return;
+        this._disposed = true;
+        this.stop();
+        this._unbindInputListeners();
+        this._clearBuildingMeshes();
+        this._clearHighlights();
+        this._clearBounceProbes();
+
+        this.skyMesh.geometry?.dispose();
+        this.skyMesh.material?.dispose();
+        this.horizonGround.geometry?.dispose();
+        this.horizonGround.material?.dispose();
+        this.walkRing.geometry?.dispose();
+        this.walkRing.material?.dispose();
+
+        if (this.sunLight.shadow.map) {
+            this.sunLight.shadow.map.dispose();
+            this.sunLight.shadow.map = null;
+        }
+        this.materials.dispose();
+        if (this.renderer) {
+            this.renderer.dispose();
+            this.renderer = null;
+        }
+        this.scene.clear();
+        this.model = null;
+        this.tess = null;
+        this.walker = null;
+    }
+}
+
+export function createWorldView(canvas = null, options = {}) {
+    return new WorldView(canvas, options);
+}
