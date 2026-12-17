@@ -1,18 +1,20 @@
 # Next work order
 
-Updated 16 December 2026, when pull requests 1, 3, 4, 5 and 6 merged into `main`. Evidence: [native Mac run](../validation/Mac-native.md).
+Updated 17 December 2026, after the first hosted CI run since pull request 2. Evidence: [native Mac run](../validation/Mac-native.md) and [hosted runs](../validation/Mac-native.md#hosted-ci-while-public).
 
 ## Needs the owner
 
 1. Decide whether to publish Cantus Live at `https://cantus.zer0state.com`. The repository is private, but the page carries the whole browser application. `npm run deploy:web` deploys it from the Mac. After a deploy, load the address in Safari and Chrome, check that `http://` redirects to `https://`, and record the result in [the Mac report](../validation/Mac-native.md#hosted-page).
-2. Hosted CI is not starting. Every job since pull request 2 was refused for an account payment or spending limit. Fix it under GitHub **Settings → Billing and plans**, then rerun CI on `main`.
+2. Hosted CI does not start while the repository is private. Every job since pull request 2 was refused for an account payment or spending limit. On 17 December 2026 the repository was made public for about an hour so CI could run, then made private again. Fix billing under GitHub **Settings → Billing and plans** before relying on CI again.
 
 ## Next for an agent once hosted CI runs
 
-1. Check the first full run on `main`. The four dependency updates were checked only on the M4 Mac. Windows, Linux, the native Firefox jobs, the hosted Safari 27.2 jobs and the Blender job have not run with them.
+1. The first full CI run on `main` passed on Windows, Ubuntu and macOS 15, including the Linux room suite and Blender 5.3 on Ubuntu 24.04 and macOS 15. The native workflow's desktop jobs passed on Ubuntu 26.04 Arm and macOS 15 Intel. Its browser jobs all failed, as items 2, 5 and 6 describe.
 2. Confirm the Safari 27.2 native jobs pass `node live/native-flow.mjs safari --file-list` and `--drop` with the Safari-only one-level PNG allowance in `live/tests/file-events.mjs`. Record the PNG hash prefix and changed-value count each job prints. If the step exceeds one gray level, the check fails and prints the step. Investigate before widening it.
 3. On macOS 26, Safari's PNG page usually prints `205d9533` at 386,989 changed values. Two other variants appeared once each: `f65ad620…`, and an unprinted hash at 264,157 values. Both stayed within one level. Record the hash if either recurs.
 4. `npm run verify:architecture` failed once on the Mac while other checks ran at the same time, and the assertion message was lost. It then passed 22 times, including under full CPU load and the same concurrent checks. If it fails again, keep the full log. The growth check now names its series. The [Mac report](../validation/Mac-native.md#architecture-suite-repeats) lists the margins of the two timing checks.
+5. The Safari 27.2 jobs never reached `--file-list` and `--drop` (item 2). The step before them runs `node live/native-flow.mjs safari`, which sets files by SafariDriver's disk path, and those files are unreadable, as documented. On macOS 15 (Arm and Intel) every disk file failed with `NotReadableError`, and the PNG with "Cannot decode this picture". Let the FileList and drop step run after that step fails, for example with `if: matrix.browser == 'safari' && !cancelled()`, so each job records both. On macOS 26, `live/safari-access.mjs` stopped at its first disk file with a synchronous `TypeError`. The input probably held no file. Make the probe record an empty FileList instead of throwing.
+6. Firefox 162 failed `node live/native-flow.mjs firefox --drop` on Ubuntu 26.04 Arm and macOS 15 Intel. The batch import itself succeeded, with the expected name and "2 notes · 2 staves · 2 pages", but the hook on `Worker.prototype.postMessage` in `live/tests/file-events.mjs` saw no pixel data, so `hashes` was empty. Find where Firefox's import sends the page pixels, for example a fallback off the worker for `file:` pages, before changing the check. The plain Firefox flow passed with all five formats and ten exports.
 
 ## Next for a person at the Mac
 

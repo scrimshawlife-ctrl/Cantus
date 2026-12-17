@@ -112,3 +112,11 @@ On 16 December 2026 the release document was served from a local HTTP server and
 - Chrome 159 loaded the page as a secure context, saved the default design as GLB, imported a generated 440 Hz WAV in **Create** and saved that design as GLB. The page requested only `/` and raised no errors.
 - Safari 26.3.1, driven by SafariDriver, loaded the same address, opened **Create** and imported the WAV through a DataTransfer FileList. A Finder-chosen file over HTTP was not tried.
 - `wrangler deploy --dry-run` read two files, 0.33 KiB of Worker upload, and no bindings. The 3.9 MB page uploads as a static asset.
+
+## Hosted CI while public
+
+Hosted jobs are refused while the repository is private because of an account billing limit. On 17 December 2026 the repository was public for about an hour so they could run.
+
+- [CI on `main`](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49959922041), started by hand so the Blender jobs run, at `6ed8102`: Windows, Ubuntu and macOS 15 verify jobs, the Linux room suite, and Blender 5.3 on Ubuntu 24.04 and macOS 15 passed.
+- [CI on pull request 9](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49958425303): all four jobs passed.
+- [Native compatibility on `main`](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/49959820252): the desktop jobs on Ubuntu 26.04 Arm and macOS 15 Intel passed, with real Blender jobs. Safari 27.2 on macOS 15 Arm, macOS 15 Intel and macOS 26, and Firefox 162 on Ubuntu 26.04 Arm and macOS 15 Intel, failed. [The work order](../handoff/NEXT.md) gives each cause.
