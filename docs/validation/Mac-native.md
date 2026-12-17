@@ -120,6 +120,17 @@ The site then grew a landing page, the app at `/live/` and two downloads. Built 
 - Safari 26.3.1 through SafariDriver loaded the landing page with its hero image and no overflow, loaded the library at `/live/`, and showed the not-found page.
 - The Mac kit served at `/download/Cantus-macOS.zip` passed `shasum -a 256 -c SHA256SUMS.txt` for every file after a fresh extraction. Two builds from the same document produced the same ZIP.
 
+### Deployed
+
+On 17 December 2026 `npm run deploy:web` published `main` at `0726e64` to `https://cantus.zer0state.com`, as version `3ff5ab38` of the `cantus` Worker. The first deploy, from `c188f38`, created the Worker, the DNS record and the certificate.
+
+- `/`, `/live/`, both downloads, `SHA256SUMS.txt` and the hero image returned 200. An unknown path returned the not-found page with status 404. `http://` returned 301 to `https://`. The security headers matched the local runtime.
+- The first deploy served `/download/Cantus-Live` with a SHA-256 that did not match the landing page. Cloudflare's AI Search feature, on for the zone, added four `agent:` meta tags (467 bytes) to HTML served to non-browser clients. Pull request 14 serves the download as `application/octet-stream`. After the second deploy, both downloads matched `SHA256SUMS.txt` and the values on the landing page.
+- The zone's Web Analytics injected a beacon script into every HTML page served to a browser. The pages' content policy blocked it before any request was sent, so no analytics ran, but each page logged one console error. Compression cut `/live/` from 3,893,482 to 1,191,916 bytes with Brotli, so `no-transform` is not used to stop the beacon.
+- Chrome 159 at 1366 × 860 and 390 × 844: no overflow, no console errors apart from the blocked beacon, no completed request outside the site and no axe violations. Both downloads saved under the expected names and matched the printed checksums. `/live/` loaded the library, and an unknown path showed the not-found page.
+- Safari 26.3.1 through SafariDriver loaded the landing page with its hero image, the library at `/live/` and the not-found page.
+- The local router's resolver cached a missing record for a few minutes after the deploy, while Cloudflare's name servers, 1.1.1.1 and 8.8.8.8 already returned it. The checks used the address from 1.1.1.1 until the cache expired.
+
 ## Hosted CI while public
 
 Hosted jobs are refused while the repository is private because of an account billing limit. On 17 December 2026 the repository was public for about an hour so they could run.

@@ -1,11 +1,12 @@
 # Next work order
 
-Updated 17 December 2026, after the first hosted CI run since pull request 2. Evidence: [native Mac run](../validation/Mac-native.md) and [hosted runs](../validation/Mac-native.md#hosted-ci-while-public).
+Updated 17 December 2026, after the repository became public and the site was deployed to cantus.zer0state.com. Evidence: [native Mac run](../validation/Mac-native.md) and [hosted runs](../validation/Mac-native.md#hosted-ci-while-public).
 
 ## Needs the owner
 
-1. Decide whether to publish the site at `https://cantus.zer0state.com`. It holds a landing page, Cantus Live at `/live/`, and the Mac kit and offline page as downloads. The repository is private, but the site carries the whole browser application and the Mac kit's desktop scripts. `npm run deploy:web` deploys it from the Mac. After a deploy, load `/`, `/live/` and both downloads in Safari and Chrome, check that `http://` redirects to `https://`, compare each download with `/download/SHA256SUMS.txt`, and record the result in [the Mac report](../validation/Mac-native.md#hosted-page).
-2. The repository has been public under the MIT License since 17 December 2026, and hosted CI runs on public repositories without the billing limit that refused every job from pull request 2 onward. If the repository is ever made private again, fix billing under GitHub **Settings → Billing and plans** first.
+1. The site has been live at `https://cantus.zer0state.com` since 17 December 2026 ([checks](../validation/Mac-native.md#deployed)). The zone's Web Analytics automatic setup injects its beacon into every page. The pages' content policy blocks it before it loads, so no analytics run, but each page logs one console error. To remove it, open **Web Analytics → Manage site** for zer0state.com, then **Advanced options → Add rule**, and disable it for the hostname `cantus.zer0state.com`. Do not add `Cache-Control: no-transform` instead: it also turns off Cloudflare's compression, which takes `/live/` from 1.19 MB to 3.89 MB on the wire.
+2. Decide whether to turn on secret scanning with push protection, private vulnerability reporting and Dependabot alerts for the public repository. All are off. [SECURITY.md](../../SECURITY.md) already points reporters to private vulnerability reporting when it is available.
+3. The repository has been public under the MIT License since 17 December 2026, and hosted CI runs on public repositories without the billing limit that refused every job from pull request 2 onward. If the repository is ever made private again, fix billing under GitHub **Settings → Billing and plans** first.
 
 ## Next for an agent once hosted CI runs
 
