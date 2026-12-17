@@ -39,22 +39,21 @@ jobs:
           uname -m
           npm ci --ignore-scripts
           npm run build
+      # SafariDriver's disk path gives Safari a File it cannot read, even on a
+      # blank page. safari-access.mjs records that limit on every run, so the
+      # application is opened through the Finder launcher route instead.
       - name: Run installed Safari with Apple WebDriver
         if: matrix.browser == 'safari'
         run: |
           /usr/bin/safaridriver --version
           sudo /usr/bin/safaridriver --enable
           node live/safari-access.mjs
-          case "$GITHUB_REF_NAME" in
-            test/safari-launch-*)
-              test -x "Open File in Safari.command"
-              sh -n "Open File in Safari.command"
-              echo "Open a selected document through the Finder launcher"
-              node live/native-flow.mjs safari --selected ;;
-            *) node live/native-flow.mjs safari ;;
-          esac
+          test -x "Open File in Safari.command"
+          sh -n "Open File in Safari.command"
+          echo "Open a selected document through the Finder launcher"
+          node live/native-flow.mjs safari --selected
       - name: Exercise Safari input and drop events without opening a preselected source
-        if: matrix.browser == 'safari'
+        if: matrix.browser == 'safari' && !cancelled()
         run: |
           node live/native-flow.mjs safari --file-list
           node live/native-flow.mjs safari --drop
