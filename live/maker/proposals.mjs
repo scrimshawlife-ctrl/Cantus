@@ -2786,10 +2786,11 @@ function buildBranchingHall(ctx, recipe, plate) {
     }
     mb.addBox({ id: 'el-b-w-wall-outer', roomId: rmWestWing, kind: 'wall', material: 'limestone_ashlar', cx: westOuterX - 0.225, y0: 0, cz: 1.0, dx: 0.45, dy: westEaveY, dz: 12.0, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
     mb.addBox({ id: 'el-b-w-slats', roomId: rmWestWing, kind: 'screen', material: 'timber_endgrain', cx: westInnerX - 0.08, y0: 0.4, cz: 5.5, dx: 0.16, dy: westEaveY - 0.6, dz: 2.6, structuralRole: 'secondary', acousticRole: 'screen', collision: true, openFraction: slatOpen });
-    // Grounded gable ridge posts carrying West ridge girder cleanly at South (Z=+7) and North (Z=-5) — zero floating cantilever!
-    mb.addBox({ id: 'el-b-w-ridge-post-s', roomId: rmWestWing, kind: 'pier', material: 'timber_soffit', cx: westCenterX, y0: 0, cz: 6.85, dx: 0.34, dy: westEaveY + 0.65, dz: 0.34, structuralRole: 'primary-bearing', acousticRole: 'column', collision: true });
-    mb.addBox({ id: 'el-b-w-ridge-post-n', roomId: rmWestWing, kind: 'pier', material: 'timber_soffit', cx: westCenterX, y0: 0, cz: -4.85, dx: 0.34, dy: westEaveY + 0.65, dz: 0.34, structuralRole: 'primary-bearing', acousticRole: 'column', collision: true });
-    const elBWestRidge = mb.addBox({ id: 'el-b-w-ridge', roomId: rmWestWing, kind: 'beam', material: 'timber_soffit', cx: westCenterX, y0: westEaveY + 0.55, cz: 1.0, dx: 0.36, dy: 0.45, dz: 12.0, structuralRole: 'primary-bearing', acousticRole: 'beam', collision: false });
+    // Grounded gable ridge posts carrying West high-inner-edge ridge girder cleanly beneath sloped roof (zero roof protrusion!)
+    const westRidgeX = westInnerX - 0.18;
+    mb.addBox({ id: 'el-b-w-ridge-post-s', roomId: rmWestWing, kind: 'pier', material: 'timber_soffit', cx: westRidgeX, y0: 0, cz: 6.85, dx: 0.34, dy: westEaveY + 0.52, dz: 0.34, structuralRole: 'primary-bearing', acousticRole: 'column', collision: true });
+    mb.addBox({ id: 'el-b-w-ridge-post-n', roomId: rmWestWing, kind: 'pier', material: 'timber_soffit', cx: westRidgeX, y0: 0, cz: -4.85, dx: 0.34, dy: westEaveY + 0.52, dz: 0.34, structuralRole: 'primary-bearing', acousticRole: 'column', collision: true });
+    const elBWestRidge = mb.addBox({ id: 'el-b-w-ridge', roomId: rmWestWing, kind: 'beam', material: 'timber_soffit', cx: westRidgeX, y0: westEaveY + 0.52, cz: 1.0, dx: 0.36, dy: 0.42, dz: 12.0, structuralRole: 'primary-bearing', acousticRole: 'beam', collision: false });
     mb.addBox({ id: 'el-b-w-roof', roomId: rmWestWing, kind: 'roof', material: 'timber_soffit', cx: westCenterX, y0: westEaveY, cz: 1.0, dx: 5.8, dy: 0.40, dz: 12.0, slopeY: [westEaveY, westEaveY + 1.0], structuralRole: 'primary-bearing', acousticRole: 'roof', collision: false });
 
     // East High-Voice Clerestory Frame (4.0 m wide post rhythm, tall 5.60 m eave, framed West clerestory)
@@ -3093,7 +3094,8 @@ function buildExcavatedTerrace(ctx, recipe, plate) {
     const elCEntryThreshold = mb.addBox({ id: 'el-c-entry-threshold', roomId: rmEntry, kind: 'sill', material: 'bronze_patinated', cx: 0, y0: yEntry, cz: 12.2, dx: 4.2, dy: 0.45, dz: 0.20, structuralRole: 'finish', acousticRole: 'none', collision: false });
     mb.addJoint({ id: 'jt-c-entry-threshold', code: 'J-01', name: 'Excavated Terrace South ridge bronze datum', elementIds: [elCEntryThreshold], position: [0, yEntry + 0.02, 12.2], orientation: [0, 0, -1], materials: ['bronze_patinated', 'limestone_honed'], dimensionsMm: { width: 120, proudHeight: 15 } });
 
-    // Stepped floor terraces & J-07 bronze step nosings
+    // Stepped floor terraces & J-07 bronze step nosings (grounded foundation plinth under South entry ridge!)
+    mb.addBox({ id: 'el-c-entry-foundation', roomId: 'site', kind: 'retaining-wall', material: 'limestone_ashlar', cx: -1.0, y0: -1.0, cz: 13.75, dx: 20.96, dy: yEntry + 0.6, dz: 3.46, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: false });
     mb.addBox({ id: 'el-c-floor-entry', roomId: rmEntry, kind: 'slab', material: 'limestone_honed', cx: -1.0, y0: yEntry - 0.4, cz: 13.75, dx: 21.0, dy: 0.4, dz: 3.5, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-ch1', roomId: rmCh1, kind: 'slab', material: 'limestone_honed', cx: 0, y0: yCh1 - 0.4, cz: 9.0, dx: 17.0, dy: 0.4, dz: 6.0, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-sky1', roomId: rmSky1, kind: 'slab', material: 'court_gravel', cx: 0, y0: ySky1 - 0.3, cz: 6.0 - skyCutWidth * 0.5, dx: 18.0, dy: 0.3, dz: skyCutWidth, structuralRole: 'site', acousticRole: 'floor', collision: false });

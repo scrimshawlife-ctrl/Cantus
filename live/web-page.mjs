@@ -293,10 +293,12 @@ export function landingPage({ version, commit, mac, page }) {
         <h1>Turn a score into a hall<br>you can walk through</h1>
         <p class="lede">Open a printed score, MusicXML or a recording. Cantus reads the notes on your computer and grows an idealized hall from them, ready to explore, hear and export.</p>
         <div class="actions">
-            <a class="button" href="/live/">Open Cantus Live${arrow}</a>
-            <a class="quiet" href="#download">Or download it for offline use</a>
+            <a class="button" href="/live/#create">Create from sound${arrow}</a>
+            <a class="button" href="/live/#example">Try the example${arrow}</a>
+            <a class="quiet" href="/live/">Explore buildings</a>
+            <a class="quiet" href="#download">Download offline</a>
         </div>
-        <p class="proof">Twelve walkable buildings · eight studies · scans, MusicXML or audio · no account, nothing to install</p>
+        <p class="proof">The Returning Court, Branching Hall &amp; Excavated Terrace · twelve surveyed buildings · eight studies · scans, MusicXML or audio · no account, nothing to install</p>
         <figure class="shot">
             <img src="/assets/cathedral.jpg" width="1440" height="900" alt="Cantus Live showing the Cathedral of Harmonics study: a ribbed nave lit by a rose window, with playback controls for Bach’s Prelude in C major" fetchpriority="high">
         </figure>

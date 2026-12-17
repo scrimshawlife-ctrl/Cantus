@@ -855,4 +855,12 @@ test('T-02 & T-08: live Returning Court stepFollowWalk traverses all 6 beats, pr
     };
     const found = findActiveRoom(nestedModel, 0, 1.6, 0);
     assert.equal(found?.id, 'rm-quiet-alcove');
+
+    // 5. jumpToCamera accepts direct pose objects (for reverse walk & arbitrary critic cameras)
+    const customJump = walker.jumpToCamera({ position: [3.5, 1.42, 2.5], yaw: 1.25, pitch: 0.28 });
+    assert.equal(customJump.ok, true);
+    assert.ok(Math.abs(customJump.pose.x - 3.5) < 1e-6);
+    assert.ok(Math.abs(customJump.pose.y - 1.42) < 1e-6);
+    assert.ok(Math.abs(customJump.pose.z - 2.5) < 1e-6);
+    assert.ok(Math.abs(customJump.pose.pitch - 0.28) < 1e-4);
 });

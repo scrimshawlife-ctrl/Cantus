@@ -1688,8 +1688,14 @@ async function init() {
 }
 init()
     .then(() => {
-        if (!document.getElementById('cantus-input')) return;
-        if (studio) return studio.act('create');
-        $('loading').querySelector('[data-do="create"]').click();
+        const hash = (location.hash || '').toLowerCase();
+        if (document.getElementById('cantus-input') || hash === '#create') {
+            if (studio) return studio.act('create');
+            $('loading')?.querySelector('[data-do="create"]')?.click();
+            return;
+        }
+        if (hash === '#example') {
+            worldCtrl?.openWorld('returning-court');
+        }
     })
     .catch(failure);

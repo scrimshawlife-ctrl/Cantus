@@ -2251,12 +2251,28 @@ export function createWalker(model, options = {}) {
         return { ...recovery, pose: snapshotPose() };
     }
 
-    function jumpToCamera(cameraId) {
-        const cam = Array.isArray(ctx.model?.cameras)
-            ? ctx.model.cameras.find((c) => c.id === cameraId)
-            : null;
+    function jumpToCamera(cameraIdOrPose) {
+        let cam = null;
+        if (typeof cameraIdOrPose === 'string') {
+            cam = Array.isArray(ctx.model?.cameras)
+                ? ctx.model.cameras.find((c) => c.id === cameraIdOrPose)
+                : null;
+        } else if (cameraIdOrPose && typeof cameraIdOrPose === 'object') {
+            const pos = cameraIdOrPose.position;
+            const px = Array.isArray(pos) ? pos[0] : cameraIdOrPose.x;
+            const py = Array.isArray(pos) ? pos[1] : cameraIdOrPose.y;
+            const pz = Array.isArray(pos) ? pos[2] : cameraIdOrPose.z;
+            if (Number.isFinite(px) && Number.isFinite(py) && Number.isFinite(pz)) {
+                cam = {
+                    id: cameraIdOrPose.id || 'custom-pose',
+                    position: [px, py, pz],
+                    yaw: Number.isFinite(cameraIdOrPose.yaw) ? cameraIdOrPose.yaw : pose.yaw,
+                    pitch: Number.isFinite(cameraIdOrPose.pitch) ? cameraIdOrPose.pitch : pose.pitch,
+                };
+            }
+        }
         if (!cam) return { ok: false, pose: snapshotPose() };
-        pushUndo(`camera:${cameraId}`);
+        pushUndo(`camera:${cam.id}`);
         if (mode === 'follow') interruptFollow();
         const [x, y, z] = cam.position;
         const fl = sampleWalkableFloor(ctx, x, z);

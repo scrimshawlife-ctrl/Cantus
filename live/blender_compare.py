@@ -189,34 +189,40 @@ def pick_cameras(cameras: list[dict]) -> list[dict]:
     return chosen
 
 
-def configure_cycles(scene: bpy.types.Scene) -> None:
+def configure_cycles(scene: bpy.types.Scene) -> bool:
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 48
-    scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.015
-    scene.cycles.sample_clamp_indirect = 8.0
-    scene.cycles.max_bounces = 8
-    scene.cycles.diffuse_bounces = 4
-    scene.cycles.glossy_bounces = 3
-    scene.cycles.transmission_bounces = 4
+    valid_denoisers = set()
     try:
-        scene.cycles.use_denoising = True
         if hasattr(scene.cycles, "denoiser"):
             valid_denoisers = {
                 item.identifier
                 for item in scene.cycles.bl_rna.properties["denoiser"].enum_items
             }
-            if "OPENIMAGEDENOISE" in valid_denoisers:
-                scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        if hasattr(scene.cycles, "denoising_input_passes"):
-            try:
-                scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
-            except Exception:
-                pass
+    except Exception:
+        valid_denoisers = set()
+
+    has_oidn = "OPENIMAGEDENOISE" in valid_denoisers
+    scene.cycles.samples = 48 if has_oidn else 96
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.015 if has_oidn else 0.012
+    scene.cycles.sample_clamp_indirect = 5.0
+    scene.cycles.max_bounces = 6
+    scene.cycles.diffuse_bounces = 3
+    scene.cycles.glossy_bounces = 3
+    scene.cycles.transmission_bounces = 4
+    try:
+        scene.cycles.use_denoising = has_oidn
+        if has_oidn:
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+            if hasattr(scene.cycles, "denoising_input_passes"):
+                try:
+                    scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+                except Exception:
+                    pass
         for vl in scene.view_layers:
             if hasattr(vl, "cycles") and hasattr(vl.cycles, "use_denoising"):
-                vl.cycles.use_denoising = True
+                vl.cycles.use_denoising = has_oidn
     except Exception:
         pass
     scene.render.resolution_x = 960
@@ -231,6 +237,7 @@ def configure_cycles(scene: bpy.types.Scene) -> None:
         except Exception:
             pass
     scene.view_settings.exposure = -0.15
+    return has_oidn
 
 
 def render_camera(scene: bpy.types.Scene, cam_spec: dict, out_dir: Path) -> dict:

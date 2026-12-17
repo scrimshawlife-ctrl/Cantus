@@ -86,7 +86,10 @@ Reference environment: Linux WSL2, AMD Ryzen AI MAX+ 395 (32 CPUs, 31 GiB RAM), 
 | Independent Critique Cycles 1 -> 2 -> 3 (`@critic`) | **PASS** | `38.75 -> 67.50 -> 87.50 / 100` (Rows: `4, 3, 3, 4, 4, 3, 4`) |
 | Real Apple Silicon macOS Safari 27.2 Arm / Finder check | **UNTESTED** | Defensive `encodeCanvasBlob` (`toDataURL` + `fflate` PNG) implemented; real Mac hardware check remains open |
 | Real GPU Desktop & Mobile Hardware FPS | **UNTESTED** | Container runs CPU `llvmpipe`; hardware 60 fps / 30 fps verification remains open |
-| Continuous H.264 `.mp4` Silent Walk Capture | **BLOCKED** | No H.264 muxer in container (`ffmpeg` absent); delivered 48 sequential walk frames + camera trace + metrics |
+| Continuous Silent Walkthrough Videos (`.webm`) | **PASS** | `reports/cycle4/returning-court-walk.webm` (`2.07 MB`, 121 frames, 6 beats) & `returning-court-reverse-walk.webm` (`4.43 MB`, 81 frames, 4 reverse rooms) captured uncut at `1280×720` in Quiet View |
+| Reordered BWV 846 & A-A-B Visual Interventions | **PASS** | Reversing BWV 846 (`rev-2dd3e7e106bac15e`) collapses West Lantern (`12.1 m -> 3.1 m`), relocates `11.34 m` Lantern to East wing, and opens sealed reveal; A-A-B control (`rev-8a6e7378b3187d5a`) caps height at `4.2 m` |
+| Live-RAF Reverse Walk (`walker.jumpToCamera`) | **PASS** | `reverse-01..04.png` traverse `West Settling -> North Bright -> East Gallery -> South Entry` with `0` snap-back |
+| Truthful Capability Matrix | **PASS** | Shipped in `docs/validation/Capability-Matrix.md` |
 | Non-Muted Human Perceptual Audio & 10-Person Pilot | **OPEN (HUMAN)** | Protocol documented in Section 6 below; no human subjects recruited or simulated |
 
 ---
