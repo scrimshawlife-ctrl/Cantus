@@ -9,6 +9,7 @@ import { scannedPDF } from './tests/scanned-pdf.mjs';
 // Never walk the working directory. It may contain the owner's recordings,
 // local project paths, scratch output and browser test reports.
 const sources = [
+    'LICENSE',
     'Guide.html',
     'Start Cantus Live.command',
     'Open File in Safari.command',

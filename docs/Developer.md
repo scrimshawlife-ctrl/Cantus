@@ -4,7 +4,7 @@ See [maintenance conventions](Maintenance.md) for the current module boundaries 
 
 ## Build the local document
 
-The source repository contains the classic app and the new instrument. The Mac ZIP includes the built HTML and is ready to open. For a fresh source checkout, clone the private repository or use the [Mac handoff](../HANDOFF.md). Generated HTML, projects and distribution archives are excluded from Git.
+The source repository contains the classic app and the new instrument. The Mac ZIP includes the built HTML and is ready to open. For a fresh source checkout, clone [the repository](https://github.com/scrimshawlife-ctrl/Cantus) or use the [Mac handoff](../HANDOFF.md). Generated HTML, projects and distribution archives are excluded from Git.
 
 Use Node 22.13 or later. CI selects Node 26. The validation machine used Node 26.13.1 and npm 11.20.0. Install the locked dependencies from the project directory.
 
