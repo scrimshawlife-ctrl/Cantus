@@ -113,6 +113,13 @@ On 16 December 2026 the release document was served from a local HTTP server and
 - Safari 26.3.1, driven by SafariDriver, loaded the same address, opened **Create** and imported the WAV through a DataTransfer FileList. A Finder-chosen file over HTTP was not tried.
 - `wrangler deploy --dry-run` read two files, 0.33 KiB of Worker upload, and no bindings. The 3.9 MB page uploads as a static asset.
 
+The site then grew a landing page, the app at `/live/` and two downloads. Built at `245771c` and served by the same local runtime:
+
+- `/`, `/live/`, `/download/Cantus-macOS.zip`, `/download/Cantus-Live`, `/download/SHA256SUMS.txt` and `/assets/cathedral.jpg` returned 200. `/live`, `/index.html` and `/download/Cantus-Live.html` redirected. An unknown path and `/_headers` returned the branded page with status 404. Both downloads carried `Content-Disposition: attachment` with the right file name, and their bytes matched the staged files.
+- Chrome 159 at 1366 × 860 and 390 × 844: no horizontal overflow, no console messages and no requests outside the site. axe found no violations at either size with motion allowed. Both download buttons saved the expected file name, and each file's SHA-256 matched the value printed beside it. **Open Cantus Live** reached `/live/`, which loaded the library with no request outside the site. Its only console line was the Three.js shadow warning that pull request 11 removes.
+- Safari 26.3.1 through SafariDriver loaded the landing page with its hero image and no overflow, loaded the library at `/live/`, and showed the not-found page.
+- The Mac kit served at `/download/Cantus-macOS.zip` passed `shasum -a 256 -c SHA256SUMS.txt` for every file after a fresh extraction. Two builds from the same document produced the same ZIP.
+
 ## Hosted CI while public
 
 Hosted jobs are refused while the repository is private because of an account billing limit. On 17 December 2026 the repository was public for about an hour so they could run.
