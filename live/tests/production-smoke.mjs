@@ -48,6 +48,17 @@ export async function production(browser, driver, folder, downloads, openOffline
     await navigate(site + '/');
     await home();
     console.log('Production start', site, browser, version);
+    if (process.env.CANTUS_INTEL_MAC === 'true') {
+        const renderer = await execute(`
+            const gl = document.createElement('canvas').getContext('webgl2');
+            if (!gl || gl.isContextLost()) return 'unavailable';
+            const debug = gl.getExtension('WEBGL_debug_renderer_info');
+            const name = gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL || gl.RENDERER);
+            gl.getExtension('WEBGL_lose_context')?.loseContext();
+            return name;
+        `);
+        console.log('Intel Mac WebGL 2 renderer', renderer);
+    }
     const cards = await execute('return Array.from(document.querySelectorAll(".card code"), x => x.textContent)');
     for (const [, , expected] of files) assert.ok(cards.includes(expected), 'Release hash missing from homepage');
     const openLive = async hash => {

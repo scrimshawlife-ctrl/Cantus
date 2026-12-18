@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: cantus-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -57,7 +57,7 @@ jobs:
       - name: Check live navigation and saved downloads
         shell: bash
         env:
-          CANTUS_SOFTWARE_GL: ${{ matrix.browser == 'firefox' && matrix.os != 'ubuntu-26.04-arm' }}
+          CANTUS_SOFTWARE_GL: ${{ matrix.browser == 'firefox' && matrix.os != 'ubuntu-26.04-arm' && runner.environment == 'github-hosted' }}
           BROWSER: ${{ matrix.browser }}
           CANTUS_INTEL_MAC: ${{ endsWith(matrix.os, '-intel') }}
           CANTUS_REQUIRE_3D: ${{ !endsWith(matrix.os, '-intel') }}

@@ -128,6 +128,9 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
                         'webgl.forbid-software': false,
                         ...(process.platform === 'darwin' ? {
                             'webgl.disable-angle': true,
+                            // Let the disposable runner identify Apple's software rasterizer
+                            // so Cantus can select its reduced-cost rendering path.
+                            'webgl.sanitize-unmasked-renderer': false,
                             'layout.css.devPixelsPerPx': '1.0',
                         } : {}),
                     } : {}),
