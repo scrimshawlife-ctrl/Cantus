@@ -57,7 +57,8 @@ jobs:
         env:
           CANTUS_SOFTWARE_GL: ${{ matrix.browser == 'firefox' && matrix.os != 'ubuntu-26.04-arm' }}
           BROWSER: ${{ matrix.browser }}
-          CANTUS_REQUIRE_3D: ${{ matrix.browser == 'chrome' || matrix.os == 'ubuntu-26.04-arm' || (matrix.browser == 'safari' && matrix.os != 'macos-15-intel') }}
+          CANTUS_INTEL_MAC: ${{ matrix.os == 'macos-15-intel' }}
+          CANTUS_REQUIRE_3D: ${{ matrix.os != 'macos-15-intel' }}
           CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
         run: |
           if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 ]]; then

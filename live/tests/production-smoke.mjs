@@ -68,15 +68,6 @@ export async function production(browser, driver, folder, downloads, openOffline
     await home();
     console.log('Production homepage, Create, Back to homepage, Forward to Create passed');
     await openLive('#example');
-    console.log('Graphics', JSON.stringify(await execute(`
-        const gl = document.querySelector('#hall')?.getContext('webgl2');
-        if (!gl) return { webgl2: false };
-        const debug = gl.getExtension('WEBGL_debug_renderer_info');
-        return { webgl2: true, lost: gl.isContextLost(),
-            renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL || gl.RENDERER),
-            precision: [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map(s =>
-                gl.getShaderPrecisionFormat(s, gl.HIGH_FLOAT)?.precision ?? null) };
-    `)));
     const full = await execute('return !!document.querySelector("#aName")');
     if (process.env.CANTUS_REQUIRE_3D === 'true')
         assert.ok(full, 'Expected the 3D library on this runner');
@@ -99,9 +90,37 @@ export async function production(browser, driver, folder, downloads, openOffline
     await navigate(site + '/');
     await home();
     await openLive('');
+    console.log('Graphics', JSON.stringify(await execute(`
+        const gl = document.querySelector('#hall')?.getContext('webgl2');
+        if (!gl) return { webgl2: false };
+        const debug = gl.getExtension('WEBGL_debug_renderer_info');
+        return { webgl2: true, lost: gl.isContextLost(),
+            renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL || gl.RENDERER),
+            precision: [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map(s =>
+                gl.getShaderPrecisionFormat(s, gl.HIGH_FLOAT)?.precision ?? null) };
+    `)));
     await verifyFragments(browser, execute, click, travel);
     await navigate(site + '/');
     await home();
+    if (!full) {
+        // Probe a fresh canvas on the static homepage, outside Cantus Live.
+        for (const preference of ['default', 'high-performance', 'low-power']) {
+            const result = await execute(`
+                const canvas = document.createElement('canvas');
+                const gl = canvas.getContext('webgl2', {powerPreference: arguments[0]});
+                if (!gl) return {webgl2: false};
+                gl.clearColor(1, 0, 0, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                const pixel = new Uint8Array(4);
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+                const info = {lost: gl.isContextLost(), pixel: Array.from(pixel),
+                    precision: gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision ?? null};
+                gl.getExtension('WEBGL_lose_context')?.loseContext();
+                return info;
+            `, preference);
+            console.log('Independent WebGL 2 probe', preference, JSON.stringify(result));
+        }
+    }
     await click('nav a[href="#download"]');
     await wait('location.hash === "#download"', 'download section');
     const saved = [];

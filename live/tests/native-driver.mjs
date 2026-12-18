@@ -125,8 +125,11 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
                 prefs: {
                     ...(process.env.CANTUS_SOFTWARE_GL === 'true' ? {
                         'webgl.force-enabled': true,
-                        'webgl.allow-software': true,
-                        'webgl.disabled': false,
+                        'webgl.forbid-software': false,
+                        ...(process.platform === 'darwin' ? {
+                            'webgl.disable-angle': true,
+                            'layout.css.devPixelsPerPx': '1.0',
+                        } : {}),
                     } : {}),
                     'browser.download.folderList': 2,
                     'browser.download.dir': folder,
@@ -145,6 +148,8 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
             return '/element/' + found['element-6066-11e4-a52e-4f735466cecf'];
         };
         const caps = started.capabilities;
+        if (process.env.CANTUS_INTEL_MAC === 'true')
+            await call('/window/rect', { width: 800, height: 640 });
         console.log(
             'Driver',
             caps.browserName,
