@@ -1,3 +1,5 @@
+import { strataPlate } from './strata.mjs';
+
 // Landing and not-found pages for the hosted site. They are plain documents:
 // no scripts, no web fonts and no requests beyond this site's own image.
 // The colors and type follow the application so the two read as one product.
@@ -38,11 +40,12 @@ const style = `
     --paper: #faf7ec;
     --gold: #f3d39a;
     --muted: #c0cac8;
-    --line: #ffffff2d;
-    --ink: #10191b;
+    --line: #f0e8d433;
+    --ink: #0e1719;
     --serif: Georgia, 'Times New Roman', serif;
     --sans: system-ui, 'Segoe UI', sans-serif;
-    --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --teal-hi: #9bd7c7;
+    font-variant-numeric: tabular-nums;
     color-scheme: dark;
 }
 html { scroll-behavior: smooth; scroll-padding-top: 24px; }
@@ -74,7 +77,7 @@ code { font: 14px/20px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--m
     z-index: 2;
 }
 .skip:focus { top: 16px; }
-.wrap { width: min(1120px, 100% - 48px); margin: 0 auto; }
+.wrap { width: min(1270px, 100% - 48px); margin: 0 auto; }
 header.top {
     display: flex;
     align-items: center;
@@ -92,18 +95,15 @@ header.top {
     text-transform: uppercase;
 }
 .brand svg { width: 32px; height: 32px; color: var(--gold); }
-.top nav a { color: var(--paper); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; padding: 8px 12px; border-radius: 9999px; border: 1px solid var(--line); transition: background-color 700ms var(--ease), border-color 700ms var(--ease); }
-.top nav a:hover { background: #ffffff14; border-color: #ffffff4d; }
+.top nav a { color: var(--paper); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; padding: 8px 12px; border-radius: 9999px; border: 1px solid var(--line); }
+.top nav a:hover { background: #faf7ec14; border-color: #faf7ec4d; }
 .hero { padding: 48px 0 64px; }
 .eyebrow { color: var(--gold); font-size: 12px; line-height: 16px; letter-spacing: 0.16em; text-transform: uppercase; margin: 0 0 16px; }
 .hero h1 {
     max-width: 680px;
     font-size: 60px;
     line-height: 1;
-    background: linear-gradient(90deg, var(--paper), #aeb8b6);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    letter-spacing: -.045em;
 }
 .lede { max-width: 680px; color: var(--muted); font-size: 18px; line-height: 28px; margin: 24px 0 32px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
@@ -119,13 +119,12 @@ header.top {
     line-height: 24px;
     font-weight: 600;
     text-decoration: none;
-    transition: transform 700ms var(--ease), background-color 700ms var(--ease);
+
 }
 .button:hover { background: #f8e2b8; transform: translateY(-2px); }
 .button:active { transform: scale(0.98); }
 .button svg { width: 16px; height: 16px; }
 .quiet { color: var(--paper); font-weight: 600; }
-.proof { color: var(--muted); font-size: 14px; line-height: 20px; margin: 32px 0 0; }
 .shot {
     margin: 48px 0 0;
     border: 1px solid var(--line);
@@ -137,10 +136,10 @@ header.top {
 section { padding: 64px 0; }
 section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
 .intro { color: var(--muted); max-width: 680px; margin: 16px 0 0; }
-.steps { list-style: none; padding: 0; margin: 40px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; counter-reset: step; }
-.steps li { border: 1px solid var(--line); border-radius: 16px; padding: 24px; background: var(--raised); counter-increment: step; }
-.steps li::before { content: counter(step); display: block; color: var(--gold); font: 30px/36px var(--serif); margin-bottom: 16px; }
-.steps h3 { font-size: 20px; line-height: 28px; margin-bottom: 8px; }
+.steps { margin: 40px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { padding: 26px 0; display:grid; grid-template-columns: 3rem 2fr 3fr; gap: 16px; border-top: 1px solid var(--line); counter-increment: step; }
+.steps li::before { content: counter(step, decimal-leading-zero); color: var(--gold); }
+.steps h3 { font-size: 26px; line-height: 30px; }
 .steps p { margin: 0; color: var(--muted); }
 .tagline { padding: 96px 0; }
 .tagline p { max-width: 900px; margin: 0; font: 48px/1 var(--serif); text-wrap: balance; }
@@ -157,7 +156,7 @@ section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
 .faq details { border: 1px solid var(--line); border-radius: 16px; background: var(--raised); }
 .faq summary { cursor: pointer; padding: 16px 24px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: '+'; color: var(--gold); font: 24px/24px var(--serif); transition: transform 700ms var(--ease); }
+.faq summary::after { content: '+'; color: var(--gold); font: 24px/24px var(--serif); }
 .faq details[open] summary::after { transform: rotate(45deg); }
 .faq details p { margin: 0; padding: 0 24px 24px; color: var(--muted); }
 .final { text-align: center; }
@@ -172,28 +171,35 @@ footer p { margin: 0 0 8px; max-width: 780px; }
     section > .wrap > h2 { font-size: 30px; line-height: 36px; }
     .card { padding: 24px; }
 }
-@media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-        .reveal {
-            animation: rise linear both;
-            animation-timeline: view();
-            animation-range: entry 0% entry 70%;
-            animation-timing-function: var(--ease);
-        }
-        .tagline span {
-            animation: lit linear both;
-            animation-timeline: view();
-            animation-range: cover calc(18% + var(--i) * 3%) cover calc(22% + var(--i) * 3%);
-            animation-timing-function: var(--ease);
-        }
-    }
+header.top { border-bottom: 1px solid var(--line); }
+.top nav a,.quiet,.button { display:inline-flex; min-height:44px; align-items:center; }
+.button { padding:14px 20px; border-radius:4px; }
+.hero.split { display:grid; grid-template-columns: 44fr 56fr; align-items:center; padding:clamp(40px,6vw,90px) 0; border-bottom:1px solid var(--line); }
+.split h1 { font-size:clamp(54px,6.5vw,100px); line-height:1.01; }
+.split em { color:var(--gold); }
+.split .lede { max-width:37ch; }
+.split .actions { gap:10px 22px; }
+.split .quiet { font-size:15px; }
+.plate { margin:0; padding-left:5%; border-left:1px solid var(--line); }
+.strata-plate { display:block; width:100%; height:auto; }
+.plate figcaption { display:flex; justify-content:space-between; gap:10px; color:var(--teal-hi); font:12px/18px monospace; text-transform:uppercase; letter-spacing:.09em; margin-top:20px; }
+code,.card dl { font-variant-numeric:tabular-nums; }
+.card, .card dd { min-width:0; }
+@media(max-width:860px) {
+    header.top { padding:12px 0; }
+    .hero.split { grid-template-columns:1fr; gap:24px; padding:32px 0; }
+    .split h1 { font-size:clamp(38px,11.8vw,66px); }
+    .split .lede { margin:16px 0; font-size:16px; line-height:24px; }
+    .split .actions { gap:6px 16px; }
+    .split .button { padding:12px 14px; font-size:15px; }
+    .plate { padding:20px 0 0; border:0; border-top:1px solid var(--line); max-width:520px; }
+    .steps li { grid-template-columns:2rem 1fr; }
+    .steps p { grid-column:2; }
+    .card dl { grid-template-columns:1fr; }
 }
-@keyframes rise { from { opacity: 0; transform: translateY(64px); filter: blur(12px); } to { opacity: 1; transform: none; filter: none; } }
-/* The resting tone keeps 3.9:1 against the page, enough for large text. */
-@keyframes lit { from { color: #707470; } to { color: var(--paper); } }
-@media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    * { transition: none !important; }
+@media(prefers-reduced-motion:reduce) {
+    html { scroll-behavior:auto; }
+    .button:hover,.button:active { transform:none; }
 }
 `;
 
@@ -222,12 +228,6 @@ const arrow =
     '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const downArrow =
     '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2v10M4 8l4 4 4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-const words = (text, start = 0) =>
-    text
-        .split(' ')
-        .map((word, i) => `<span style="--i:${start + i}">${escape(word)}</span>`)
-        .join(' ');
 
 const faq = [
     [
@@ -288,49 +288,51 @@ export function landingPage({ version, commit, mac, page }) {
     </header>
 </div>
 <main id="main">
-    <div class="wrap hero">
-        <p class="eyebrow">Cantus Live ${escape(version)}</p>
-        <h1>Turn a score into a hall<br>you can walk through</h1>
-        <p class="lede">Open a printed score, MusicXML or a recording. Cantus reads the notes on your computer and grows an idealized hall from them, ready to explore, hear and export.</p>
-        <div class="actions">
-            <a class="button" href="/live/#create">Create from sound${arrow}</a>
-            <a class="button" href="/live/#example">Try the example${arrow}</a>
-            <a class="quiet" href="/live/">Explore buildings</a>
-            <a class="quiet" href="#download">Download offline</a>
+    <div class="wrap hero split">
+        <div>
+            <p class="eyebrow">Cantus Live ${escape(version)}</p>
+            <h1>Walk inside<br><em>your music.</em></h1>
+            <p class="lede">Bring a printed score, MusicXML or a recording. Cantus turns the notes into a hall you can walk through, listen to and export. Your files stay on this device.</p>
+            <div class="actions">
+                <a class="button" href="/live/#create">Create a hall${arrow}</a>
+                <a class="quiet" href="/live/#example">Try the example</a>
+            </div>
         </div>
-        <p class="proof">The Returning Court, Branching Hall &amp; Excavated Terrace · twelve surveyed buildings · eight studies · scans, MusicXML or audio · no account, nothing to install</p>
-        <figure class="shot">
-            <img src="/assets/cathedral.jpg" width="1440" height="900" alt="Cantus Live showing the Cathedral of Harmonics study: a ribbed nave lit by a rose window, with playback controls for Bach’s Prelude in C major" fetchpriority="high">
+        <figure class="plate">
+            ${strataPlate}
+            <figcaption><span>Fig. 01</span><span>Voices in section</span></figcaption>
         </figure>
     </div>
-
     <section aria-labelledby="how">
         <div class="wrap">
-            <h2 id="how" class="reveal">From notes to a building in three steps</h2>
+            <h2 id="how">From notes to a building in three steps</h2>
             <ol class="steps">
-                <li class="reveal"><h3>Bring a score or recording</h3><p>Choose a PDF or image scan, MusicXML, MXL or an audio file. Start with the sample scan in the Mac kit if you have nothing to hand.</p></li>
-                <li class="reveal"><h3>Cantus reads it locally</h3><p>It finds the staves and notes, or measures the pitches in a recording, and shows what it detected so you can correct it.</p></li>
-                <li class="reveal"><h3>Walk, listen and export</h3><p>Explore the hall, run a wave check, then save a project with the model, blueprint and drawings.</p></li>
+                <li><h3>Bring a score or recording</h3><p>Choose a PDF or image scan, MusicXML, MXL or an audio file. Start with the sample scan in the Mac kit if you have nothing to hand.</p></li>
+                <li><h3>Cantus reads it locally</h3><p>It finds the staves and notes, or measures the pitches in a recording, and shows what it detected so you can correct it.</p></li>
+                <li><h3>Walk, listen and export</h3><p>Explore the hall, run a wave check, then save a project with the model, blueprint and drawings.</p></li>
             </ol>
         </div>
     </section>
 
-    <section class="tagline" aria-label="Privacy">
+    <section class="tagline" aria-label="Library">
         <div class="wrap">
-            <p>${words('Your music stays on your computer.')}<br>${words('The hall it grows is yours to keep.', 6)}</p>
+            <p>Visit twelve surveyed buildings and eight sound studies.</p>
+            <a class="quiet" href="/live/">Explore buildings →</a>
+            <figure class="shot">
+                <img src="/assets/cathedral.jpg" width="1440" height="900" loading="lazy" alt="A ribbed nave lit by a rose window in the Cathedral of Harmonics study">
+            </figure>
         </div>
     </section>
-
     <section id="download" aria-labelledby="take">
         <div class="wrap">
-            <h2 id="take" class="reveal">Take Cantus offline</h2>
-            <p class="intro reveal">Both downloads contain the same Cantus Live you can open above. Once saved, they work without a connection.</p>
+            <h2 id="take">Take Cantus offline</h2>
+            <p class="intro">Both downloads contain the same Cantus Live you can open above. Once saved, they work without a connection.</p>
             <div class="cards">
-                <article class="card reveal">
+                <article class="card">
                     <h3>Cantus for Mac</h3>
                     <p>Cantus Live, two Safari launchers, the classic desktop app and three sample files to try first. Open Cantus Live.html in Firefox or Chrome. The desktop app also needs Python 3 with Tk and Blender.</p>${download(mac, 'Download for Mac', 'ZIP')}
                 </article>
-                <article class="card reveal">
+                <article class="card">
                     <h3>Cantus Live, offline page</h3>
                     <p>One HTML file for Windows, Linux or Mac. Save it anywhere and open it in Firefox or Chrome, even without a connection.</p>${download(page, 'Download the page', 'HTML')}
                 </article>
@@ -341,7 +343,7 @@ export function landingPage({ version, commit, mac, page }) {
 
     <section aria-labelledby="questions">
         <div class="wrap">
-            <h2 id="questions" class="reveal">Questions</h2>
+            <h2 id="questions">Questions</h2>
             <div class="faq">${faq
                 .map(
                     ([q, a]) => `
@@ -354,7 +356,7 @@ export function landingPage({ version, commit, mac, page }) {
 
     <section class="final" aria-labelledby="start">
         <div class="wrap">
-            <h2 id="start" class="reveal">Hear what your score would build</h2>
+            <h2 id="start">Hear what your score would build</h2>
             <div class="actions">
                 <a class="button" href="/live/">Open Cantus Live${arrow}</a>
             </div>

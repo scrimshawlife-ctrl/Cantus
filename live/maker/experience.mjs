@@ -1,3 +1,5 @@
+import { strataPlate } from '../strata.mjs';
+
 // Modular UI & Interactive Spatial-Exploration Shell for Cantus (cantus/architecture/2).
 // Pure ESM: all state controllers, explanation/delta engines, and HTML/SVG renderers
 // run cleanly in Node.js (for unit tests) and in the browser (via ExperienceShell).
@@ -1677,6 +1679,7 @@ export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state
     <h2>Inspect &amp; Understand</h2>
     <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
   </div>
+  <figure class="cx-register"><figcaption>Voices in section · Concept study</figcaption>${strataPlate}</figure>
   ${body}
   ${overridesList}
   <details class="cx-technical" ${state?.technicalExpanded ? 'open' : ''}>

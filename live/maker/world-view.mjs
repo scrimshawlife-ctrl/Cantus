@@ -44,20 +44,20 @@ export const LIGHTING_PRESETS = Object.freeze({
     morning: Object.freeze({
         id: 'morning',
         exposure: 1.08,
-        sunColor: 0xfff2da,
+        sunColor: 0xffe4bc,
         sunIntensity: 2.85,
-        hemiSkyColor: 0xc2d8ee,
-        hemiGroundColor: 0xcbbba5,
+        hemiSkyColor: 0xb3d9d3,
+        hemiGroundColor: 0xd5b48b,
         hemiIntensity: 0.92,
         bounceColor: 0xf4e5cc,
         bounceIntensity: 0.34,
-        skyZenith: [0.36, 0.54, 0.74],
-        skyHorizon: [0.89, 0.87, 0.82],
+        skyZenith: [0.21, 0.47, 0.52],
+        skyHorizon: [0.97, 0.83, 0.64],
         skyGround: [0.68, 0.65, 0.59],
         sunDiscColor: [1.0, 0.94, 0.82],
         sunDiscStrength: 1.1,
-        fogColor: 0xe3dfd5,
-        fogDensity: 0.0038,
+        fogColor: 0xe7dcc7,
+        fogDensity: 0.0043,
         horizonGroundColor: 0xb6afa0,
         castShadow: true,
     }),
@@ -321,8 +321,8 @@ export class WorldView {
         this.scene.add(this.horizonGround);
 
         // World-space lighting rig (ZERO camera-attached point light, ZERO fake point-light blobs!)
-        this.hemisphereLight = new T.HemisphereLight(0xc2d8ee, 0xcbbba5, 0.92);
-        this.sunLight = new T.DirectionalLight(0xfff2da, 2.85);
+        this.hemisphereLight = new T.HemisphereLight(0xb3d9d3, 0xd5b48b, 0.92);
+        this.sunLight = new T.DirectionalLight(0xffe4bc, 2.85);
         this.sunLight.castShadow = true;
         const smSize = this._resolveShadowMapSize(this.quality);
         this.sunLight.shadow.mapSize.set(smSize, smSize);

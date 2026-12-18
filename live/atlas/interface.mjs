@@ -1,3 +1,5 @@
+import { strataPlate } from '../strata.mjs';
+
 import { places, labels, materials, typeName } from './catalog.mjs';
 import { surveys } from './surveys.mjs';
 import {
@@ -214,6 +216,7 @@ function designPanel(s, positions) {
             'For a recording or MusicXML score, open Create. It exports one building and its concept drawings.',
         ) +
         row(mainButton('create', 'Create from sound')) +
+        `<figure class="cx-register"><figcaption>Voices in section · Concept study</figcaption>${strataPlate}</figure>` +
         blurb(
             'Search the same architectural family at named stations. The solver uses unfitted models at 500 Hz, 1 kHz and 2 kHz. Study pairs are cleared for this search.',
         ) +

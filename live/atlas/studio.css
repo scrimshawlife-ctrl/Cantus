@@ -6,20 +6,12 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     inset: 0;
     pointer-events: none;
     --edge: clamp(20px, 3.8vw, 74px);
-    --cyan: #a4e1db;
-    --amber: #ffdda5;
-    --aLine: #dce9de38;
-    background:
-        linear-gradient(
-            180deg,
-            #030e14bf 0,
-            transparent 24%,
-            transparent 55%,
-            #0210186b 76%,
-            #020c13ee 100%
-        ),
-        radial-gradient(ellipse 74% 49% at left bottom, #000d17c9, transparent);
-    text-shadow: 0 1px 10px #0313198c;
+    --cyan: #9bd7c7;
+    --amber: #f3d39a;
+    --aLine: #f0e8d433;
+    color:#faf7ec;
+    font-variant-numeric:tabular-nums;
+    background:linear-gradient(0deg,#0c1517ed,transparent 42%);
 }
 #studio > * {
     pointer-events: auto;
@@ -33,7 +25,7 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
 #studio button {
     color: inherit;
     font-weight: 500;
-    transition: background 0.2s;
+
 }
 #studio button:hover {
     color: var(--amber);
@@ -65,7 +57,9 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     top: 0;
     left: 0;
     right: 0;
-    padding: 24px var(--edge);
+    padding: 16px var(--edge);
+    background:#0c1517ed;
+    border-bottom:1px solid var(--aLine);
     gap: 20px;
     justify-content: space-between;
 }
@@ -78,7 +72,6 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     letter-spacing: 0.22em;
     padding: 0;
     gap: 12px;
-    text-shadow: 0 1px 6px #16120e;
 }
 .aWord svg {
     color: var(--amber);
@@ -89,7 +82,6 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
 }
 #studio .aNav button {
     font-weight: 550;
-    text-shadow: 0 1px 9px #000;
 }
 #studio .aNav button:first-child {
     color: var(--amber);
@@ -101,20 +93,19 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
 .aLens,
 .aMap button,
 #aRestore {
-    background: #0b191fb8;
+    background: #121d20eb;
     border: 1px solid #f0eee13b;
-    backdrop-filter: blur(13px);
 }
 #studio .aGlass,
 #aRestore {
     font-size: 13px;
-    border-radius: 30px;
+    border-radius: 4px;
     padding: 9px 15px;
 }
 .aLens {
     top: 112px;
     left: var(--edge);
-    border-radius: 30px;
+    border-radius: 4px;
     padding: 3px;
     gap: 2px;
 }
@@ -122,13 +113,15 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     font-size: 13px;
     padding: 6px 16px;
     min-height: 32px;
-    border-radius: 30px;
+    border-radius: 4px;
 }
 #studio .aLens [aria-pressed='true'] {
     color: #0c2428;
     background: #f6ead3;
 }
 .aTitle {
+    border-left: 2px solid var(--amber);
+    padding-left: clamp(12px,1.6vw,28px);
     bottom: 5vh;
     left: var(--edge);
     max-width: min(75vw, 960px);
@@ -146,7 +139,6 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     text-wrap: balance;
     margin: 10px 0 8px;
     max-width: none;
-    text-shadow: 0 2px 25px #140f0a8c;
 }
 .aPlace {
     gap: 13px;
@@ -236,15 +228,12 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     position: absolute;
     inset: 14px 14px 14px auto;
     width: clamp(392px, 31vw, 500px);
-    background: #0b191ef7;
+    background: #121d20;
     border: 1px solid #fdebd32b;
     border-radius: 14px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    box-shadow: 0 20px 69px #0004;
-    text-shadow: none;
     scrollbar-color: #7c9597 #132125;
-    backdrop-filter: blur(18px);
     z-index: 4;
 }
 .aTab {
@@ -331,7 +320,7 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     border: 1px solid #c1d3cf4c;
     padding: 6px 30px 6px 10px;
     background: #193139;
-    color: #fff;
+    color: #faf7ec;
     max-width: 100%;
     width: auto;
 }
@@ -430,7 +419,6 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
 }
 #studio .aPlans button[aria-current='true'] {
     border-color: #ffd499;
-    box-shadow: 0 0 0 1px var(--amber);
 }
 #studio .aPlans button[aria-current='true'] strong:before {
     content: '✓ ';
@@ -469,7 +457,6 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     z-index: 7;
     max-width: 90vw;
     min-width: min(310px, 85vw);
-    box-shadow: 0 4px 16px #0002;
 }
 #studio:has(.aDrawer:not([hidden])) .aTools,
 #studio:has(.aDrawer:not([hidden])) .aMap {
@@ -479,7 +466,7 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
     visibility: hidden;
 }
 #studio:has(.aDrawer:not([hidden])) .aTitle {
-    max-width: calc(100vw - max(438px, 36vw));
+    max-width: calc(100% - max(438px, 36vw));
 }
 @media (max-width: 970px) {
     #studio .aTools button:last-child {
@@ -689,4 +676,14 @@ body.atlas-on main > :not(#hall, #loading, #studio, #notice) {
         font-size: 11px;
         padding-inline: 3px;
     }
+}
+
+#studio .aNav button:first-child { background:var(--amber); color:#0e1719; border-radius:4px; }
+#studio .aNav button:first-child:hover { background:#faf7ec; }
+@media (pointer:coarse) {
+    #studio .aLens button,#studio .aNav button,#studio .aTransport button { min-height:44px; }
+}
+@media (max-width:355px) {
+    #studio .aNav button { font-size:11px; padding-inline:1px; }
+    #studio .aNav { flex-wrap:wrap; }
 }
