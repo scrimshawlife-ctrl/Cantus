@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HASH'; script-src-elem 'sha256-HASH' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#101819">
+<meta name="theme-color" content="#0c1517">
 <title>Cantus · Resonant Architecture</title>
 <!--CREDITS-->
 <style>/*STYLES*/</style>
@@ -67,6 +67,13 @@
   <small>Preparing the hall…</small>
  </div>
 </main>
+<div id="drop-hint" role="status" hidden>Drop a score or recording to enter its hall</div>
+<div id="walk-pad" role="group" aria-label="Walk with touch">
+ <button data-step="forward" aria-label="Walk forward">↑</button>
+ <button data-step="left" aria-label="Step left">←</button>
+ <button data-step="back" aria-label="Step back">↓</button>
+ <button data-step="right" aria-label="Step right">→</button>
+</div>
 <div id="world-experience" hidden role="region" aria-label="Walkable architectural world">
  <canvas id="world-canvas" tabindex="0" aria-label="Walkable architectural building. Drag to look, WASD to walk, H for quiet view."></canvas>
  <div id="world-shell"></div>

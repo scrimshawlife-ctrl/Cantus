@@ -9,7 +9,6 @@ import { sections, sheet, dxf, schedule } from './drawings.mjs';
 import { Preview, renderField } from './preview.mjs';
 import { localBytes, localText, takeSelection } from './local-file.mjs';
 import { encodeCanvasBlob } from './canvas-encode.mjs';
-import { pcm } from './pcm.mjs';
 import { demonstrationForces } from '../audio.mjs';
 import { analyzeEvents, analyzeAudio } from './analysis.mjs';
 import {
@@ -43,6 +42,9 @@ function deriveAnalysisFromDrive(drive, rawAudio = null) {
         return analyzeAudio(rawAudio.samples, rawAudio.rate, {
             info: drive?.info || 'Recording',
         });
+    }
+    if (drive?.events?.length) {
+        return analyzeEvents(drive.events, drive.seconds, { kind: drive.kind, info: drive.info });
     }
     if (drive?.kind === 'BWV 846') {
         const events = demonstrationForces();
@@ -91,11 +93,11 @@ const slider = (name, label, a, b, step, unit = '') =>
 const select = (name, label, values) =>
     `<label class="cm-select">${label}<select name="${name}">${values.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>`;
 function html() {
-    return `<header><div><span class="cm-mark">C A N T U S</span><h2 id="cm-title">Form from sound</h2></div><div><button data-cm="all" class="cm-primary">Download project ↓</button><button data-cm="close" aria-label="Close designer">Close ×</button></div></header>
+    return `<header><div><span class="cm-mark">C A N T U S</span><h2 id="cm-title">Form from sound</h2></div><div><button data-cm="walk" class="cm-primary">Walk</button><button data-cm="all">Download project ↓</button><button data-cm="close" aria-label="Close designer">Close ×</button></div></header>
     <div class="cm-body"><aside>
-        <h3><span>01</span> Excitation</h3>
+        <h3><span>01</span> Score or recording</h3>
         <label class="cm-open">Open score or recording<input id="cm-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp,.avif,application/pdf,image/png,image/jpeg,image/webp,.xml,.musicxml,.mxl,.json,.zip,application/zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg"></label>
-        <p>Choose or drop a PDF, score image, MusicXML, MXL, recording, project ZIP or design JSON here. Files stay on this device.</p>
+        <p>Choose a file here to review it first. Drop a score or recording on the hall to walk straight in. Files stay on this device.</p>
         <div class="cm-signal"><strong id="cm-label"></strong><span id="cm-info"></span><button data-cm="demo">Bach example</button> <button data-cm="lab">Use a test frequency</button></div>
         <button data-cm="review" hidden>Review detected notes</button>
         <button data-cm="manual" hidden>Mark the new score manually</button>
@@ -129,7 +131,7 @@ function html() {
         <button data-cm="reset">Reset settings</button>
     </aside>
     <section class="cm-main">
-        <div class="cm-nav"><div role="group" aria-label="Inspect design"><button data-cm="model">3D model</button><button data-cm="plate">Plate</button><button data-cm="sheet">Blueprint</button><button data-cm="walk">Walk</button></div><div id="cm-camera"><button data-cm="clip">Cutaway</button><button data-cm="home">Fit</button></div><button data-cm="zoom">Enlarge</button></div>
+        <div class="cm-nav"><div role="group" aria-label="Inspect design"><button data-cm="model">3D model</button><button data-cm="plate">Plate</button><button data-cm="sheet">Blueprint</button></div><div id="cm-camera"><button data-cm="clip">Cutaway</button><button data-cm="home">Fit</button></div><button data-cm="zoom">Enlarge</button></div>
         <div class="cm-stage">
           <canvas id="cm-world" aria-label="Building preview. Drag to rotate, scroll to zoom."></canvas>
           <canvas id="cm-field" aria-label="Normalized plate displacement with a movable point force"></canvas>
@@ -301,22 +303,19 @@ export class Maker {
                         throw Error('Open a Form from sound design JSON.');
                     }
                 } else {
-                    if (/\.wav$/i.test(file.name)) {
-                        try {
-                            const wavBytes = new Uint8Array(await localBytes(file));
-                            controller.signal.throwIfAborted();
-                            rawAudio = pcm(wavBytes);
-                        } catch {
-                            rawAudio = null;
-                        }
-                    }
                     drive = await readDrive(file, (f) => {
                         controller.signal.throwIfAborted();
                         this.message('Measuring spectrum · ' + pct(f));
+                    }, (channels, rate) => {
+                        controller.signal.throwIfAborted();
+                        // The analyzer combines channel powers. Keep the individual
+                        // waveforms until the listener needs a point source.
+                        rawAudio = { samples: channels, rate };
                     });
                     controller.signal.throwIfAborted();
                 }
                 this.#applySource({ drive, label, printed: pages, rawAudio, restoredV2 });
+                return true;
             } catch (err) {
                 this.message(
                     controller.signal.aborted
@@ -570,7 +569,7 @@ export class Maker {
         if (key === 'manual' && this.manual) {
             const { pages, label } = this.manual;
             return reviewScore(pages, (result, drive) => {
-                this.#applySource({ drive, label, printed: result });
+                this.#applySource({ drive, label, printed: result, rawAudio: null });
                 this.buttons('manual').hidden = true;
                 this.manual = null;
             });
@@ -583,6 +582,7 @@ export class Maker {
         if (key === 'demo') {
             this.printed = null;
             this.drive = demonstration();
+            this.rawAudio = null;
             this.label = 'Example · BWV 846';
             this.needsFit = true;
             this.rebuild();
@@ -593,6 +593,7 @@ export class Maker {
             if (key === 'lab' || this.drive.kind === 'Laboratory force') {
                 this.printed = null;
                 this.drive = laboratory(+this.inputs.hz.value);
+                this.rawAudio = null;
                 this.label = 'Laboratory force';
             }
             this.needsFit = true;
@@ -621,7 +622,7 @@ export class Maker {
                 rev = createDesignRevision({ analysis, recipe, plate: this.plate, model: v2Model });
             }
             this.box.close();
-            this.onEnterWorld(rev, tess, this.label);
+            this.onEnterWorld(rev, tess, this.label, this.rawAudio);
             return;
         }
         if (key === 'zoom') {
@@ -717,8 +718,8 @@ export class Maker {
                 if (key === 'all') {
                     const canvas = document.createElement('canvas');
                     renderField(canvas, r, plate, model.rules.rows, true);
-                    const png = await encodeCanvasBlob(canvas, 'image/png').catch(() => {
-                        throw Error('Plate image could not be encoded.');
+                    const png = await encodeCanvasBlob(canvas, 'image/png').catch((error) => {
+                        throw Error('Plate image could not be encoded. ' + error.message);
                     });
                     files['Plate.png'] = new Uint8Array(await localBytes(png));
                     const n = r.summary.N + 1;

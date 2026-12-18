@@ -106,8 +106,8 @@ if (cantusLicense.includes('--')) throw Error('The license cannot sit inside an 
 const hash = createHash('sha256').update(js).digest('base64');
 const html = template
     .replace('/*STYLES*/', () => css + '\n' + atelier + '\n' + maker + '\n' + experienceCss)
+    .replaceAll("'sha256-HASH'", "'sha256-" + hash + "'")
     .replace('/*CODE*/', () => js)
-    .replace('HASH', hash)
     .replace(
         '<!--CREDITS-->',
         () =>

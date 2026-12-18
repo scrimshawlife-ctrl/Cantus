@@ -226,6 +226,26 @@ export function scoreVoice(key, rate = 24000) {
     return samples;
 }
 
+// Random access for the moving listener, using only the built-in Kroll demo.
+export function renderDemonstration() {
+    const rate = 24000;
+    const samples = new Float32Array(Math.ceil(rate * SCORE_DURATION));
+    const voices = new Map();
+    const loss = Math.exp(-1 / (rate * 0.092));
+    for (const { at, key, hold, level } of score) {
+        if (!voices.has(key)) voices.set(key, scoreVoice(key, rate));
+        const voice = voices.get(key);
+        const start = Math.round(rate * at);
+        const end = Math.min(voice.length, samples.length - start, Math.floor(rate * (hold + TAIL)));
+        let gain = level * SCORE_PLAYBACK_GAIN * 0.8;
+        for (let i = 0; i < end; i++) {
+            if (i >= rate * hold) gain *= loss;
+            samples[start + i] += voice[i] * gain * Math.min(1, i / (rate * 0.009), (end - i) / (rate * 0.035));
+        }
+    }
+    return { samples, rate };
+}
+
 export function toneFrame(seconds, config) {
     const hz = toneHz(config);
     const time = elapsed(seconds);

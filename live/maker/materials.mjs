@@ -5,6 +5,7 @@
 // via CanvasTexture in the browser with a safe pure-data DataTexture fallback in Node/headless.
 
 import * as T from 'three';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { MATERIAL_PALETTE, resolveMaterialKey } from './craft.mjs';
 
 export const MATERIAL_KEYS = Object.freeze(Object.keys(MATERIAL_PALETTE));
@@ -495,7 +496,8 @@ export function createMaterialLibrary(options = {}) {
         }
 
         const isGlass = key === 'glazing_clear';
-        const mat = new T.MeshStandardMaterial({
+        const Material = options.fields ? MeshStandardNodeMaterial : T.MeshStandardMaterial;
+        const mat = new Material({
             name: key,
             // When albedo map is bound, tint with pure white so exact calibrated map colors pass through
             color: map ? 0xffffff : new T.Color(spec.colorHex),
@@ -523,6 +525,7 @@ export function createMaterialLibrary(options = {}) {
             isGlazing: isGlass,
         };
 
+        options.fields?.bind(mat, key);
         materials.set(key, mat);
     }
 

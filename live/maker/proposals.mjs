@@ -15,6 +15,7 @@ import {
     validateRecipe,
 } from './schema.mjs';
 import { applySectionEdits } from './analysis.mjs';
+import { stratumOffsets } from './building.mjs';
 
 export const PROPOSAL_IDS = Object.freeze([
     'returning-court',
@@ -984,6 +985,9 @@ class ModelBuilder {
 // ============================================================================
 
 function buildReturningCourt(ctx, recipe, plate) {
+    const coverage = ctx.analysis.strata?.coverage ?? 0;
+    const strata = stratumOffsets(ctx.analysis.strata, ctx.w('register') * coverage);
+    const plinthDepth = round(0.56 + strata.plinth, 3);
     const spanScale = (recipe.parameters?.span ?? 36) / 36;
     const sunAz = recipe.parameters?.sunAzimuthDeg ?? 102;
     const sunAlt = recipe.parameters?.sunAltitudeDeg ?? 32;
@@ -992,7 +996,7 @@ function buildReturningCourt(ctx, recipe, plate) {
         extent: [-40, 40, -36, 36],
         compassNorth: [0, 0, -1],
         sun: { azimuthDeg: sunAz, altitudeDeg: sunAlt, direction: sunDirection(sunAz, sunAlt) },
-        groundProfile: { kind: 'plinth-level', datumY: 0, minY: -0.6, maxY: 0 },
+        groundProfile: { kind: 'plinth-level', datumY: 0, minY: round(-0.04 - plinthDepth, 3), maxY: 0 },
         perimeterDrainage: [
             { id: 'drain-s', box: { low: [-20.0, -0.42, 16.4], high: [20.0, -0.34, 17.0] }, material: 'court_gravel' },
             { id: 'drain-n', box: { low: [-20.0, -0.42, -18.4], high: [20.0, -0.34, -17.8] }, material: 'court_gravel' },
@@ -1033,9 +1037,10 @@ function buildReturningCourt(ctx, recipe, plate) {
           : ctx.peakFrac < 0.45
             ? 'east'
             : 'north';
-    const lanternHeight = lanternActive
+    const baseLanternHeight = lanternActive
         ? round(clamp(5.5 + 6.0 * (0.55 * ctx.peakDrive + 0.45 * Math.min(1, ctx.peakProm / 0.30)), 6.0, 12.2), 2)
         : baseSoffitY;
+    const lanternHeight = round(baseLanternHeight + (lanternActive ? strata.lantern : 0), 3);
 
     // Recurrence break bay (bay index 0..31, mapped from breakFrac; Bay 30/31 -> West wing for late break)
     const breakActive = ctx.breakActive;
@@ -1155,7 +1160,7 @@ function buildReturningCourt(ctx, recipe, plate) {
         roomId: rmForecourt,
         kind: 'slab',
         material: 'limestone_honed',
-        cx: 0, y0: -0.60, cz: -0.7, dx: 38.8, dy: 0.56, dz: 34.2,
+        cx: 0, y0: site.groundProfile.minY, cz: -0.7, dx: 38.8, dy: plinthDepth, dz: 34.2,
         structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false,
     });
     // Non-overlapping wing floor slabs (Y = -0.04..0.00) framing the recessed courtyard without coplanar faces
@@ -1711,7 +1716,7 @@ function buildReturningCourt(ctx, recipe, plate) {
     // Bay 8..15 East (Z = +12..-12),
     // Bay 16..25 North (X = +15..-15),
     // Bay 26..31 West (Z = -12..+6), plus Bay 32 (Z = +6..+9, Beat 05 break bay)
-    const courtRevealDepth = 0.65;
+    const courtRevealDepth = round(0.65 + strata.arcade, 3);
     const bayOpeningIds = [];
     const bayElementIds = [];
     let sealedRevealId = null;
@@ -2279,9 +2284,26 @@ function buildReturningCourt(ctx, recipe, plate) {
         roomId: rmEntry,
         kind: 'beam',
         material: 'bronze_patinated',
-        cx: primaryClerestoryX, y0: baseSoffitY - 0.15, cz: 14.15, dx: 0.18, dy: 0.65, dz: 0.65,
+        cx: primaryClerestoryX, y0: baseSoffitY - 0.15, cz: 14.15, dx: 0.18, dy: 0.65 + strata.lantern, dz: 0.65,
         structuralRole: 'secondary', acousticRole: 'beam', collision: false,
     });
+    const tower = lanternWing === 'west' ? 'el-lantern-roof' : `el-lantern-${lanternWing}-shaft`;
+    for (const [layer, parameter, baseline, ids] of [
+        ['plinth', 'plinthDepth', 0.56, ['el-plinth']],
+        ['arcade', 'courtRevealDepth', 0.65, bayElementIds],
+        ['lantern', 'clerestoryFinHeight', 0.65, [elTimingFin]],
+        ...(lanternActive ? [['lantern', 'lanternHeight', baseLanternHeight, [tower]]] : []),
+    ]) {
+        const delta = strata[layer];
+        if (!delta) continue;
+        mb.addProvenance({
+            id: `prov-register-${parameter}`, rule: 'register', offSwitch: 'register',
+            musicalFeature: `strata.${layer}`, timeIntervalSec: [0, round(ctx.duration, 3)],
+            elementIds: ids, parameter, baselineValue: baseline,
+            computedValue: round(baseline + delta, 3), delta, confidence: coverage,
+            reason: `Voices in the ${layer} register contribute ${round(ctx.analysis.strata[layer] * 100, 1)}% of labelled note energy and add ${delta} m. Confidence reflects the share of note energy with voice labels.`,
+        });
+    }
     const opTimingSlit = mb.addOpening({
         id: 'op-clerestory-timing-primary',
         hostElementId: elRoofSouth,
@@ -2611,7 +2633,7 @@ function buildReturningCourt(ctx, recipe, plate) {
         ['CAM-01-EXTERIOR-APPROACH', 'Exterior Approach', 'site', [-23.5, 2.20, 27.5], [-6.0, 4.50, 4.0], 50, 'exterior', 'Plinth, South approach, horizon berm, West lantern massing'],
         ['CAM-02-ENTRY-THRESHOLD', 'Entry Threshold', '01-entry', [-9.0, 1.60, 16.8], [-9.0, 1.35, 11.5], 56, 'walk', 'Low mineral wall, J-01 bronze threshold, vertical light blade, court concealed'],
         ['CAM-03-ENTRY-GALLERY', 'Entry Gallery', '01-entry', [-9.2, 1.60, 12.0], [3.0, 1.75, 12.0], 58, 'walk', '3.10 m timber soffit, grazing daylight bands, J-05 handrail jamb termination'],
-        ['CAM-04-PAIRED-GALLERY', 'Paired Gallery', '02-pair', [3.0, 1.60, 12.2], [13.5, 1.65, 10.2], 56, 'walk', '3.0 m bay rhythm, paired 0.65 m deep court reveals'],
+        ['CAM-04-PAIRED-GALLERY', 'Paired Gallery', '02-pair', [3.0, 1.60, 12.2], [13.5, 1.65, 10.2], 56, 'walk', `3.0 m bay rhythm, paired ${courtRevealDepth} m deep court reveals`],
         ['CAM-05-EAST-CORNER-OBLIQUE', 'East Corner Oblique', '02-pair', [15.0, 1.60, 12.6], [12.0, 1.65, -2.0], 56, 'walk', 'Oblique parallax between paired reveals and diagonal view across planted court'],
         ['CAM-06-NORTH-SPLIT-BRIGHT', 'North Split Bright', '03-crossing', [7.2, 1.60, -10.4], [-6.0, 2.10, -10.3], 58, 'walk', 'Tall bright court-side branch, solid stone core on right, sunlit court on left'],
         ['CAM-07-NORTH-SPLIT-DARK', 'North Split Dark', '03-crossing', [6.8, 1.60, northSplitActive ? -15.1 : -12.0], [-6.0, 1.50, northSplitActive ? -15.1 : -12.0], 58, 'walk', 'Low shaded North passage with timber slats and bright central through-cut'],
@@ -2951,9 +2973,13 @@ function buildBranchingHall(ctx, recipe, plate) {
     const bPrimaryWps = [
         { id: 'wp-b-01', name: 'South Porch', beat: '01-porch', x: 0, y: 1.60, z: 13.0, roomId: rmPorch, timeSec: 0 },
         { id: 'wp-b-02', name: 'Divergence Vestibule', beat: '02-divergence', x: 0, y: 1.60, z: 9.0, roomId: rmDiv, timeSec: dur * 0.15 },
+        { id: 'wp-b-west-turn', name: 'West Wing Approach', x: westCenterX, y: 1.60, z: 8.6, roomId: rmDiv, timeSec: dur * 0.24 },
         { id: 'wp-b-03', name: 'West Low Wing', beat: '03-west-low', x: westCenterX, y: 1.60, z: 3.0, roomId: rmWestWing, timeSec: dur * 0.35 },
         { id: 'wp-b-04', name: 'Low Cross-Bridge', beat: '04-bridge-low', x: 0, y: 1.60, z: 3.0, roomId: rmBridgeLow, timeSec: dur * 0.48 },
+        { id: 'wp-b-bridge-turn', name: 'Bridge Post Approach', x: eastInnerX - 0.8, y: 1.60, z: 2.1, roomId: rmBridgeLow, timeSec: dur * 0.52 },
+        { id: 'wp-b-east-turn', name: 'East Bridge Landing', x: eastInnerX + 0.85, y: 1.60, z: 2.05, roomId: rmEastWing, timeSec: dur * 0.56 },
         { id: 'wp-b-05', name: 'East High Wing', beat: '03-east-high', x: eastCenterX, y: 1.60, z: 0.0, roomId: rmEastWing, timeSec: dur * 0.65 },
+        { id: 'wp-b-hall-turn', name: 'Between the Hall Piers', x: eastInnerX + 1.6, y: 1.60, z: -6.2, roomId: rmHall, timeSec: dur * 0.76 },
         { id: 'wp-b-06', name: 'Convergence Hall', beat: '05-convergence', x: 0, y: 1.60, z: -9.5, roomId: rmHall, timeSec: dur * 0.85, lookAt: [0, 6.2, -5.0] },
         { id: 'wp-b-07', name: 'North Loggia', beat: '06-loggia', x: 0, y: 1.60, z: -15.0, roomId: rmLoggia, timeSec: dur, lookAt: [0, 2.2, 6.0] },
     ];
@@ -3101,7 +3127,20 @@ function buildExcavatedTerrace(ctx, recipe, plate) {
     mb.addBox({ id: 'el-c-floor-sky1', roomId: rmSky1, kind: 'slab', material: 'court_gravel', cx: 0, y0: ySky1 - 0.3, cz: 6.0 - skyCutWidth * 0.5, dx: 18.0, dy: 0.3, dz: skyCutWidth, structuralRole: 'site', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-ch2', roomId: rmCh2, kind: 'slab', material: 'limestone_honed', cx: 0, y0: yCh2 - 0.4, cz: 0.5 * (6 - skyCutWidth - 3.5), dx: 17.0, dy: 0.4, dz: Math.max(2.0, 9.5 - skyCutWidth), structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-sky2', roomId: rmSky2, kind: 'slab', material: 'court_gravel', cx: 0, y0: ySky2 - 0.3, cz: -3.5 - skyCutWidth * 0.5, dx: 18.0, dy: 0.3, dz: skyCutWidth, structuralRole: 'site', acousticRole: 'floor', collision: false });
-    mb.addBox({ id: 'el-c-floor-ch3', roomId: rmCh3, kind: 'slab', material: 'limestone_honed', cx: 0, y0: -0.4, cz: -10.5, dx: 18.0, dy: 0.4, dz: 7.0, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
+    const finalLandingZ = -3.5 - skyCutWidth;
+    const tread = 0.38;
+    const risers = 4;
+    mb.addBox({ id: 'el-c-floor-ch3', roomId: rmCh3, kind: 'slab', material: 'limestone_honed', cx: 0, y0: -0.4, cz: (finalLandingZ - 14) / 2, dx: 18.0, dy: 0.4, dz: finalLandingZ + 14, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
+    // Match the rounded riser index of evaluateFloorElevation at each tread centre.
+    for (let k = 0; k < risers; k++) {
+        const depth = k === 0 ? tread / 2 : tread;
+        mb.addBox({
+            id: `el-c-final-tread-${k + 1}`, roomId: rmCh3, kind: 'stair', material: 'limestone_honed',
+            cx: 0, y0: yCh3, cz: finalLandingZ - (k + 0.5) * tread + depth / 2,
+            dx: 17, dy: (ySky2 - yCh3) * (1 - k / risers), dz: depth,
+            structuralRole: 'primary-bearing', acousticRole: 'riser', collision: false,
+        });
+    }
 
     // Step flight + J-07 bronze nosing
     const elCStep1 = mb.addBox({ id: 'el-c-step-flight-1', roomId: rmCh1, kind: 'stair', material: 'limestone_honed', cx: 0, y0: yCh1, cz: 11.4, dx: 6.0, dy: yEntry - yCh1, dz: 1.5, slopeY: [yEntry, yCh1], structuralRole: 'primary-bearing', acousticRole: 'riser', collision: false });
@@ -3207,7 +3246,7 @@ function buildExcavatedTerrace(ctx, recipe, plate) {
     const flCSky1 = mb.addFloor({ id: 'fl-c-sky1', roomId: rmSky1, x0: -9.0, x1: 9.0, z0: 6.0 - skyCutWidth, z1: 6.0, elevationFn: { kind: 'stepped', x0: 0, z0: 6.0, y0: yCh1, x1: 0, z1: 6.0 - skyCutWidth, y1: ySky1, risers: 4 }, connects: [flCCh1, 'fl-c-ch2'], clearHeight: 12.0, exterior: true });
     const flCCh2 = mb.addFloor({ id: 'fl-c-ch2', roomId: rmCh2, x0: -8.5, x1: 8.5, z0: -3.5, z1: 6.0 - skyCutWidth, elevationFn: { kind: 'stepped', x0: 0, z0: 6.0 - skyCutWidth, y0: ySky1, x1: 0, z1: -3.5, y1: yCh2, risers: 8 }, connects: [flCSky1, 'fl-c-sky2'], clearHeight: 4.4 });
     const flCSky2 = mb.addFloor({ id: 'fl-c-sky2', roomId: rmSky2, x0: -9.0, x1: 9.0, z0: -3.5 - skyCutWidth, z1: -3.5, elevationFn: { kind: 'stepped', x0: 0, z0: -3.5, y0: yCh2, x1: 0, z1: -3.5 - skyCutWidth, y1: ySky2, risers: 4 }, connects: [flCCh2, 'fl-c-ch3'], clearHeight: 12.0, exterior: true });
-    const flCCh3 = mb.addFloor({ id: 'fl-c-ch3', roomId: rmCh3, x0: -9.0, x1: 9.0, z0: -14.0, z1: -3.5 - skyCutWidth, elevationFn: { kind: 'flat', y: yCh3 }, connects: [flCSky2, 'fl-c-west-ramp'], clearHeight: deepChamberH });
+    const flCCh3 = mb.addFloor({ id: 'fl-c-ch3', roomId: rmCh3, x0: -9.0, x1: 9.0, z0: -14.0, z1: finalLandingZ, elevationFn: { kind: 'stepped', x0: 0, z0: finalLandingZ, y0: ySky2, x1: 0, z1: finalLandingZ - risers * tread, y1: yCh3, risers }, connects: [flCSky2, 'fl-c-west-ramp'], clearHeight: deepChamberH - ySky2 });
     mb.addFloor({ id: 'fl-c-west-ramp', roomId: rmWestRamp, x0: -11.5, x1: -9.7, z0: -12.0, z1: 14.0, elevationFn: { kind: 'ramp', x0: -10.6, z0: 14.0, y0: yEntry, x1: -10.6, z1: -12.0, y1: yCh3 }, connects: [flCEntry, flCCh3], clearHeight: 6.0, exterior: true });
     mb.addFloor({ id: 'fl-c-roof-terrace', roomId: rmRoofTerrace, x0: 9.5, x1: 14.5, z0: -14.0, z1: 14.0, elevationFn: { kind: 'flat', y: 4.2 }, connects: [flCEntry], clearHeight: 12.0, exterior: true });
 

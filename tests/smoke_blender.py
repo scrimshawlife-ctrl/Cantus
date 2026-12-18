@@ -9,6 +9,8 @@ import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from roof_check import check_roof
+
 import cantus
 import check_project
 
@@ -27,6 +29,8 @@ def main():
         for style in ("vault", "terrace"):
             project = build(tmp, style=style)
             print(style, check_project.check(project))
+            samples = check_roof(project, compare_obj=True)
+            print(style, len(samples), "roof points matched between OBJ and sheet")
             for filename in (
                 "Exterior.jpg",
                 "Cantus.blend",

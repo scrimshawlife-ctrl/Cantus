@@ -2,18 +2,24 @@
     box-sizing: border-box;
 }
 :root {
+    --bg: #0c1517;
+    --surface-raised: #121d20;
+    --surface-elevated: #17262a;
     --paper: #faf7ec;
-    --gold: #f3d39a;
-    --line: #ffffff2d;
     --muted: #c0cac8;
-    --ink: #10191b;
+    --ink: #0e1719;
+    --gold: #f3d39a;
+    --teal: #1d6b62;
+    --teal-hi: #9bd7c7;
+    --line: #f0e8d433;
+    font-variant-numeric: tabular-nums;
     --side: clamp(24px, 4.2vw, 86px);
     --s: Georgia, 'Times New Roman', serif;
     color-scheme: dark;
 }
 body {
     margin: 0;
-    background: #0c1517;
+    background: var(--bg);
     color: var(--paper);
     font:
         15px/1.48 'Segoe UI',
@@ -58,7 +64,7 @@ main,
     align-items: center;
     justify-content: center;
     flex-direction: column;
-    background: #101b1e;
+    background: var(--surface-raised);
     z-index: 8;
     gap: 14px;
     text-align: center;
@@ -105,14 +111,14 @@ button:disabled {
 }
 button:hover:not(:disabled) {
     color: var(--gold);
-    background: #ffffff12;
+    background: #faf7ec12;
 }
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
 canvas:focus-visible,
 a:focus-visible {
-    outline: 2px solid #ffe4a7;
+    outline: 2px solid var(--teal-hi);
     outline-offset: 3px;
 }
 svg,
@@ -137,7 +143,6 @@ header {
     justify-content: space-between;
     gap: 16px;
     padding: 24px var(--side);
-    text-shadow: 0 1px 5px #0008;
 }
 #brand {
     padding: 0;
@@ -163,7 +168,6 @@ nav button {
     position: relative;
     font-size: 14px;
     padding: 9px 6px;
-    text-shadow: 0 1px 5px #000;
 }
 nav button[aria-pressed='true'] {
     color: var(--gold);
@@ -181,15 +185,14 @@ nav button[aria-pressed='true']:after {
 }
 .pill {
     border: 1px solid #eee6cc54;
-    background: #08151a61;
-    backdrop-filter: blur(16px);
+    background: var(--surface-raised);
     padding: 9px 17px;
     border-radius: 25px;
     font-size: 13px;
     min-height: 40px;
 }
 .pill:hover {
-    background: #152326cc !important;
+    background: var(--surface-elevated) !important;
 }
 #source [data-icon] {
     color: var(--gold);
@@ -203,7 +206,7 @@ nav button[aria-pressed='true']:after {
 }
 #transport {
     left: var(--side);
-    max-width: calc(100vw - 2 * var(--side) - 250px);
+    max-width: calc(100% - 2 * var(--side) - 250px);
 }
 #travel {
     right: var(--side);
@@ -219,7 +222,7 @@ nav button[aria-pressed='true']:after {
 .tip {
     font-size: 13px;
     letter-spacing: 0.01em;
-    color: #e5e7e2;
+    color: var(--muted);
 }
 .tip span {
     margin: 0 5px;
@@ -245,7 +248,6 @@ nav button[aria-pressed='true']:after {
 h1 {
     font: normal clamp(40px, 5.1vw, 86px) / 1.03 var(--s);
     letter-spacing: -0.042em;
-    text-shadow: 0 2px 12px #04111470;
     margin: 9px 0 26px;
 }
 h1 em {
@@ -266,7 +268,7 @@ h1 em {
 .play,
 .primary {
     background: var(--gold);
-    color: #111a1d;
+    color: var(--ink);
 }
 .play {
     border-radius: 50%;
@@ -278,8 +280,8 @@ h1 em {
 }
 .play:hover,
 .primary:hover {
-    background: #ffe6b8 !important;
-    color: #0e1c1f !important;
+    background: var(--paper) !important;
+    color: var(--ink) !important;
 }
 #track {
     gap: 13px;
@@ -297,7 +299,7 @@ input[type='range'] {
     margin: 0;
     height: 30px;
     cursor: pointer;
-    background: linear-gradient(to right, var(--gold) var(--v), #ffffff42 var(--v)) no-repeat
+    background: linear-gradient(to right, var(--gold) var(--v), #faf7ec42 var(--v)) no-repeat
         center/100% 3px;
     border-radius: 0;
 }
@@ -307,7 +309,6 @@ input[type='range']::-webkit-slider-thumb {
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    box-shadow: 0 0 0 3px #191d1d17;
 }
 input[type='range']::-moz-range-thumb {
     background: var(--gold);
@@ -333,9 +334,8 @@ input[type='range']::-moz-range-thumb {
     max-height: calc(100% - 116px);
     overflow: auto;
     overscroll-behavior: contain;
-    background: linear-gradient(134deg, #192527fa, #0c161af7);
+    background: var(--surface-raised);
     border: 1px solid #ecf6ee35;
-    box-shadow: 0 12px 50px #0005;
     border-radius: 17px;
     padding: 0 24px 24px;
     scrollbar-color: #eee5c54d transparent;
@@ -346,7 +346,7 @@ input[type='range']::-moz-range-thumb {
     top: 0;
     justify-content: space-between;
     padding: 14px 0 9px;
-    background: #172326;
+    background: var(--surface-elevated);
     z-index: 1;
 }
 #close {
@@ -444,8 +444,8 @@ output {
 }
 #inside input[type='number'],
 select {
-    background: #223134;
-    border: 1px solid #ffffff31;
+    background: var(--surface-elevated);
+    border: 1px solid #faf7ec31;
     border-radius: 6px;
     font-size: 13px;
     padding: 6px;
@@ -467,7 +467,7 @@ select {
 #inside .labview {
     display: block;
     width: 100%;
-    background: #071214;
+    background: var(--bg);
     border-radius: 9px;
     margin: 12px 0;
 }
@@ -506,7 +506,7 @@ summary {
     text-align: center;
     max-width: 92%;
     width: max-content;
-    background: #132125f7;
+    background: var(--surface-raised);
     font-size: 13px;
     border: 1px solid var(--line);
     z-index: 2;
@@ -515,7 +515,7 @@ summary {
     position: absolute;
     right: 16px;
     bottom: 16px;
-    background: #09151c9c;
+    background: var(--surface-raised);
 }
 body.open #travel,
 body.clean header,
@@ -525,7 +525,7 @@ body.clean #shade {
     display: none;
 }
 body.open #transport {
-    max-width: calc(100vw - 470px - var(--side));
+    max-width: calc(100% - 470px - var(--side));
 }
 body.open h1 {
     font-size: clamp(36px, 4.2vw, 65px);
@@ -611,7 +611,7 @@ body.playing h1 {
         display: none;
     }
     #transport {
-        max-width: calc(100vw - 2 * var(--side));
+        max-width: calc(100% - 2 * var(--side));
     }
     body.open #transport {
         display: none;
@@ -728,7 +728,7 @@ body.playing h1 {
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: #101618;
+    background: var(--bg);
     overflow: hidden;
 }
 #world-experience[hidden] {
@@ -749,4 +749,65 @@ body.playing h1 {
 }
 #world-shell > * {
     pointer-events: auto;
+}
+
+
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--teal-hi);
+    outline-offset: 2px;
+}
+:where(output, code, time, dd, .cx-time-readout, #aTime, #cm-info, #cs-status) {
+    font-variant-numeric: tabular-nums;
+}
+#drop-hint {
+    position: fixed;
+    inset: 0;
+    background: #0c1517d9;
+    outline: 2px dashed var(--gold);
+    outline-offset: -18px;
+    pointer-events: none;
+    z-index: 70;
+    color: var(--paper);
+    font: clamp(22px, 3vw, 44px)/1.15 var(--s);
+    text-align: center;
+    padding: 2rem;
+}
+#drop-hint:not([hidden]) { display: grid; place-items: center; }
+#walk-pad { display: none; }
+@media (pointer: coarse) {
+    button, select, input[type="range"], summary { min-height: 44px; }
+    #walk-pad {
+        position: fixed;
+        left: max(14px, env(safe-area-inset-left));
+        top: 51%;
+        transform: translateY(-50%);
+        z-index: 45;
+        display: grid;
+        grid-template-columns: repeat(3, 44px);
+        grid-template-areas: ". forward ." "left back right";
+        gap: 4px;
+    }
+    #walk-pad button {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font-size: 20px;
+        color: var(--paper);
+        background: #0c1517d9;
+        touch-action: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+    #walk-pad button:active { color: var(--ink); background: var(--gold); }
+    [data-step="forward"] { grid-area: forward; }
+    [data-step="back"] { grid-area: back; }
+    [data-step="left"] { grid-area: left; }
+    [data-step="right"] { grid-area: right; }
+    body:is(.clean,.open) #walk-pad,
+    body:has(dialog[open], #loading:not([hidden]), #studio:not([hidden]) .aDrawer:not([hidden]),
+        #studio:not([hidden])[data-hide='true'], #world-experience:not([hidden]) :is(.cx-drawer,[data-quiet-view='true'])) #walk-pad {
+        display: none;
+    }
+}
+@media (pointer: coarse) and (min-width: 821px) {
+    body:has(#world-experience:not([hidden])) #walk-pad { left: auto; right: 1.5rem; }
 }

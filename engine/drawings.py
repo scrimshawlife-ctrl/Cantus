@@ -4,7 +4,7 @@ from html import escape
 from itertools import pairwise
 from math import cos, pi, sin, sqrt
 
-from design import vault_curve
+from design import aisle_profile, terrace_ledge, vault_curve
 
 STYLE = {
     "A-GRID": ("#45637a", 8, 0.82),
@@ -357,7 +357,8 @@ def draw(out, d, a):
                     (y + 0.25, e + 2.1),
                 ],
             )
-    for key in ("edge", "spring", "peak"):
+    trace(r, ex, [(p["y"], aisle_profile(p, d["style"])[-1][1]) for p in S])
+    for key in ("spring", "peak"):
         trace(r, ex, [(p["y"], p[key]) for p in S])
     for q in d["roof"][::3]:
         linexy(grid, ex, q[0], q[17], q[0], q[1])
@@ -390,22 +391,18 @@ def draw(out, d, a):
                     True,
                 )
             for f in (0.37, 0.68):
-                linexy(
-                    r,
-                    ex,
-                    p["y"],
-                    p["spring"] + f * (p["peak"] - p["spring"]),
-                    q["y"],
-                    q["spring"] + f * (q["peak"] - q["spring"]),
-                )
+                trace(r, ex, [(v["y"], terrace_ledge(v, f)[-1][1]) for v in (p, q)])
         txt(*ex(y, -2.24), f"{i + 1:02}", 13, hot, "center")
     tower(ex, C["y"], C["peak"] - 0.42)
     vdim(Z - U * d["top"], Z, left_origin - 77, mm(d["top"]))
     for h in [0, d["top"]]:
         seg(grid, left_origin - 82, Z - U * h, left_origin - 10, Z - U * h)
-    # A transverse cut through the selected bay transition.
+    # Transverse cut through the tower station.
     w, g, e, t = C["width"], C["spring"], C["edge"], C["peak"]
     cross = d["roof"][B[ix]["start"]]
+    aisle = aisle_profile(C, d["style"])
+    if vault:
+        aisle = [aisle[0], aisle[-1]]
     for sign in (-1, 1):
         for x, high, rad in [(w, e, 0.34), (6, g if vault else g - 0.48, 0.43)]:
             trace(
@@ -422,7 +419,7 @@ def draw(out, d, a):
             for z in [0.33, high - 0.4]:
                 linexy(col, sx, sign * x - 0.64, z, sign * x + 0.64, z)
         trace(r, sx, [(sign * j * 6.23 / 16, cross[j + 1]) for j in range(17)])
-        linexy(r, sx, sign * 5.84, e + 1.6, sign * (w + (0.30 if vault else 1.08)), e)
+        trace(r, sx, [(sign * x, z) for x, z in aisle])
         if vault:
             for off in (-0.22, 0.23):
                 trace(
@@ -439,9 +436,7 @@ def draw(out, d, a):
             linexy(col, sx, sign * w, e, sign * w, e + 1.14)
         else:
             for f in (0.37, 0.68):
-                z = t - (t - g) * (1 - f)
-                u = (1 - f) * 6.24
-                linexy(col, sx, sign * u, z + 0.42, sign * (u + 1.21), z + 0.12)
+                trace(col, sx, [(sign * x, z) for x, z in terrace_ledge(C, f)])
     if vault:
         for z0 in (-0.14, 0.14):
             trace(col, sx, [(x, z + z0) for x, z in vault_curve(d, ix)])

@@ -214,6 +214,25 @@ def model(analysis, style="vault", n=9, scale=1.0):
     return design
 
 
+def aisle_profile(station, style):
+    """Seven (offset, height) samples from the nave to the outer copper lip."""
+    terrace = style == "terrace"
+    run = station["width"] + (1.08 if terrace else 0.30) - 5.84
+    points = []
+    for i in range(7):
+        u = i / 6
+        lift = 0.43 * u**6 if terrace else 0
+        points.append((5.84 + run * u, station["edge"] + 1.6 * (1 - u) + lift))
+    return points
+
+
+def terrace_ledge(station, fraction):
+    """Inner and outer endpoints of one projecting copper tier."""
+    x = (1 - fraction) * 6.24
+    z = station["peak"] - (station["peak"] - station["spring"]) * (1 - fraction)
+    return (x, z + 0.42), (x + 1.21, z + 0.42 - 0.30)
+
+
 def vault_curve(d, j):
     """Transverse section through the ribs, clipped below the roof skin."""
     v = d["stations"][j]

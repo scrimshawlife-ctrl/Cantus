@@ -1,0 +1,257 @@
+{
+  "bundleSHA256": "89a6d539bd5d43ceec71e4e52e5fab6b2cc60f8fe2fd847ade43a8fe36d22443",
+  "actionTimeoutMs": 12000,
+  "cases": [
+    {
+      "name": "empty.musicxml",
+      "via": "picker",
+      "bytes": 0,
+      "inputSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "previousSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "rejection": {
+        "ms": 11,
+        "label": "reference.pdf",
+        "status": "Previous design retained. Invalid MusicXML document."
+      },
+      "retainedSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "recovery": {
+        "label": "empty.musicxml",
+        "ms": 75,
+        "sha256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+        "kind": "MusicXML",
+        "hz": 440
+      }
+    },
+    {
+      "name": "empty.wav",
+      "via": "picker",
+      "bytes": 0,
+      "inputSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "previousSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "rejection": {
+        "ms": 8,
+        "label": "empty.musicxml",
+        "status": "Previous design retained. This recording is empty. Choose a recording with sound."
+      },
+      "retainedSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "recovery": {
+        "label": "empty.wav",
+        "ms": 173,
+        "sha256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+        "kind": "Recording",
+        "hz": 347
+      }
+    },
+    {
+      "name": "empty.pdf",
+      "via": "picker",
+      "bytes": 0,
+      "inputSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "previousSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "rejection": {
+        "ms": 223,
+        "label": "empty.wav",
+        "status": "Previous design retained. This PDF could not be read. Check the file and try again."
+      },
+      "retainedSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "recovery": {
+        "label": "empty.pdf",
+        "ms": 237,
+        "sha256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+        "kind": "Printed score",
+        "hz": 440
+      }
+    },
+    {
+      "name": "truncated.musicxml",
+      "via": "picker",
+      "bytes": 64,
+      "inputSHA256": "d0731e114ab3c9653810c608c37c25cd42ebab326e89bfed121e7bb579d5b5d4",
+      "previousSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "rejection": {
+        "ms": 8,
+        "label": "empty.pdf",
+        "status": "Previous design retained. Invalid MusicXML document."
+      },
+      "retainedSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "recovery": {
+        "label": "truncated.musicxml",
+        "ms": 62,
+        "sha256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+        "kind": "MusicXML",
+        "hz": 440
+      }
+    },
+    {
+      "name": "truncated.wav",
+      "via": "picker",
+      "bytes": 64,
+      "inputSHA256": "9182477e48493ad8e4f0354809443ab15f8442ffe6ceb063533a1b989541b3a1",
+      "previousSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "rejection": {
+        "ms": 7,
+        "label": "truncated.musicxml",
+        "status": "Previous design retained. Use an uncompressed integer PCM WAV or open the recording in a browser with Web Audio."
+      },
+      "retainedSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "recovery": {
+        "label": "truncated.wav",
+        "ms": 96,
+        "sha256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+        "kind": "Recording",
+        "hz": 347
+      }
+    },
+    {
+      "name": "truncated.pdf",
+      "via": "picker",
+      "bytes": 64,
+      "inputSHA256": "13727ab38c1d466e008809328c2a9e0e3c25263b6e1c9605bcc1752831b09539",
+      "previousSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "rejection": {
+        "ms": 213,
+        "label": "truncated.wav",
+        "status": "Previous design retained. This PDF could not be read. Check the file and try again."
+      },
+      "retainedSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "recovery": {
+        "label": "truncated.pdf",
+        "ms": 229,
+        "sha256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+        "kind": "Printed score",
+        "hz": 440
+      }
+    },
+    {
+      "name": "wrong-extension.musicxml",
+      "via": "hall drop",
+      "bytes": 25,
+      "inputSHA256": "e4a043feaffd89d1b5278c50bdf960027f5d39dfcd644fe67712c898f6d4232d",
+      "previousSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "rejection": {
+        "ms": 281,
+        "label": "truncated.pdf",
+        "status": "Previous design retained. Invalid MusicXML document."
+      },
+      "retainedSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "recovery": {
+        "label": "wrong-extension.musicxml",
+        "ms": 1027,
+        "sha256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+        "kind": "MusicXML",
+        "hz": 440
+      }
+    },
+    {
+      "name": "wrong-extension.wav",
+      "via": "hall drop",
+      "bytes": 25,
+      "inputSHA256": "e4a043feaffd89d1b5278c50bdf960027f5d39dfcd644fe67712c898f6d4232d",
+      "previousSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "rejection": {
+        "ms": 143,
+        "label": "wrong-extension.musicxml",
+        "status": "Previous design retained. Unreadable audio duration. Try a short PCM WAV."
+      },
+      "retainedSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "recovery": {
+        "label": "wrong-extension.wav",
+        "ms": 90,
+        "sha256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+        "kind": "Recording",
+        "hz": 347
+      }
+    },
+    {
+      "name": "wrong-extension.pdf",
+      "via": "hall drop",
+      "bytes": 25,
+      "inputSHA256": "e4a043feaffd89d1b5278c50bdf960027f5d39dfcd644fe67712c898f6d4232d",
+      "previousSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "rejection": {
+        "ms": 248,
+        "label": "wrong-extension.wav",
+        "status": "Previous design retained. This PDF could not be read. Check the file and try again."
+      },
+      "retainedSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "recovery": {
+        "label": "wrong-extension.pdf",
+        "ms": 231,
+        "sha256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+        "kind": "Printed score",
+        "hz": 440
+      }
+    },
+    {
+      "name": "blank.musicxml",
+      "via": "picker",
+      "bytes": 75,
+      "inputSHA256": "6cc2b0f57a62520dd572f473fbd608ac44088c0c762c7460dc3fea1ee58dd89f",
+      "previousSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "rejection": {
+        "ms": 7,
+        "label": "wrong-extension.pdf",
+        "status": "Previous design retained. No usable pitched notes or audio energy. Choose a different file."
+      },
+      "retainedSHA256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+      "recovery": {
+        "label": "blank.musicxml",
+        "ms": 54,
+        "sha256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+        "kind": "MusicXML",
+        "hz": 440
+      }
+    },
+    {
+      "name": "blank.wav",
+      "via": "picker",
+      "bytes": 48044,
+      "inputSHA256": "e5ea01a23fcb85fd8e608c5c672ea5c22dfab6b0e581d782242f478e4b1c5900",
+      "previousSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "rejection": {
+        "ms": 38,
+        "label": "blank.musicxml",
+        "status": "Previous design retained. No measurable sound in this recording."
+      },
+      "retainedSHA256": "f614eb0c7ebc64172aa3464e7bd19f1cd4759e418c7517390287ee1940da9b26",
+      "recovery": {
+        "label": "blank.wav",
+        "ms": 90,
+        "sha256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+        "kind": "Recording",
+        "hz": 347
+      }
+    },
+    {
+      "name": "blank.pdf",
+      "via": "picker",
+      "bytes": 989,
+      "inputSHA256": "5b3d5cdb38bb9ef92278be7d426363c17970ca471f55a2f76e2beea14da7f475",
+      "previousSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "rejection": {
+        "ms": 202,
+        "label": "blank.wav",
+        "status": "Previous design retained. No printed notes detected. Use a clear upright score, or mark the staff and notes manually."
+      },
+      "retainedSHA256": "acd15c50a89928a664e6738945c606b916e887b71e96a56c23f608379b34efce",
+      "recovery": {
+        "label": "blank.pdf",
+        "ms": 215,
+        "sha256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+        "kind": "Printed score",
+        "hz": 440
+      }
+    }
+  ],
+  "errors": [],
+  "externalRequests": [],
+  "chromium": "160.0.8195.19",
+  "initial": {
+    "label": "reference.pdf",
+    "ms": 357,
+    "sha256": "59c9a3ae8e745c448178762cf3032ee1a0db7965a2989e56649a7b1b2136bcf1",
+    "kind": "Printed score",
+    "hz": 440
+  },
+  "passed": true
+}

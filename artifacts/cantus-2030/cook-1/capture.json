@@ -1,0 +1,117 @@
+{
+  "candidate": "cook-1",
+  "bytes": 4312942,
+  "policy": "default-src 'none'; script-src 'sha256-0VGk1EzvsR9t4LmuMLLiMeyKhRaXU/uTFzEBktx6WOQ='; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'",
+  "hashOK": true,
+  "pages": [
+    {
+      "id": "home-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "zoom": 1,
+      "errors": [],
+      "external": [],
+      "requests": [
+        "/",
+        "/assets/cathedral.jpg"
+      ],
+      "loadMs": 114,
+      "width": 1440,
+      "scrollWidth": 1440,
+      "deviceScale": 1,
+      "overflow": false,
+      "badImages": 0,
+      "gpu": null,
+      "cls": 0,
+      "violations": []
+    },
+    {
+      "id": "live-1440",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "zoom": 1,
+      "errors": [],
+      "external": [],
+      "requests": [
+        "/live/"
+      ],
+      "loadMs": 1331,
+      "width": 1440,
+      "scrollWidth": 1440,
+      "deviceScale": 1,
+      "overflow": false,
+      "badImages": 0,
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cls": 0,
+      "violations": [],
+      "pacing": {
+        "frames": 198,
+        "rendered": 198,
+        "ms": 1200,
+        "rafFPS": 165,
+        "renderedFPS": 165,
+        "p95ms": 6.2,
+        "drawsPerActiveFrame": 8
+      }
+    },
+    {
+      "id": "home-390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "zoom": 1,
+      "errors": [],
+      "external": [],
+      "requests": [
+        "/",
+        "/assets/cathedral.jpg"
+      ],
+      "loadMs": 103,
+      "width": 390,
+      "scrollWidth": 390,
+      "deviceScale": 1,
+      "overflow": false,
+      "badImages": 0,
+      "gpu": null,
+      "cls": 0,
+      "violations": []
+    },
+    {
+      "id": "live-390",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "zoom": 1,
+      "errors": [],
+      "external": [],
+      "requests": [
+        "/live/"
+      ],
+      "loadMs": 719,
+      "width": 390,
+      "scrollWidth": 390,
+      "deviceScale": 1,
+      "overflow": false,
+      "badImages": 0,
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 Ti (0x00002D04) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "cls": 0,
+      "violations": [],
+      "pacing": {
+        "frames": 199,
+        "rendered": 199,
+        "ms": 1206,
+        "rafFPS": 165.01,
+        "renderedFPS": 165.01,
+        "p95ms": 6.2,
+        "drawsPerActiveFrame": 8
+      }
+    }
+  ],
+  "chromium": "160.0.8195.19"
+}

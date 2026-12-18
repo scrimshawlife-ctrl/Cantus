@@ -16,7 +16,7 @@
     "test": "node --test live/tests/*.test.mjs",
     "reproduce:study": "node live/reproduce-study.mjs",
     "bench": "node live/bench.mjs",
-    "verify:imports": "node live/build.mjs --qa && node live/maker-check.mjs && node live/scan-check.mjs",
+    "verify:imports": "node live/build.mjs --qa && node live/maker-check.mjs && node live/scan-check.mjs && node live/tests/recording-browser.mjs --qa",
     "verify:scans": "node live/build.mjs --qa && node live/scan-check.mjs",
     "verify:creator": "node live/build.mjs --qa && node live/maker-check.mjs",
     "verify:finite": "node live/verify-risers.mjs --finite",
