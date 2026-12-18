@@ -56,17 +56,6 @@ export async function production(browser, driver, folder, downloads, openOffline
         await requireUrl('/live/' + hash);
         assert.equal(await execute('return typeof window.cantus'), 'undefined');
     };
-    await openLive('#create');
-    await creator();
-    await travel('back');
-    await home();
-    await requireUrl('/');
-    await travel('forward');
-    await creator();
-    await requireUrl('/live/#create');
-    await travel('back');
-    await home();
-    console.log('Production homepage, Create, Back to homepage, Forward to Create passed');
     await openLive('#example');
     const full = await execute('return !!document.querySelector("#aName")');
     if (process.env.CANTUS_REQUIRE_3D === 'true')
@@ -89,6 +78,17 @@ export async function production(browser, driver, folder, downloads, openOffline
     console.log('Production example passed', full ? '3D and library' : 'WebGL 2 unavailable message');
     await navigate(site + '/');
     await home();
+    await openLive('#create');
+    await creator();
+    await travel('back');
+    await home();
+    await requireUrl('/');
+    await travel('forward');
+    await creator();
+    await requireUrl('/live/#create');
+    await travel('back');
+    await home();
+    console.log('Production homepage, Create, Back to homepage, Forward to Create passed');
     await openLive('');
     console.log('Graphics', JSON.stringify(await execute(`
         const gl = document.querySelector('#hall')?.getContext('webgl2');

@@ -1,5 +1,13 @@
 # Production smoke tests
 
+## Checking 3D coverage
+
+The test opens the example, returns to the library, and reads a row of rendered pixels from the WebGL 2 canvas. Look for `Verified rendered WebGL 2 library pixels`, the renderer and shader precision under `Graphics`, and a final `Production PASS` ending in `3D`. A creator fallback pass covers navigation and file handling only. Set `CANTUS_REQUIRE_3D=true` for a strict local run.
+
+Windows Firefox uses a temporary profile that permits software rendering. Intel Mac jobs report the Metal devices available to the VM and use an 800 × 640 window. If the browser falls back, compare the fresh canvas probes on the static homepage. A working probe reads back an opaque red pixel and reports a nonzero shader precision. These probes never substitute for the application rendering test.
+
+## Running the suite
+
 [Production smoke](https://github.com/scrimshawlife-ctrl/Cantus/actions/workflows/production-smoke.yml) checks https://cantus.zer0state.com/ daily at 15:23 UTC, on pull requests changing the test harness or dependencies, and on manual dispatch. It has read-only access and no deployment step. A green result describes the deployed site. The ordinary CI workflow tests the proposed application code.
 
 After a release, choose **Run workflow** and enter the revision shown in the production footer to catch a stale deployment. Without a revision the test reads the first footer and requires the same revision throughout. It checks the published SHA256SUMS.txt against both homepage cards and browser downloads, then verifies the archive manifest and identical offline HTML.

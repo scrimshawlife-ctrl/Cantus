@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: production-smoke-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -38,9 +38,11 @@ jobs:
           - { browser: firefox, os: ubuntu-26.04-arm }
           - { browser: firefox, os: windows-latest }
           - { browser: firefox, os: macos-15-intel }
+          - { browser: firefox, os: macos-26-intel }
           - { browser: safari, os: macos-15 }
           - { browser: safari, os: macos-26 }
           - { browser: safari, os: macos-15-intel }
+          - { browser: safari, os: macos-26-intel }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -57,8 +59,8 @@ jobs:
         env:
           CANTUS_SOFTWARE_GL: ${{ matrix.browser == 'firefox' && matrix.os != 'ubuntu-26.04-arm' }}
           BROWSER: ${{ matrix.browser }}
-          CANTUS_INTEL_MAC: ${{ matrix.os == 'macos-15-intel' }}
-          CANTUS_REQUIRE_3D: ${{ matrix.os != 'macos-15-intel' }}
+          CANTUS_INTEL_MAC: ${{ endsWith(matrix.os, '-intel') }}
+          CANTUS_REQUIRE_3D: ${{ !endsWith(matrix.os, '-intel') }}
           CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
         run: |
           if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 ]]; then
