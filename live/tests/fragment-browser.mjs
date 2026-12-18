@@ -19,16 +19,32 @@ async function page() {
     return p;
 }
 
+function changeFragment(p, fragment) {
+    return p.evaluate(value => new Promise(resolve => {
+        window.addEventListener('hashchange', () => resolve(), { once: true });
+        location.hash = value;
+    }), fragment);
+}
+
+async function checkManualReopen(p, button) {
+    await p.locator('#cm[open]').waitFor();
+    // Reuse the same dialog before the previous close event is delivered.
+    await p.evaluate(selector => {
+        document.querySelector('#cm [data-cm=close]').click();
+        document.querySelector(selector).click();
+    }, button);
+    await changeFragment(p, '#example');
+    assert.ok(await p.locator('#cm[open]').isVisible(), 'History closed a manually reopened editor');
+    assert.equal(await p.locator('#world-experience').isVisible(), false);
+}
+
 try {
     const p = await page();
     await p.goto(url);
     await p.locator('#aName').waitFor();
     const creator = p.locator('#cm[open]');
     const hall = p.locator('#world-experience:not([hidden])');
-    const go = fragment => p.evaluate(fragment => new Promise(resolve => {
-        window.addEventListener('hashchange', () => resolve(), { once: true });
-        location.hash = fragment;
-    }), fragment);
+    const go = fragment => changeFragment(p, fragment);
 
     await go('#create');
     await creator.waitFor();
@@ -48,6 +64,11 @@ try {
     await go('');
     await hall.waitFor({ state: 'hidden' });
     await p.locator('#aName').waitFor();
+
+    await go('#create');
+    await checkManualReopen(p, '.aNav [data-do=create]');
+    await go('');
+    await p.locator('[data-cm=close]').click();
 
     // Neither an unrelated fragment nor a link to the demo may replace a user's project.
     await p.locator('.aNav [data-do=create]').click();
@@ -82,9 +103,10 @@ try {
     await fallback.locator('#loading [data-do=create]').waitFor();
     await fallback.goto(url + '#create');
     await fallback.locator('#cm[open]').waitFor();
+    await checkManualReopen(fallback, '#loading [data-do=create]');
     await fallback.close();
     assert.deepEqual(errors, []);
-    console.log('Fragment navigation, history, recording preservation and the no-WebGL creator passed.');
+    console.log('Fragment navigation, history, manual reopen, recording preservation and the no-WebGL creator passed.');
 } finally {
     await browser.close();
 }

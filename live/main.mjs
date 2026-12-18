@@ -1717,14 +1717,13 @@ async function init() {
 function bindFragmentLinks() {
     // History can dismiss only what a link opened. Leave manual edits, reviews
     // and pending imports alone, even when Back returns to an example URL.
-    let linkedCreator = false;
     let example = null;
     async function follow(hash) {
         const box = $('cm');
         if (hash && hash !== '#create' && hash !== '#example') return;
         if (document.querySelector('dialog[open]:not(#cm)') || $('cm-file')?.disabled) return;
         if (box?.open) {
-            if (!linkedCreator || hash === '#create') return;
+            if (!box.hasAttribute('data-opened-by-link') || hash === '#create') return;
             box.close();
         }
         if (hash === '#create') {
@@ -1732,12 +1731,7 @@ function bindFragmentLinks() {
             if (studio) await studio.act('create');
             else $('loading')?.querySelector('[data-do="create"]')?.click();
             const creator = $('cm');
-            if (creator?.open) {
-                linkedCreator = true;
-                creator.addEventListener('close', () => {
-                    if (!creator.open) linkedCreator = false;
-                }, { once: true });
-            }
+            if (creator?.open) creator.setAttribute('data-opened-by-link', '');
         } else if (hash === '#example' && studio && !worldCtrl.active) {
             example = worldCtrl.openExample('returning-court');
         } else if (!hash && example && worldCtrl.active && worldCtrl.revision === example) {
