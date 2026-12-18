@@ -11,7 +11,7 @@ export function renderField(canvas, r, p, rows, printing = false) {
         scale = printing ? 2 : Math.min(2, devicePixelRatio || 1);
     const w = (canvas.width = Math.round((box.width || 800) * scale)),
         h = (canvas.height = Math.round((box.height || 540) * scale));
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: printing });
     ctx.fillStyle = '#0f282e';
     ctx.fillRect(0, 0, w, h);
     const fit = 0.94 * Math.min(w / p.a, h / p.b),

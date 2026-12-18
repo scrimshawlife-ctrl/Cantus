@@ -84,6 +84,21 @@ export async function encodeCanvasBlob(canvas, mime = 'image/png', quality) {
     if (!canvas || !(canvas.width > 0 && canvas.height > 0)) {
         throw Error('Canvas has zero dimensions and cannot be encoded.');
     }
+    // A detached WebKit drawing buffer can disappear during an async encode.
+    // Keep one bounded snapshot for print and review canvases only.
+    const { width, height } = canvas;
+    let snapshot;
+    if (canvas.isConnected === false && width * height <= 4_160_000) {
+        const ctx = canvas.getContext?.('2d');
+        if (ctx?.getContextAttributes?.().willReadFrequently) {
+            try {
+                snapshot = ctx.getImageData(0, 0, width, height).data;
+            } catch (error) {
+                if (error.name === 'SecurityError') throw error;
+            }
+        }
+    }
+
     // 1. Primary path: native canvas.toBlob
     if (typeof canvas.toBlob === 'function') {
         const nativeBlob = await new Promise((resolve) => {
@@ -96,14 +111,8 @@ export async function encodeCanvasBlob(canvas, mime = 'image/png', quality) {
         if (nativeBlob && nativeBlob.size > 0) return nativeBlob;
     }
 
-    // Diagnostic log for Safari 27.2 Arm / WebKit GPUProcess investigation
-    if (typeof console !== 'undefined' && console.warn) {
-        console.warn('[Cantus canvas-encode] toBlob returned null; using fallback', {
-            width: canvas.width,
-            height: canvas.height,
-            isConnected: Boolean(canvas.isConnected),
-            mime,
-        });
+    if (snapshot) {
+        return new Blob([encodeRGBAasPNG(snapshot, width, height)], { type: 'image/png' });
     }
 
     // 2. Fallback #1: toDataURL (requested mime, then PNG)
@@ -126,8 +135,8 @@ export async function encodeCanvasBlob(canvas, mime = 'image/png', quality) {
             const pngBytes = encodeRGBAasPNG(img.data, canvas.width, canvas.height);
             return new Blob([pngBytes], { type: 'image/png' });
         }
-    } catch {
-        // fall through to explicit error
+    } catch (error) {
+        throw Error(`Image readback failed (${error.name}).`, { cause: error });
     }
 
     throw Error(`Canvas (${canvas.width}x${canvas.height}) could not be encoded as ${mime}.`);

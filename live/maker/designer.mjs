@@ -722,8 +722,8 @@ export class Maker {
                 if (key === 'all') {
                     const canvas = document.createElement('canvas');
                     renderField(canvas, r, plate, model.rules.rows, true);
-                    const png = await encodeCanvasBlob(canvas, 'image/png').catch(() => {
-                        throw Error('Plate image could not be encoded.');
+                    const png = await encodeCanvasBlob(canvas, 'image/png').catch((error) => {
+                        throw Error('Plate image could not be encoded. ' + error.message);
                     });
                     files['Plate.png'] = new Uint8Array(await localBytes(png));
                     const n = r.summary.N + 1;

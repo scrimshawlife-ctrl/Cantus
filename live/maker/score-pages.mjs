@@ -113,10 +113,15 @@ async function thumbnail(canvas) {
     const preview = document.createElement('canvas');
     preview.width = Math.min(1300, canvas.width);
     preview.height = Math.round((canvas.height * preview.width) / canvas.width);
-    preview.getContext('2d').drawImage(canvas, 0, 0, preview.width, preview.height);
-    return encodeCanvasBlob(preview, 'image/jpeg', 0.9).catch(() => {
-        throw Error('Cannot preview the score.');
-    });
+    preview.getContext('2d', { willReadFrequently: true })
+        .drawImage(canvas, 0, 0, preview.width, preview.height);
+    try {
+        return await encodeCanvasBlob(preview, 'image/jpeg', 0.9);
+    } catch (error) {
+        throw Error('Cannot preview the score. ' + error.message);
+    } finally {
+        preview.width = 0;
+    }
 }
 async function recognize(port, { canvas, ctx, rgba }, signal) {
     const w = canvas.width,
