@@ -1,11 +1,9 @@
 // Exercise the released document in the installed Firefox or Safari.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { openPage } from './tests/open-page.mjs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { withBrowser, until } from './tests/native-driver.mjs';
 import { inputs, verifyProject } from './tests/native-project.mjs';
 import { checkBatch, deliver } from './tests/file-events.mjs';
@@ -25,40 +23,9 @@ const folder = await realpath(
     await mkdtemp(join(browser === 'safari' ? output : tmpdir(), 'Cantus-')),
 );
 
-async function openPage(navigate, file) {
-    const page = resolve('Cantus Live.html');
-    if (!file && browser !== 'safari' && process.env.CANTUS_TEST_LOOPBACK !== '1')
-        return navigate(pathToFileURL(page).href);
-    // Exercise the Mac launcher's single-response server, including shutdown.
-    const server = spawn(
-        process.platform === 'win32' ? 'python' : 'python3',
-        [
-            '-B',
-            '-c',
-            'import start_live, pathlib, sys; start_live.serve(pathlib.Path(sys.argv[1]), lambda url: print(url, flush=True), source=pathlib.Path(sys.argv[2]) if sys.argv[2] else None)',
-            page,
-            file || '',
-        ],
-        { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] },
-    );
-    const closed = once(server, 'close');
-    try {
-        let url = '';
-        for await (const bytes of server.stdout) {
-            url += bytes;
-            if (url.includes('\n')) break;
-        }
-        assert.match(url.trim(), /^http:\/\/127\.0\.0\.1:\d+\/[\w-]+$/);
-        await navigate(url.trim());
-        assert.equal((await closed)[0], 0);
-    } finally {
-        server.kill();
-    }
-}
-
 async function run({ execute, navigate, click, selectFile }) {
     async function start(file) {
-        await openPage(navigate, file);
+        await openPage(browser, navigate, resolve('Cantus Live.html'), file);
         const startup = await execute(`return {
         name: document.querySelector('#aName')?.textContent || document.querySelector('#loading [data-do=create]')?.textContent,
         message: document.querySelector('#loading')?.hidden ? null : document.querySelector('#loading')?.innerText,

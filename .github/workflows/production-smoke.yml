@@ -1,0 +1,67 @@
+name: Production smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/production-smoke.yml'
+      - 'live/tests/**'
+      - 'live/native-flow.mjs'
+      - 'start_live.py'
+      - 'package*.json'
+  schedule:
+    - cron: '23 15 * * *'
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Optional expected production revision as shown in the footer
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-smoke-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  smoke:
+    name: Production ${{ matrix.browser }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chrome, os: ubuntu-latest }
+          - { browser: chrome, os: windows-latest }
+          - { browser: chrome, os: macos-15 }
+          - { browser: firefox, os: ubuntu-26.04-arm }
+          - { browser: firefox, os: windows-latest }
+          - { browser: firefox, os: macos-15-intel }
+          - { browser: safari, os: macos-15 }
+          - { browser: safari, os: macos-26 }
+          - { browser: safari, os: macos-15-intel }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - if: matrix.browser == 'safari'
+        run: sudo /usr/bin/safaridriver --enable
+      - name: Check live navigation and saved downloads
+        shell: bash
+        env:
+          BROWSER: ${{ matrix.browser }}
+          CANTUS_REQUIRE_3D: ${{ matrix.browser == 'chrome' || matrix.os == 'ubuntu-26.04-arm' || (matrix.browser == 'safari' && matrix.os != 'macos-15-intel') }}
+          CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
+        run: |
+          if [[ "$RUNNER_OS" == Linux && "$BROWSER" == firefox ]]; then
+            export LIBGL_ALWAYS_SOFTWARE=1
+            xvfb-run -a -s '-screen 0 1440x1000x24' node live/tests/run-production.mjs "$BROWSER"
+          else
+            node live/tests/run-production.mjs "$BROWSER"
+          fi
