@@ -36,4 +36,17 @@ The actual writes are limited to ±4 and output to ±1. Nonfinite input becomes 
 
 `live/build.mjs` hashes the UTF-8 script and fills both policy pins before inserting it via a replacement callback. Thus dollar patterns and placeholder text in the script survive literally. This assumes the script has no HTML end tag, raw carriage return or NUL that would change its parsed text. The builder rejects a script end tag. The source test runs the real assembly with a small worklet payload and checks exact script text, both hashes and the complete directive list. It compares both kit copies byte for byte.
 
-The policy precedes styles and script. It denies default loads and connections, restricts workers to Blob URLs and allows only the pinned inline script in script elements. The broader script directive also permits the Blob worklet. No directive grants an HTTP origin. This source check does not cover navigations, every browser implementation or the full generated payload. Use the built-page hash, request log and policy violation log from `live/verify-2030.mjs` for release evidence.
+The policy precedes styles and script. It denies default loads and connections, restricts workers to Blob URLs and pins the inline app with SHA-256. Chromium checks a worklet module against `script-src-elem`, so this directive also admits local Blob URLs. The general script directive contains only the hash. No directive grants an HTTP origin. This source check does not cover navigations, every browser implementation or the full generated payload. Use the built-page hash, request log and policy violation log from `live/verify-2030.mjs` for release evidence.
+
+
+## Renderer lifetime
+
+The visible canvas owns a 2D presentation context. Each graphics attempt gets a separate canvas. Initialization prefers WebGPU and permits a single move to forced WebGL 2. A 2.4 second timeout abandons a pending native attempt. Its completion can only dispose its own renderer. Disposal and the current renderer identity guard callbacks. A duplicate loss notification from a replaced device is ignored. A WebGL loss releases resources and stops recovery, so the failure path cannot alternate forever. This argument bounds attempts, not browser scheduling or the time a GL driver may spend inside a synchronous call.
+
+The [renderer replay](../../live/tests/render-paths.mjs) covers a null adapter, absent API, stalled initialization and duplicate simulated device loss. The software run caps the long edge at 576 pixels. Studio Still averages twelve frames of screen-space light transport, so surfaces outside the view cannot contribute the way they would in a full path tracer. The live [Three.js GTAO pass](https://threejs.org/docs/pages/GTAONode.html) runs on the native backend above low quality.
+
+## Method sources
+
+The late field takes the grouping idea from [Das et al.](https://arxiv.org/abs/2508.06686v2) and the real-time tuning motivation from [Gerami and Duraiswami](https://arxiv.org/abs/2510.00238). Geometry sets gains and portal couplings locally. No trained model is supplied. The flux overlay uses direct incidence and a floor image. [Differentiable Acoustic Radiance Transfer](https://arxiv.org/abs/2509.15946v2) describes a more extensive surface exchange model. The relief uses an idealized square plate. Neither overlay predicts structural performance.
+
+[Pitchclass2vec](https://arxiv.org/abs/2303.15306v1) motivated the chord representation. Cantus computes normalized chroma and major/minor fit features, local contrast and candidate resolutions. The split heuristics are deterministic. Their accuracy on unreviewed scores is unmeasured.

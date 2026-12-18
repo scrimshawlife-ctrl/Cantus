@@ -109,7 +109,7 @@ async function renderPage(page, view, waitFor) {
         if (reduce) canvas.width = 0;
     }
 }
-function thumbnail(canvas) {
+async function thumbnail(canvas) {
     const preview = document.createElement('canvas');
     preview.width = Math.min(1300, canvas.width);
     preview.height = Math.round((canvas.height * preview.width) / canvas.width);
@@ -118,31 +118,59 @@ function thumbnail(canvas) {
         throw Error('Cannot preview the score.');
     });
 }
-function recognize(port, { canvas, ctx }, signal) {
+async function recognize(port, { canvas, ctx, rgba }, signal) {
     const w = canvas.width,
         h = canvas.height;
-    const rgba = ctx.getImageData(0, 0, w, h).data;
+    rgba ??= ctx.getImageData(0, 0, w, h).data;
     const gray = new Uint8Array(w * h);
     for (let i = 0; i < gray.length; i++)
         gray[i] = (rgba[4 * i] * 77 + rgba[4 * i + 1] * 150 + rgba[4 * i + 2] * 29) >> 8;
-    return new Promise((resolve, reject) => {
-        const finish = (error, page) => {
-            clearTimeout(timer);
-            signal.removeEventListener('abort', aborted);
-            port.onerror = port.onmessage = null;
-            if (error) reject(error);
-            else resolve(page);
-        };
-        const aborted = () => finish(signal.reason);
-        const timer = setTimeout(
-            () => finish(Error('This page is too complex to read. Try a smaller crop.')),
-            30000,
-        );
-        signal.addEventListener('abort', aborted, { once: true });
-        port.onerror = () => finish(Error('The local notation reader could not start.'));
-        port.onmessage = ({ data }) => finish(data.error ? Error(data.error) : null, data.page);
-        port.postMessage({ gray, w, h }, [gray.buffer]);
-    });
+    // Include the preview in the time limit. Cancellation must settle the
+    // job even if a canvas encoder never calls back after recognition.
+    let timer, aborted;
+    try {
+        const result = new Promise((resolve, reject) => {
+            port.onerror = () => reject(Error('The local notation reader could not start.'));
+            port.onmessage = ({ data }) => data.error ? reject(Error(data.error)) : resolve(data.page);
+            port.postMessage({ gray, w, h }, [gray.buffer]);
+        });
+        const stopped = new Promise((_, reject) => {
+            aborted = () => reject(signal.reason);
+            signal.addEventListener('abort', aborted, { once: true });
+            timer = setTimeout(
+                () => reject(Error('This page is too complex to read. Try a smaller crop.')),
+                30000,
+            );
+        });
+        return await Promise.race([Promise.all([result, thumbnail(canvas)]), stopped]);
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', aborted);
+        port.onerror = port.onmessage = null;
+    }
+}
+// A full-sheet RGB scan enlarged without interpolation uses one source
+// pixel per destination pixel. Map the same pixel centres as resampleRGB,
+// omitting the area and transparency calculations for this common case.
+export function scanPixels(scan, image) {
+    const { width, height, data } = scan;
+    const { width: w, height: h, data: out } = image;
+    if (scan.interpolate || width > w || height > h || data.length !== width * height * 3)
+        return resampleRGB(scan, image);
+    const offsets = new Uint32Array(w);
+    for (let x = 0; x < w; x++)
+        offsets[x] = 3 * Math.floor(((2 * x + 1) * width) / (2 * w));
+    for (let y = 0, p = 0; y < h; y++) {
+        const row = 3 * width * Math.floor(((2 * y + 1) * height) / (2 * h));
+        for (let x = 0; x < w; x++) {
+            const i = row + offsets[x];
+            out[p++] = data[i];
+            out[p++] = data[i + 1];
+            out[p++] = data[i + 2];
+            out[p++] = 255;
+        }
+    }
+    return image;
 }
 async function pdfPages(file, consume, remaining, signal) {
     // esbuild embeds the module in the offline document. Initialize its
@@ -221,7 +249,8 @@ async function pdfPages(file, consume, remaining, signal) {
                 }
                 if (scan?.data && [ImageKind.RGB_24BPP, ImageKind.RGBA_32BPP].includes(scan.kind)) {
                     const pixels = view.ctx.createImageData(view.canvas.width, view.canvas.height);
-                    view.ctx.putImageData(resampleRGB(scan, pixels), 0, 0);
+                    view.ctx.putImageData(scanPixels(scan, pixels), 0, 0);
+                    view.rgba = pixels.data;
                 } else await renderPage(page, view, waitFor);
                 await consume(view, n, pdf.numPages);
             } finally {
@@ -241,50 +270,77 @@ async function pdfPages(file, consume, remaining, signal) {
         local.close();
     }
 }
-export async function readPrinted(files, progress, signal = new AbortController().signal) {
+export async function readPrinted(files, progress, caller = new AbortController().signal) {
     if (files.length > maxPages || files.some((f) => !isPrinted(f)))
         throw Error('Select one or more score images or PDFs together, up to 48 pages.');
     if (files.reduce((s, f) => s + f.size, 0) > maxBytes)
         throw Error('Choose scores totalling up to 120 MiB.');
-    const local = localWorker(SCORE_READER),
-        pages = [];
+    // Keep just one PDF raster in flight. Each reader owns one grayscale
+    // buffer and a preview job. Reserve page numbers in source order.
+    const cores = navigator.hardwareConcurrency || 2;
+    const limit = (navigator.deviceMemory || 4) <= 2 ? 1 : Math.min(3, Math.max(1, cores - 1));
+    const pool = [], idle = [], pending = new Set(), pages = [];
+    const controller = new AbortController();
+    const { signal } = controller;
+    const abort = () => controller.abort(caller.reason);
+    caller.throwIfAborted();
+    caller.addEventListener('abort', abort, { once: true });
     try {
         for (const [i, file] of files.entries()) {
             signal.throwIfAborted();
             if (pages.length >= maxPages) throw Error('Select up to 48 pages per import.');
             const consume = async (view, n, total) => {
-                signal.throwIfAborted();
-                progress(
-                    (files.length > 1 ? 'File ' + (i + 1) + ' / ' + files.length + ' · ' : '') +
-                        'Reading staff notation · page ' +
-                        n +
-                        ' / ' +
-                        total,
-                );
                 try {
-                    const [data, preview] = await Promise.all([
-                        recognize(local.port, view, signal),
-                        thumbnail(view.canvas),
-                    ]);
                     signal.throwIfAborted();
-                    pages.push({
-                        ...data,
-                        lowResolution: !!view.lowResolution || data.rows.some((r) => r.gap < 8),
-                        preview,
-                        number: pages.length + 1,
-                    });
+                    progress(
+                        (files.length > 1 ? 'File ' + (i + 1) + ' / ' + files.length + ' · ' : '') +
+                            'Reading staff notation · page ' +
+                            n +
+                            ' / ' +
+                            total,
+                    );
+                    signal.throwIfAborted();
+                    if (!idle.length) {
+                        const reader = localWorker(SCORE_READER);
+                        pool.push(reader);
+                        idle.push(reader);
+                    }
+                    const reader = idle.pop();
+                    const index = pages.push(null) - 1;
+                    const lowResolution = !!view.lowResolution;
+                    const task = recognize(reader.port, view, signal)
+                        .then(([data, preview]) => {
+                            pages[index] = {
+                                ...data,
+                                lowResolution: lowResolution || data.rows.some((r) => r.gap < 8),
+                                preview,
+                                number: index + 1,
+                            };
+                        })
+                        .catch((error) => controller.abort(error))
+                        .finally(() => {
+                            pending.delete(task);
+                            idle.push(reader);
+                        });
+                    pending.add(task);
                 } finally {
+                    view.rgba = null;
                     view.canvas.width = 1;
                     view.canvas.height = 1;
                 }
+                if (pending.size >= limit) await Promise.race(pending);
+                signal.throwIfAborted();
             };
             if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name))
                 await pdfPages(file, consume, maxPages - pages.length, signal);
             else await consume(await imageSource(file), 1, 1);
         }
-
+        await Promise.all(pending);
+        signal.throwIfAborted();
         return pages;
     } finally {
-        local.close();
+        caller.removeEventListener('abort', abort);
+        controller.abort();
+        for (const reader of pool) reader.close();
     }
 }

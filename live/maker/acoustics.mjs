@@ -1183,7 +1183,7 @@ function softPeakGuard(channels, ceiling = MAX_IR_PEAK) {
  * Synthesizes a deterministic stereo/binaural room impulse response from `evaluateRoomAcoustics`.
  *
  * Panning uses a continuous per-band equal-power law (cos^2 + sin^2 === 1) + sub-sample ITD,
- * guaranteeing smooth 360-degree L/R transition with zero snapping and invariant total energy.
+ * guaranteeing smooth 360-degree L/R motion with zero snapping and invariant total energy.
  *
  * Modes:
  *   - 'level-matched' (default): equal-RMS normalization for fair Dry vs. Room & Pose A vs. Pose B audition.

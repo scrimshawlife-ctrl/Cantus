@@ -403,7 +403,7 @@ export class WorldView {
     _draw(now) {
         const renderer = this.renderer;
         if (!this._daylight) {
-            this._daylight = daylight(renderer, LIGHTING_PRESETS[this.lightingMode], this._sunInfo.direction);
+            this._daylight = daylight(renderer, LIGHTING_PRESETS[this.lightingMode], this._skyUniforms.uSunDir.value.toArray());
             this.scene.background = this._daylight.sky;
             this.scene.environment = this._daylight.environment;
         }
@@ -1001,6 +1001,7 @@ export class WorldView {
         this._listenersBound = true;
 
         const onKeyDown = (e) => {
+            if (this.canvas?.closest?.('[hidden]') || document.querySelector('dialog[open]')) return;
             if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
             this._keysDown.add(e.code);
         };
@@ -1184,6 +1185,7 @@ export class WorldView {
 
     start() {
         if (this._disposed || this._rafId !== null || typeof requestAnimationFrame === 'undefined') return;
+        this._keysDown.clear();
         this._lastFrame = 0;
         this._lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
         const loop = (now) => {

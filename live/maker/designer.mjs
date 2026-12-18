@@ -93,9 +93,9 @@ const slider = (name, label, a, b, step, unit = '') =>
 const select = (name, label, values) =>
     `<label class="cm-select">${label}<select name="${name}">${values.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>`;
 function html() {
-    return `<header><div><span class="cm-mark">C A N T U S</span><h2 id="cm-title">Form from sound</h2></div><div><button data-cm="all">Download project ↓</button><button data-cm="close" aria-label="Close designer">Close ×</button></div></header>
+    return `<header><div><span class="cm-mark">C A N T U S</span><h2 id="cm-title">Form from sound</h2></div><div><button data-cm="walk" class="cm-primary">Walk</button><button data-cm="all">Download project ↓</button><button data-cm="close" aria-label="Close designer">Close ×</button></div></header>
     <div class="cm-body"><aside>
-        <h3><span>01</span> Excitation</h3>
+        <h3><span>01</span> Score or recording</h3>
         <label class="cm-open">Open score or recording<input id="cm-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp,.avif,application/pdf,image/png,image/jpeg,image/webp,.xml,.musicxml,.mxl,.json,.zip,application/zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg"></label>
         <p>Choose a file here to review it first. Drop a score or recording on the hall to walk straight in. Files stay on this device.</p>
         <div class="cm-signal"><strong id="cm-label"></strong><span id="cm-info"></span><button data-cm="demo">Bach example</button> <button data-cm="lab">Use a test frequency</button></div>
@@ -131,7 +131,7 @@ function html() {
         <button data-cm="reset">Reset settings</button>
     </aside>
     <section class="cm-main">
-        <div class="cm-nav"><div role="group" aria-label="Inspect design"><button data-cm="model">3D model</button><button data-cm="plate">Plate</button><button data-cm="sheet">Blueprint</button><button data-cm="walk" class="cm-primary">Walk</button></div><div id="cm-camera"><button data-cm="clip">Cutaway</button><button data-cm="home">Fit</button></div><button data-cm="zoom">Enlarge</button></div>
+        <div class="cm-nav"><div role="group" aria-label="Inspect design"><button data-cm="model">3D model</button><button data-cm="plate">Plate</button><button data-cm="sheet">Blueprint</button></div><div id="cm-camera"><button data-cm="clip">Cutaway</button><button data-cm="home">Fit</button></div><button data-cm="zoom">Enlarge</button></div>
         <div class="cm-stage">
           <canvas id="cm-world" aria-label="Building preview. Drag to rotate, scroll to zoom."></canvas>
           <canvas id="cm-field" aria-label="Normalized plate displacement with a movable point force"></canvas>

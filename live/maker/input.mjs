@@ -283,6 +283,7 @@ export async function readDrive(file, progress, onRecording) {
     }
     if (/\.(mid|midi)$/i.test(file.name))
         throw Error('MIDI input is unsupported. Choose a printed score, MusicXML or audio.');
+    if (file.size === 0) throw Error('This recording is empty. Choose a recording with sound.');
     if (typeof OfflineAudioContext === 'undefined') {
         const { channels, rate } = pcm(await localBytes(file));
         onRecording?.(channels, rate);

@@ -214,7 +214,7 @@ test('the source template pins both script directives to exactly the embedded UT
     const entries = policies[0][1].split(';').map(s => s.trim().split(/\s+/));
     assert.deepEqual(entries.map(parts => parts.join(' ')).sort(), [
         "default-src 'none'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'",
-        'script-src ' + pin + ' blob:', 'script-src-elem ' + pin, 'worker-src blob:',
+        'script-src ' + pin, 'script-src-elem ' + pin + ' blob:', 'worker-src blob:',
         "style-src 'unsafe-inline'", 'img-src data: blob:', 'font-src data: blob:', 'media-src blob:',
     ].sort());
     assert.doesNotMatch(template, /\s(?:src|srcset|href|action)\s*=/i);

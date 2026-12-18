@@ -426,6 +426,9 @@ export function reduceExperienceState(state, action, context = {}) {
                 activeWorkspace: 'explore',
                 selectedEntity: null,
                 highlightedFamily: null,
+                poseHistory: [],
+                pinnedCamera: null,
+                acoustics: { ...state.acoustics, poseA:null, poseB:null, poseSlot:'A' },
                 ruleComparison: { ruleKey: null, delta: null },
             };
         }
@@ -436,6 +439,8 @@ export function reduceExperienceState(state, action, context = {}) {
             const room = findRoomAtPoint(nextModel, nextPose.x, nextPose.z) || nextModel?.rooms?.[0] || null;
             return {
                 ...state,
+                selectedSectionId: action.analysis?.sections?.some(s=>s.id===state.selectedSectionId)
+                    ? state.selectedSectionId : action.analysis?.sections?.[0]?.id ?? null,
                 sourceTitle: action.sourceTitle ?? state.sourceTitle,
                 revisionId: rev,
                 shortRevisionId: shortRevisionId(rev),
@@ -1182,7 +1187,7 @@ export function renderTimeRulerSVG(analysis, options = {}) {
                 .filter(Boolean)
                 .join(' ');
             const label = sec.locked ? `${sec.label} [Locked]` : sec.rejected ? `${sec.label} [Off]` : sec.label;
-            return `<g class="${cls}" data-section-id="${escapeHtml(sec.id)}" tabindex="0" role="button" aria-label="Section ${escapeHtml(label)}, ${formatIntervalSec([sec.start, sec.end])}">
+            return `<g class="${cls}" data-section-id="${escapeHtml(sec.id)}">
   <rect x="${x0.toFixed(1)}" y="8" width="${w.toFixed(1)}" height="24" rx="4" />
   <text x="${(x0 + 6).toFixed(1)}" y="24">${escapeHtml(label)}</text>
 </g>`;
@@ -1554,7 +1559,7 @@ export function renderNewcomerEntryHTML(state) {
 </section>`;
 }
 
-export function renderHudHTML(state) {
+export function renderHudHTML(state, stops = []) {
     const proposalGroups = [
         { label: 'Architectural Proposals', items: PROPOSAL_CATALOG.filter((p) => p.group === 'proposals') },
         { label: 'Legacy', items: PROPOSAL_CATALOG.filter((p) => p.group === 'legacy') },
@@ -1581,9 +1586,11 @@ export function renderHudHTML(state) {
     return `<div class="cx-hud" data-quiet-view="${state.quietView ? 'true' : 'false'}">
   <div class="cx-hud-top" role="region" aria-label="Architecture controls" ${state.quietView ? 'hidden' : ''}>
     <div class="cx-hud-meta">
+      <button type="button" data-cx="explore-buildings" class="cx-btn-ghost cx-home">Library</button>
+      <button type="button" data-cx="create" class="cx-btn-ghost">Create</button>
       <span class="cx-source-title" data-cx-field="source-title">${escapeHtml(state.sourceTitle)}</span>
       <span class="cx-sep" aria-hidden="true">·</span>
-      <span class="cx-room-name" data-cx-field="room-name">${escapeHtml(state.currentRoomName)}</span>
+      <span class="cx-room-name" data-cx-field="room-name" title="${escapeHtml(state.currentRoomName)}">${escapeHtml(state.currentRoomName)}</span>
       <span class="cx-rev-badge" data-cx-field="revision-id" title="Revision ${escapeHtml(state.revisionId)}">rev ${escapeHtml(state.shortRevisionId)}</span>
     </div>
     <div class="cx-hud-controls">
@@ -1592,21 +1599,29 @@ export function renderHudHTML(state) {
         <select class="cx-proposal-select" data-cx-select="proposal" aria-label="Architectural proposal">${proposalOptions}</select>
       </label>
       <div class="cx-mode-group" role="group" aria-label="Visit mode">${modeButtons}</div>
-      <button type="button" class="cx-btn-ghost" data-cx="toggle-quiet" aria-pressed="${state.quietView}">Quiet View (H)</button>
+      <button type="button" class="cx-btn-ghost" data-cx="toggle-quiet" aria-pressed="${state.quietView}" title="Quiet View (H)">Quiet</button>
     </div>
   </div>
   ${state.quietView ? '' : renderBannerHTML(state.banner)}
   <nav class="cx-hud-bottom" aria-label="Spatial navigation and tools" ${state.quietView ? 'hidden' : ''}>
-    <div class="cx-nav-actions">
+    <div class="cx-score">
+      <button type="button" class="cx-btn-primary" data-cx="audio-toggle" title="Play or pause the selected source">${state.playback.playing ? 'Pause' : state.playback.source === 'test-impulse' ? 'Test sound' : state.playback.source === 'silence' ? 'Silent' : 'Play'}</button>
+      <select data-cx-stop aria-label="Jump to a bay or listening position">${stops.map((stop,i) => `<option value="${i}">${escapeHtml(stop.name)}</option>`).join('')}</select>
+      <input type="range" data-cx-seek="true" aria-label="Score position in seconds" min="0" step="0.01" max="${state.playback.durationSec}" value="${state.playback.timeSec}">
+      <span class="cx-time-readout">${formatTimeSec(state.playback.timeSec)} / ${formatTimeSec(state.playback.durationSec)}</span>
+      <button type="button" class="cx-btn-ghost" data-cx="here" title="Seek the score to your nearest position on the route">Sync here</button>
+    </div>
+    <details class="cx-move-menu"><summary>Move</summary><div class="cx-nav-actions">
       <button type="button" class="cx-btn-ghost" data-cx="return-entrance">Return to entrance</button>
       <button type="button" class="cx-btn-ghost" data-cx="undo-move" ${state.poseHistory.length ? '' : 'disabled'}>Undo move</button>
       <button type="button" class="cx-btn-ghost" data-cx="pin-camera" aria-pressed="${Boolean(state.pinnedCamera)}">Pin camera</button>
-    </div>
+    </div></details>
     <div class="cx-drawer-triggers">
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:inspect" aria-expanded="${state.activeDrawer === 'inspect'}">Inspect &amp; Understand</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Time &amp; Sections</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Lighting &amp; View</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Acoustics</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:inspect" aria-expanded="${state.activeDrawer === 'inspect'}">Inspect</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Score</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Light</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Sound</button>
+      <button type="button" class="cx-btn-ghost" data-cx="save-project">Save ZIP</button>
     </div>
   </nav>
   <button type="button" class="cx-quiet-restore" data-cx="restore-ui" ${state.quietView ? '' : 'hidden'}>Show controls (Esc)</button>
@@ -1710,8 +1725,14 @@ export function renderViewLightingPanelHTML(state) {
     <h2>Lighting &amp; View</h2>
     <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
   </div>
-  <p class="cx-panel-note">Display, daylight, and camera comfort settings. These do not alter the architectural rules.</p>
+  <p class="cx-panel-note" data-cx-renderer>Checking the graphics device…</p>
   <fieldset><legend>Lighting</legend><div class="cx-chip-row">${lightingBtns}</div></fieldset>
+  <fieldset><legend>Playback overlays</legend>
+    <div class="cx-chip-row">${[['none','Off'],['radiance','Acoustic Radiance'],['chladni','Chladni Eigenmode']].map(([id,label]) =>
+        `<button type="button" class="cx-chip" data-cx="overlay:${id}" aria-pressed="${(v.overlay || 'none') === id}">${label}</button>`).join('')}</div>
+    <p class="cx-panel-note">Surface energy and stone relief illustrate the playing sound. These are visual estimates.</p>
+  </fieldset>
+  <button type="button" class="cx-btn-primary" data-cx="studio-still">Save Studio Still</button>
   <fieldset><legend>Diagnostic Finish</legend><div class="cx-chip-row">${diagBtns}</div></fieldset>
   <fieldset><legend>Quality</legend><div class="cx-chip-row">${qualBtns}</div></fieldset>
   <fieldset><legend>Camera &amp; Comfort</legend>
@@ -1749,8 +1770,10 @@ export function renderAcousticsDrawerHTML(state) {
     </label>
     <span class="cx-time-readout">${formatTimeSec(p.timeSec)} / ${formatTimeSec(p.durationSec)}</span>
   </div>
+  <p class="cx-panel-note" data-cx-backend>Select a source and press Play. Score imports shape the hall. The Bach reference is a separate audition.</p>
   <fieldset><legend>Audition Source (manual start only)</legend><div class="cx-chip-row">${sourceBtns}</div></fieldset>
   <fieldset><legend>Level-Matched Comparison</legend>
+    <p class="cx-panel-note">Dry and room levels track average power within ±12 dB. Short sounds can differ.</p>
     <div class="cx-chip-row">
       <button type="button" class="cx-chip" data-cx="dry-wet:dry" aria-pressed="${ac.dryWet === 'dry'}">Dry (Level-Matched)</button>
       <button type="button" class="cx-chip" data-cx="dry-wet:room" aria-pressed="${ac.dryWet === 'room'}">Room (Level-Matched)</button>
@@ -1808,6 +1831,10 @@ export function renderSectionEditorHTML(analysis, selectedSectionId, options = {
     <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
   </div>
   ${rulerSvg}
+  ${current ? `<label class="cx-section-jump">Jump to a section
+    <select data-cx-section>${sections.map(s =>
+        `<option value="${escapeHtml(s.id)}" ${s === current ? 'selected' : ''}>${escapeHtml(s.label)} · ${formatTimeSec(s.start)}</option>`).join('')}</select>
+  </label>` : ''}
   ${controls}
 </aside>`;
 }
@@ -1831,10 +1858,14 @@ export class ExperienceShell {
         this.state = createExperienceState({ reducedMotion });
         this._boundClick = (e) => this._onClick(e);
         this._boundChange = (e) => this._onChange(e);
+        this._boundInput = (e) => {
+            if (e.target.dataset?.cxSeek) this.callbacks.onPreview?.(e.target.valueAsNumber / Number(e.target.max));
+        };
         this._boundKeyDown = (e) => this._onKeyDown(e);
         if (this.container) {
             this.container.addEventListener('click', this._boundClick);
             this.container.addEventListener('change', this._boundChange);
+            this.container.addEventListener('input', this._boundInput);
         }
         if (typeof window !== 'undefined') {
             window.addEventListener('keydown', this._boundKeyDown);
@@ -1845,6 +1876,7 @@ export class ExperienceShell {
         if (this.container) {
             this.container.removeEventListener('click', this._boundClick);
             this.container.removeEventListener('change', this._boundChange);
+            this.container.removeEventListener('input', this._boundInput);
         }
         if (typeof window !== 'undefined') {
             window.removeEventListener('keydown', this._boundKeyDown);
@@ -1868,9 +1900,53 @@ export class ExperienceShell {
     }
 
     dispatch(action) {
-        this.state = reduceExperienceState(this.state, action, { model: this.model });
-        this.render();
+        const old = this.state;
+        this.state = reduceExperienceState(old, action, { model: this.model });
+        if (!this.container) return this.state;
+        // A moving listener must not tear down a slider, a focused button or a
+        // scrolled drawer. Only the plan, room and numerical fields change.
+        if (action.type === 'SET_POSE') {
+            const p = old.pose, q = this.state.pose;
+            const room = this.container.querySelector('[data-cx-field="room-name"]');
+            if (room && room.textContent !== this.state.currentRoomName) room.title = room.textContent = this.state.currentRoomName;
+            const dock = this.container.querySelector('.cx-minimap-dock');
+            if (dock && [p.x-q.x,p.y-q.y,p.z-q.z,p.yaw-q.yaw].some(d => Math.abs(d) > 0.00001)) {
+                dock.innerHTML = renderMiniPlanSVG(this.model, q, {
+                    selectedEntityId: this.state.selectedEntity?.id,
+                    highlightedIds: this.state.highlightedFamily?.familyIds,
+                    walkTarget: this.state.walkTarget,
+                }) + renderDevelopedSectionSVG(this.model, q);
+            }
+        } else if (action.type === 'SET_ACOUSTICS' && action.patch?.metrics) {
+            const metrics = this.container.querySelector('.cx-metrics-grid');
+            if (metrics && old.acoustics.metrics !== action.patch.metrics) {
+                const copy = document.createElement('template');
+                copy.innerHTML = renderAcousticsDrawerHTML(this.state);
+                metrics.replaceChildren(...copy.content.querySelector('.cx-metrics-grid').children);
+            }
+        } else this.render();
         return this.state;
+    }
+
+    updateClock(p, nearest) {
+        if (!this.container || this.state.quietView) return;
+        for (const slider of this.container.querySelectorAll('[data-cx-seek]')) {
+            if (!slider.matches(':active')) slider.value = p.timeSec;
+        }
+        const select = this.container.querySelector('[data-cx-stop]');
+        if (select && select !== document.activeElement && select.selectedIndex !== nearest) select.selectedIndex = nearest;
+        for (const clock of this.container.querySelectorAll('.cx-time-readout')) {
+            const label = formatTimeSec(p.timeSec) + ' / ' + formatTimeSec(p.durationSec);
+            if (clock.textContent !== label) clock.textContent = label;
+        }
+        const cursor = this.container.querySelector('.cx-ruler-cursor');
+        if (cursor && p.durationSec > 0) {
+            const x = 16 + 728 * p.timeSec / p.durationSec;
+            cursor.querySelector('line').setAttribute('x1', x);
+            cursor.querySelector('line').setAttribute('x2', x);
+            cursor.querySelector('circle').setAttribute('cx', x);
+            cursor.dataset.cursorTime = p.timeSec.toFixed(2);
+        }
     }
 
     render() {
@@ -1909,10 +1985,49 @@ export class ExperienceShell {
 </aside>`
                 : '';
 
-        this.container.innerHTML = `${renderNewcomerEntryHTML(this.state)}${renderHudHTML(this.state)}${mapHtml}${drawerHtml}`;
+        const active = this.container.contains(document.activeElement) ? document.activeElement : null;
+        const prior = this.container.querySelector('.cx-drawer');
+        const scroll = prior?.scrollTop ?? 0;
+        this.container.innerHTML = `${renderNewcomerEntryHTML(this.state)}${renderHudHTML(this.state, this.stops)}${mapHtml}${drawerHtml}`;
+        const drawer = this.container.querySelector('.cx-drawer');
+        if (drawer && prior?.className === drawer.className) drawer.scrollTop = scroll;
+        const device = this.container.querySelector('[data-cx-renderer]');
+        if (device) device.textContent = this.callbacks.onRendererInfo?.() || 'Local renderer';
+        const backend = this.container.querySelector('[data-cx-backend]');
+        const audio = backend && this.callbacks.onAudioInfo?.();
+        if (audio && this.state.playback.playing) backend.textContent = audio;
+        const local = this.container.querySelector('[data-cx="audio-source:local-recording"]');
+        if (local) local.disabled = !this.hasRecording;
+        if (this.state.playback.source === 'silence') {
+            for (const play of this.container.querySelectorAll('[data-cx="audio-toggle"]')) play.disabled = true;
+        }
+        if (this.analysis?.strata && this.state.activeDrawer === 'inspect') {
+            const values = this.analysis.strata;
+            const caption = this.container.querySelector('.cx-register figcaption');
+            if (caption) caption.textContent = ['plinth', 'arcade', 'lantern'].map(k =>
+                k + ' ' + Math.round(100 * values[k]) + '%').join(' · ');
+        }
+        if (active) {
+            const previousDrawer = active.closest('.cx-drawer');
+            const scope = previousDrawer && drawer ? drawer : this.container;
+            let key = active.dataset.cx;
+            if (key === 'close-drawer') key = 'drawer:' + this.lastDrawer;
+            const target = key ? Array.from(scope.querySelectorAll('[data-cx]')).find(b => b.dataset.cx === key)
+                : active.dataset.cxSeek ? scope.querySelector('[data-cx-seek]') :
+                  active.hasAttribute('data-cx-stop') ? scope.querySelector('[data-cx-stop]') : null;
+            target?.focus({ preventScroll: true });
+        }
+        if (drawer && this.lastDrawer !== this.state.activeDrawer) drawer.querySelector('button')?.focus({ preventScroll: true });
+        this.lastDrawer = this.state.activeDrawer;
     }
 
     _onKeyDown(e) {
+        if (this.container?.closest('[hidden]') || document.querySelector('dialog[open]')) return;
+        if (e.target?.dataset?.cxSeek && (e.key === 'Home' || e.key === 'End')) {
+            e.preventDefault();
+            this.callbacks.onSeek?.(e.key === 'Home' ? 0 : 1);
+            return;
+        }
         const tag = e.target?.tagName;
         const inTextInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable;
         const { state, command, handled } = handleKeyCommand(this.state, e.key, { inTextInput });
@@ -1940,9 +2055,16 @@ export class ExperienceShell {
             return;
         }
 
+        const group = e.target.closest?.('[data-time]');
+        if (group) {
+            this.callbacks.onSeek?.(Number(group.dataset.time) / this.analysis.source.duration);
+            return;
+        }
         const secNode = e.target.closest?.('[data-section-id]');
         if (secNode) {
+            const sec = this.analysis.sections.find(s => s.id === secNode.dataset.sectionId);
             this.dispatch({ type: 'SELECT_SECTION', sectionId: secNode.dataset.sectionId });
+            if (sec) this.callbacks.onSeek?.(sec.start / this.analysis.source.duration);
             return;
         }
 
@@ -1950,7 +2072,37 @@ export class ExperienceShell {
         if (!btn) return;
         const cmd = btn.dataset.cx;
 
-        if (cmd === 'try-example') {
+        if (cmd === 'create') this.callbacks.onOpenMaker?.();
+        else if (cmd === 'save-project') {
+            try { this.callbacks.onSaveProject?.(); }
+            catch (error) { this.dispatch({type:'REPORT_SAFE_ERROR', error}); }
+        } else if (cmd === 'studio-still') {
+            btn.disabled = true;
+            btn.textContent = 'Rendering still…';
+            this.callbacks.onStill?.().catch(error => this.dispatch({ type: 'REPORT_SAFE_ERROR', error }))
+                .finally(() => { btn.disabled = false; btn.textContent = 'Save Studio Still'; });
+        } else if (cmd.startsWith('overlay:')) {
+            this.dispatch({ type: 'SET_VIEW', patch: { overlay: cmd.slice(8) } });
+            this.callbacks.onViewChange?.(this.state.view);
+        } else if (cmd === 'here') {
+            this.callbacks.onAcousticsChange?.({cmd, acoustics: this.state.acoustics});
+        } else if (cmd.startsWith('section-op:')) {
+            const sections = this.analysis.sections;
+            const sectionId = this.state.selectedSectionId;
+            const index = Math.max(0, sections.findIndex(s => s.id === sectionId));
+            const current = sections[index], op = cmd.slice(11);
+            const t = this.state.playback.timeSec;
+            const payload = {at: t > current.start && t < current.end ? t : (current.start + current.end) / 2,
+                otherSectionId: sections[index + 1]?.id};
+            if (op === 'rename') {
+                payload.label = window.prompt('Name this section', current.label)?.trim();
+                if (!payload.label) return;
+            }
+            try {
+                const changed = dispatchSectionEdit(this.analysis, this.recipe, { op, sectionId: current.id, payload });
+                this.callbacks.onSectionChange?.(changed.recipe, changed.analysis);
+            } catch (error) { this.dispatch({ type:'REPORT_SAFE_ERROR', error }); }
+        } else if (cmd === 'try-example') {
             this.dispatch({ type: 'ENTER_EXPERIENCE', workspace: 'explore' });
             this.callbacks.onTryExample?.();
         } else if (cmd === 'explore-buildings') {
@@ -1997,22 +2149,22 @@ export class ExperienceShell {
             this.callbacks.onViewChange?.(this.state.view);
         } else if (cmd === 'audio-toggle') {
             this.dispatch({ type: 'SET_PLAYBACK', patch: { playing: !this.state.playback.playing } });
-            this.callbacks.onAcousticsChange?.({ playback: this.state.playback, acoustics: this.state.acoustics });
+            this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
         } else if (cmd.startsWith('audio-source:')) {
             this.dispatch({ type: 'SET_PLAYBACK', patch: { source: cmd.slice(13), playing: false } });
-            this.callbacks.onAcousticsChange?.({ playback: this.state.playback, acoustics: this.state.acoustics });
+            this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
         } else if (cmd.startsWith('dry-wet:')) {
             this.dispatch({ type: 'SET_ACOUSTICS', patch: { dryWet: cmd.slice(8) } });
-            this.callbacks.onAcousticsChange?.({ playback: this.state.playback, acoustics: this.state.acoustics });
+            this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
         } else if (cmd.startsWith('pose-slot:')) {
             this.dispatch({ type: 'SET_ACOUSTICS', patch: { poseSlot: cmd.slice(10) } });
-            this.callbacks.onAcousticsChange?.({ playback: this.state.playback, acoustics: this.state.acoustics });
+            this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
         } else if (cmd === 'capture-pose') {
             this.dispatch({ type: 'SET_ACOUSTICS', capturePose: this.state.acoustics.poseSlot });
-            this.callbacks.onAcousticsChange?.({ playback: this.state.playback, acoustics: this.state.acoustics });
+            this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
         } else if (cmd === 'toggle-return-cut') {
             this.dispatch({ type: 'SET_ACOUSTICS', patch: { returnCutSealed: !this.state.acoustics.returnCutSealed } });
-            this.callbacks.onAcousticsChange?.({ playback: this.state.playback, acoustics: this.state.acoustics });
+            this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
         } else if (cmd.startsWith('compare-without:') && this.analysis && this.recipe) {
             const ruleKey = cmd.slice(16);
             if (this.state.ruleComparison.ruleKey === ruleKey) {
@@ -2056,9 +2208,18 @@ export class ExperienceShell {
         } else if (t.dataset?.cxCheck === 'reduced-motion') {
             this.dispatch({ type: 'SET_VIEW', patch: { reducedMotion: t.checked } });
             this.callbacks.onViewChange?.(this.state.view);
+        } else if (t.hasAttribute('data-cx-section')) {
+            const sec = this.analysis.sections.find(s => s.id === t.value);
+            if (sec) {
+                this.dispatch({type:'SELECT_SECTION', sectionId:sec.id});
+                this.callbacks.onSeek?.(sec.start / this.analysis.source.duration);
+                this.container.querySelector('[data-cx-section]')?.focus({preventScroll:true});
+            }
+        } else if (t.hasAttribute('data-cx-stop')) {
+            const stop = this.stops[Number(t.value)];
+            if (stop) this.callbacks.onSeek?.(stop.progress);
         } else if (t.dataset?.cxSeek) {
-            this.dispatch({ type: 'SET_PLAYBACK', patch: { timeSec: Number(t.value) } });
-            this.callbacks.onAcousticsChange?.({ playback: this.state.playback, acoustics: this.state.acoustics });
+            this.callbacks.onSeek?.(t.valueAsNumber / Number(t.max));
         } else if (t.dataset?.cxRule && this.recipe) {
             const key = t.dataset.cxRule;
             const next = structuredClone(this.recipe);

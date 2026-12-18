@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { strataPlate } from './strata.mjs';
 
 // Landing and not-found pages for the hosted site. They are plain documents:
@@ -32,19 +33,16 @@ const escape = (text) =>
 
 export const megabytes = (bytes) => (bytes / 1048576).toFixed(1) + ' MB';
 
+// Package-time only. The offline app and static page share the same declarations.
+const mineralTokens = readFileSync(new URL('./style.css', import.meta.url), 'utf8')
+    .match(/--bg:[^}]*?--line:[^;]+;/)[0];
+
 const style = `
 * { box-sizing: border-box; }
 :root {
-    --bg: #0c1517;
-    --raised: #121d20;
-    --paper: #faf7ec;
-    --gold: #f3d39a;
-    --muted: #c0cac8;
-    --line: #f0e8d433;
-    --ink: #0e1719;
+    ${mineralTokens}
     --serif: Georgia, 'Times New Roman', serif;
     --sans: system-ui, 'Segoe UI', sans-serif;
-    --teal-hi: #9bd7c7;
     font-variant-numeric: tabular-nums;
     color-scheme: dark;
 }
@@ -119,20 +117,11 @@ header.top {
     line-height: 24px;
     font-weight: 600;
     text-decoration: none;
-
 }
 .button:hover { background: #f8e2b8; transform: translateY(-2px); }
 .button:active { transform: scale(0.98); }
 .button svg { width: 16px; height: 16px; }
 .quiet { color: var(--paper); font-weight: 600; }
-.shot {
-    margin: 48px 0 0;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    overflow: hidden;
-    background: var(--raised);
-}
-.shot img { display: block; width: 100%; height: auto; }
 section { padding: 64px 0; }
 section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
 .intro { color: var(--muted); max-width: 680px; margin: 16px 0 0; }
@@ -144,7 +133,7 @@ section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
 .tagline { padding: 96px 0; }
 .tagline p { max-width: 900px; margin: 0; font: 48px/1 var(--serif); text-wrap: balance; }
 .cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin: 40px 0 0; }
-.card { border: 1px solid var(--line); border-radius: 16px; padding: 32px; background: var(--raised); display: flex; flex-direction: column; gap: 16px; }
+.card { border: 1px solid var(--line); border-radius: 16px; padding: 32px; background: var(--surface-raised); display: flex; flex-direction: column; gap: 16px; }
 .card h3 { font-size: 24px; line-height: 32px; }
 .card p { margin: 0; color: var(--muted); }
 .card .button { align-self: flex-start; margin-top: 8px; }
@@ -153,7 +142,7 @@ section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
 .card dd { margin: 0; }
 .note { color: var(--muted); font-size: 14px; line-height: 20px; margin: 24px 0 0; max-width: 780px; }
 .faq { margin: 40px 0 0; display: grid; gap: 12px; max-width: 780px; }
-.faq details { border: 1px solid var(--line); border-radius: 16px; background: var(--raised); }
+.faq details { border: 1px solid var(--line); border-radius: 16px; background: var(--surface-raised); }
 .faq summary { cursor: pointer; padding: 16px 24px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: '+'; color: var(--gold); font: 24px/24px var(--serif); }
@@ -196,6 +185,9 @@ code,.card dl { font-variant-numeric:tabular-nums; }
     .steps li { grid-template-columns:2rem 1fr; }
     .steps p { grid-column:2; }
     .card dl { grid-template-columns:1fr; }
+}
+@media (pointer: coarse) {
+    .top nav a, .button, .quiet, summary { min-height:48px; }
 }
 @media(prefers-reduced-motion:reduce) {
     html { scroll-behavior:auto; }
@@ -292,7 +284,7 @@ export function landingPage({ version, commit, mac, page }) {
         <div>
             <p class="eyebrow">Cantus Live ${escape(version)}</p>
             <h1>Walk inside<br><em>your music.</em></h1>
-            <p class="lede">Bring a printed score, MusicXML or a recording. Cantus turns the notes into a hall you can walk through, listen to and export. Your files stay on this device.</p>
+            <p class="lede">Drop a score or recording into Cantus. Its pitches shape a hall you can walk through, listen to and export. Your files stay on this device.</p>
             <div class="actions">
                 <a class="button" href="/live/#create">Create a hall${arrow}</a>
                 <a class="quiet" href="/live/#example">Try the example</a>

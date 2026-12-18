@@ -16,12 +16,13 @@ import { graphicsContext } from './webgl.mjs';
 import { meshHall } from './mesh.mjs';
 import { Studio } from './atlas/studio.mjs';
 import { Maker } from './maker/designer.mjs';
-import { analyzeEvents, analyzeAudio, applySectionEdits } from './maker/analysis.mjs';
+import { analyzeEvents, analyzeAudio } from './maker/analysis.mjs';
 import { generateBuildingModel, returningCourtExampleRecipe, PROPOSAL_IDS as V2_PROPOSAL_IDS } from './maker/proposals.mjs';
 import { tessellateBuildingModel } from './maker/craft.mjs';
 import { createGuideTour, createReverseWalkRoute, findActiveRoom, lookAtAngles } from './maker/walker.mjs';
 import { createWorldView } from './maker/world-view.mjs';
-import { createSpatialAudioController, createTestImpulseBuffer } from './maker/acoustics.mjs';
+import { worldTransport } from './maker/world-transport.mjs';
+import { createSpatialAudioController } from './maker/acoustics.mjs';
 import { buildModelExportPackage } from './maker/exchange.mjs';
 import { ExperienceShell, explainEntity } from './maker/experience.mjs';
 import {
@@ -31,7 +32,6 @@ import {
     createDesignRevision,
 } from './maker/schema.mjs';
 import { defaults as plateDefaults } from './maker/plate.mjs';
-import { pcm } from './maker/pcm.mjs';
 import { localBytes, localText } from './maker/local-file.mjs';
 import {
     $,
@@ -399,10 +399,20 @@ function move(forward, lateral) {
     $('place').textContent = 'Bay ' + number(clamp(Math.floor((-pose.z / 48) * 9) + 1, 1, 9));
     dirty = true;
 }
+const heldSteps = new Map();
+function touchAxes() {
+    if (!heldSteps.size) return {};
+    const steps = new Set(heldSteps.values());
+    return {
+        forward: Number(steps.has('forward')) - Number(steps.has('back')),
+        right: Number(steps.has('right')) - Number(steps.has('left')),
+    };
+}
 function walk(dt) {
     const axis = (p, n) => Number(keys.has(p)) - Number(keys.has(n));
-    const a = axis('w', 's'),
-        b = axis('d', 'a'),
+    const touch = touchAxes();
+    const a = touch.forward ?? axis('w', 's'),
+        b = touch.right ?? axis('d', 'a'),
         l = axis('arrowleft', 'arrowright'),
         u = axis('arrowup', 'arrowdown');
     const speed =
@@ -726,11 +736,66 @@ async function input(el, event) {
         edit({ [k]: v });
     }
 }
+// The designer owns review and validation. Canvas drops pass its validated
+// source to Walk immediately. Errors leave the existing hall intact.
+async function enterFiles(files) {
+    const hint = $('drop-hint');
+    if (!files.length || !studio || studio.maker?.busy) return;
+    hint.textContent = 'Reading ' + files[0].name + ' on this device…';
+    hint.hidden = false;
+    worldCtrl.pause();
+    try {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await studio.act('create');
+        const maker = studio.maker;
+        const reading = maker.loadFiles(files);
+        // Warm the graphics backend while the file and scan workers are busy.
+        if (!files.some(f => /\.(zip|json)$/i.test(f.name))) worldCtrl.prepare();
+        if (await reading && maker.box.open && maker.ready) await maker.action('walk');
+    } catch (err) {
+        if (studio.maker?.box.open) studio.maker.message(err.message, true);
+        else notify(err.message);
+    } finally {
+        hint.hidden = true;
+        hint.textContent = 'Drop a score or recording to enter its hall';
+    }
+}
 function listen() {
+    const pad = $('walk-pad');
+    pad.addEventListener('pointerdown', e => {
+        const key = e.target.closest('[data-step]');
+        if (!key) return;
+        key.setPointerCapture(e.pointerId);
+        heldSteps.set(e.pointerId, key.dataset.step);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        pad.addEventListener(type, e => heldSteps.delete(e.pointerId));
+    pad.addEventListener('click', e => {
+        const key = e.target.dataset.step;
+        if (!key || e.detail !== 0) return;
+        heldSteps.set('tap', key);
+        setTimeout(() => heldSteps.delete('tap'), 140);
+    });
+    window.addEventListener('blur', () => { heldSteps.clear(); keys.clear(); });
+    const hint = $('drop-hint');
+    const accepts = e => e.dataTransfer?.types.includes('Files') && !document.querySelector('dialog[open]');
+    window.addEventListener('dragover', e => {
+        if (!accepts(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        hint.hidden = false;
+    });
+    window.addEventListener('dragleave', e => { if (!e.relatedTarget) hint.hidden = true; });
+    window.addEventListener('drop', e => {
+        if (!e.dataTransfer?.files.length) return;
+        e.preventDefault();
+        if (!accepts(e) || e.target.closest('dialog')) return;
+        enterFiles(Array.from(e.dataTransfer.files));
+    });
     for (let i = 0; i < 9; i++) $('bars').append(document.createElement('i'));
     for (const el of document.querySelectorAll('[data-icon]')) icon(el, el.dataset.icon);
     document.addEventListener('click', (e) => {
-        if (e.target.closest('#studio') || e.target.closest('#world-experience')) return;
+        if (e.target.closest('#studio, #world-experience, #walk-pad, dialog')) return;
         const b = e.target.closest('button');
         if (b) action(b).catch(failure);
     });
@@ -740,7 +805,7 @@ function listen() {
                 input(e.target, name).catch(failure);
         });
     document.addEventListener('keydown', (e) => {
-        if (worldCtrl?.active) return;
+        if (worldCtrl?.active || e.target.closest('dialog')) return;
         const key = e.key.toLowerCase();
         if (key === 'escape') {
             if (studio?.on) return studio.setHidden(false);
@@ -838,6 +903,10 @@ function listen() {
 function animate(now) {
     const dt = clamp((now - frameTime) / 1000, 0, 0.09);
     frameTime = now;
+    if (worldCtrl?.active) {
+        requestAnimationFrame(animate);
+        return;
+    }
     walk(dt);
     if (midiAccess && !busy && now - midiAt >= 125 && Object.keys(midiQueue).length) {
         const patch = midiQueue;
@@ -937,7 +1006,8 @@ function createWorldController() {
     let sourceTitle = 'Example · BWV 846';
     let guideTour = null;
     let reverseRoute = null;
-    let followActive = false;
+    let transport = null;
+    let recording = null;
 
     function stripModelBuffers(m) {
         if (!m || typeof m !== 'object') return m;
@@ -947,9 +1017,7 @@ function createWorldController() {
         delete copy.uvs;
         return copy;
     }
-    let followTime = 0;
     let syncTimer = null;
-    let worldAudioCtx = null;
 
     function bwvAnalysis() {
         const events = demonstrationForces();
@@ -1005,31 +1073,47 @@ function createWorldController() {
                     }
                 },
                 onRecipeChange: (nextRecipe) => rebuild(nextRecipe, analysis, plate),
-                onVisitModeChange: (mode) => {
-                    followActive = mode === 'follow-piece';
-                    if (followActive && revision?.model) {
-                        guideTour = createGuideTour(revision.model, {
-                            durationSec: analysis?.source?.duration || 115.8,
-                        });
-                    }
+                onVisitModeChange: mode => transport.selectMode(mode),
+                onSeek: fraction => transport.seek(fraction),
+                onPreview: fraction => transport.preview(fraction),
+                onOpenMaker: () => {
+                    pause();
+                    studio?.act('create').catch(err => shell.dispatch({type:'REPORT_SAFE_ERROR', error:err}));
                 },
+                onSaveProject: () => exportCurrentZip(true),
+                onRendererInfo: () => {
+                    const info = worldView.getMetrics();
+                    if (info.renderer === 'headless') return 'Preparing the graphics device…';
+                    return (info.renderer === 'webgpu' ? 'WebGPU' : 'WebGL 2') +
+                        (info.gtao ? ' · Ambient occlusion' : '') +
+                        ' · ' + info.drawCalls + ' draw calls · ' + info.triangles.toLocaleString() + ' triangles';
+                },
+                onAudioInfo: () => {
+                    const s = transport.stats();
+                    return s.playing ? s.backend + ' · ' + s.groups + ' acoustic groups · ' + s.portals + ' portals' : '';
+                },
+                onStill: async () => download(await worldView.studioStill(), 'Cantus Studio Still.png'),
+                onSectionChange: (nextRecipe, edited) => rebuild(nextRecipe, edited),
                 onViewChange: (viewState) => {
                     if (!worldView) return;
                     worldView.setLightingMode(
                         viewState.lighting === 'overcast-sky' ? 'overcast' : 'morning',
                     );
                     worldView.setClayMode(viewState.diagnostic === 'plain-plaster');
+                    worldView.setOverlay(viewState.overlay || 'none');
                     worldView.setQuality(viewState.quality || 'default');
                     worldView.setArchitecturalStillMode(Boolean(viewState.levelVerticals));
                     worldView.setReducedMotion(Boolean(viewState.reducedMotion));
                     const walker = worldView.getWalker();
                     if (walker && Number.isFinite(viewState.eyeHeight)) {
-                        walker.setEyeHeight(viewState.eyeHeight);
+                        walker.setAccessibleEyeHeight(viewState.eyeHeight < 1.4);
                     }
                     worldView.renderFrame();
                 },
                 onCameraAction: (kind, poseObj) => {
                     if (!worldView || !poseObj) return;
+                    if (kind === 'pin-camera') return;
+                    worldView.getWalker()?.jumpToCamera(poseObj);
                     worldView.setCameraPose(poseObj);
                     updateAcousticsAtPose(worldView.getCameraPose());
                     worldView.renderFrame();
@@ -1055,68 +1139,28 @@ function createWorldController() {
                         worldView.renderFrame();
                     }
                 },
-                onAcousticsChange: ({ playback, acoustics: acState }) => {
-                    acoustics.setAuditionBus(acState.dryWet === 'dry' ? 'dry' : 'room');
-                    acoustics.setSealedOpenings(
-                        acState.returnCutSealed ? ['op-return-cut'] : [],
-                    );
-                    const modeMap = {
-                        silence: 'silence',
-                        'bwv-846': 'bwv846',
-                        'local-recording': 'local-recording',
-                        'test-impulse': 'test-impulse',
-                    };
-                    acoustics.setSourceMode(modeMap[playback.source] || 'silence');
-                    if (playback.playing && playback.source === 'test-impulse') {
-                        triggerTestImpulse();
-                    }
-                    updateAcousticsAtPose(worldView?.getCameraPose());
+                onAcousticsChange: ({ acoustics: acState, cmd }) => {
+                    acoustics.setSealedOpenings(acState.returnCutSealed ? ['op-return-cut'] : []);
+                    if (cmd === 'toggle-return-cut') updateAcousticsAtPose(worldView.getCameraPose());
+                    transport.change(cmd);
                 },
-                onFileLoad: (files) => handleFiles(files),
+                onFileLoad: files => enterFiles(files),
             });
+            transport = worldTransport(worldView, shell, acoustics);
+            worldView.readInput = () => ({ ...touchAxes(), musicTimeSec: transport.frame() });
         }
     }
 
-    function triggerTestImpulse() {
-        try {
-            if (!worldAudioCtx) {
-                const AC = window.AudioContext || window.webkitAudioContext;
-                if (!AC) return;
-                worldAudioCtx = new AC();
-                acoustics.attachAudioContext(worldAudioCtx);
-            }
-            if (worldAudioCtx.state === 'suspended') worldAudioCtx.resume().catch(() => {});
-            const samples = createTestImpulseBuffer(worldAudioCtx.sampleRate, 0.08);
-            const buf = worldAudioCtx.createBuffer(1, samples.length, worldAudioCtx.sampleRate);
-            buf.copyToChannel(samples, 0);
-            const src = worldAudioCtx.createBufferSource();
-            src.buffer = buf;
-            if (acoustics.activeIR) {
-                const conv = worldAudioCtx.createConvolver();
-                conv.normalize = false;
-                const irBuf = worldAudioCtx.createBuffer(
-                    2,
-                    acoustics.activeIR.left.length,
-                    acoustics.activeIR.sampleRate,
-                );
-                irBuf.copyToChannel(acoustics.activeIR.left, 0);
-                irBuf.copyToChannel(acoustics.activeIR.right, 1);
-                conv.buffer = irBuf;
-                src.connect(conv);
-                conv.connect(worldAudioCtx.destination);
-            } else {
-                src.connect(worldAudioCtx.destination);
-            }
-            src.start();
-        } catch {
-            // Audio playback is optional and never fatal
-        }
+    function pause() {
+        transport?.halt();
+        if (shell?.state.playback.playing) shell.dispatch({ type: 'SET_PLAYBACK', patch: { playing: false } });
     }
 
     function updateAcousticsAtPose(poseObj) {
         if (!revision?.model?.acoustics || !poseObj) return null;
         try {
             const res = acoustics.updatePose(poseObj);
+            transport?.setPose(poseObj);
             if (res?.accepted && res.response?.metrics && shell) {
                 shell.dispatch({
                     type: 'SET_ACOUSTICS',
@@ -1131,13 +1175,6 @@ function createWorldController() {
 
     function syncTick() {
         if (root.hidden || !worldView || !revision?.model) return;
-        if (followActive && guideTour) {
-            followTime += 0.25;
-            const dur = analysis?.source?.duration || 115.8;
-            if (followTime > dur) followTime = 0;
-            const p = guideTour.sampleAtTime(followTime);
-            if (p) worldView.setCameraPose(p);
-        }
         const curPose = worldView.getCameraPose();
         if (curPose && shell) {
             shell.dispatch({ type: 'SET_POSE', pose: curPose });
@@ -1158,7 +1195,7 @@ function createWorldController() {
         return enriched;
     }
 
-    function openRevision(rev, preTess = null, title = null) {
+    function openRevision(rev, preTess = null, title = null, rawAudio = null) {
         stop();
         ensureMounted();
         guideTour = null;
@@ -1181,8 +1218,16 @@ function createWorldController() {
             });
         }
         root.hidden = false;
-        worldView.setModel(revision.model, tess);
-        if (revision.pose) worldView.setCameraPose(revision.pose);
+        keys.clear();
+        document.querySelector('main').inert = true;
+        recording = rawAudio;
+        worldView.setModel(revision.model, { tess });
+        if (revision.pose) {
+            worldView.getWalker().jumpToCamera(revision.pose);
+            worldView.setCameraPose(revision.pose);
+        } else if (revision.model.proposalId === 'returning-court') {
+            worldView.goToCamera('CAM-12B-REVERSE-WALK');
+        }
         acoustics.setDesignRevision(revision.revisionId, revision.model);
         shell.sync({
             model: revision.model,
@@ -1194,7 +1239,9 @@ function createWorldController() {
             provenance: revision.provenance,
             project: revision,
         });
+        transport.load(revision.model, analysis, rawAudio);
         shell.dispatch({ type: 'ENTER_EXPERIENCE', workspace: 'explore' });
+        worldCanvas.focus({ preventScroll: true });
         worldView.resize();
         syncPoseToShell(worldView.getCameraPose());
         worldView.start();
@@ -1234,7 +1281,7 @@ function createWorldController() {
             model: stripModelBuffers(m),
             parentRevisionId: revision?.revisionId ?? null,
         });
-        return openRevision(rev, t, sourceTitle);
+        return openRevision(rev, t, sourceTitle, recording);
     }
 
     function openMigrated(migrated, filename = '') {
@@ -1277,32 +1324,6 @@ function createWorldController() {
         }
     }
 
-    async function handleFiles(files) {
-        const f = files?.[0];
-        if (!f) return;
-        try {
-            if (/\.(json|zip)$/i.test(f.name)) {
-                const raw = /\.zip$/i.test(f.name)
-                    ? new Uint8Array(await localBytes(f))
-                    : await localText(f);
-                const migrated = migrateProject(raw, f.name);
-                openMigrated(migrated, f.name);
-                return;
-            }
-            if (/\.wav$/i.test(f.name)) {
-                const bytes = new Uint8Array(await localBytes(f));
-                const decoded = pcm(bytes);
-                const a = analyzeAudio(decoded.samples, decoded.rate, { info: f.name });
-                sourceTitle = f.name;
-                rebuild(recipe || returningCourtExampleRecipe(), a, plate);
-                return;
-            }
-            throw Error('Open a .json, .zip, or .wav file here, or use Create for scores.');
-        } catch (err) {
-            shell?.dispatch({ type: 'SET_ERROR', message: err.message });
-        }
-    }
-
     function exportCurrentZip(triggerDownload = true) {
         if (!revision?.model) throw Error('No walkable building is loaded.');
         const pkg = buildModelExportPackage(revision, tess);
@@ -1318,7 +1339,8 @@ function createWorldController() {
     function close() {
         clearInterval(syncTimer);
         syncTimer = null;
-        followActive = false;
+        pause();
+        document.querySelector('main').inert = false;
         worldView?.stop();
         root.hidden = true;
     }
@@ -1329,8 +1351,8 @@ function createWorldController() {
         worldView = null;
         shell?.destroy();
         shell = null;
-        worldAudioCtx?.close?.().catch(() => {});
-        worldAudioCtx = null;
+        transport?.dispose();
+        transport = recording = null;
     }
 
     return {
@@ -1352,8 +1374,11 @@ function createWorldController() {
         get acoustics() {
             return acoustics;
         },
+        prepare: ensureMounted,
         openRevision,
         openExample,
+        pause,
+        get listenerStats() { return transport?.stats() ?? null; },
         openMigrated,
         rebuild,
         exportCurrentZip,
@@ -1366,6 +1391,7 @@ function createWorldController() {
             return rebuild(next, analysis, plate);
         },
         loadAudioSamples(samples, rate, label = 'Recording') {
+            recording = { samples, rate };
             const a = analyzeAudio(samples, rate, { info: label });
             sourceTitle = label;
             return rebuild(recipe || returningCourtExampleRecipe(), a, plate);
@@ -1498,7 +1524,7 @@ function createWorldController() {
 async function init() {
     worldCtrl = createWorldController();
     Maker.hooks = {
-        onEnterWorld: (rev, preTess, label) => worldCtrl.openRevision(rev, preTess, label),
+        onEnterWorld: (rev, preTess, label, rawAudio) => worldCtrl.openRevision(rev, preTess, label, rawAudio),
         onExternalProject: (migrated) => worldCtrl.openMigrated(migrated),
     };
     if (
@@ -1640,7 +1666,7 @@ async function init() {
             goToCamera: (camId) => worldCtrl.setCamera(camId),
             setCameraPose: (p) => worldCtrl.setCamera(p),
             setEyeHeight: (h) => {
-                worldCtrl.worldView?.getWalker()?.setEyeHeight(h);
+                worldCtrl.worldView?.getWalker()?.setAccessibleEyeHeight(h < 1.4);
                 worldCtrl.worldView?.renderFrame();
             },
             setLevelVerticals: (on) => {
@@ -1663,6 +1689,7 @@ async function init() {
                 worldCtrl.acoustics.setSealedOpenings(ids);
                 return worldCtrl.updateAcousticsAtPose(worldCtrl.worldView?.getCameraPose());
             },
+            getListenerStats: () => worldCtrl.listenerStats,
             getAudioMetrics: () => worldCtrl.acoustics.activeResponse?.metrics || null,
             exportCurrentZip: () => worldCtrl.exportCurrentZip(false),
             loadDesignJson: (data, name) => worldCtrl.loadDesignJson(data, name),
@@ -1695,7 +1722,7 @@ init()
             return;
         }
         if (hash === '#example') {
-            worldCtrl?.openWorld('returning-court');
+            if (studio) worldCtrl?.openExample('returning-court');
         }
     })
     .catch(failure);

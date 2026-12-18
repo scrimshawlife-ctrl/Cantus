@@ -1,31 +1,28 @@
 #cm {
-    --line: #d2d5cb;
-    --ink: #18393b;
-    --em: #0e5751;
+    --em: var(--teal-hi);
+    color-scheme: dark;
     position: fixed;
     inset: 0;
     margin: auto;
     border: 0;
-    color: var(--ink);
-    background: #f7f6f0;
-    width: min(1540px, 97vw);
+    color: var(--paper);
+    background: var(--surface-raised);
+    width: min(1540px, 97%);
     height: min(1000px, 96dvh);
-    max-width: 100vw;
+    max-width: 100%;
     max-height: 100dvh;
     padding: 0;
     border-radius: 15px;
     font:
         14px/1.45 system-ui,
         sans-serif;
-    box-shadow: 0 24px 110px #001c2573;
 }
 #cm[open] {
     display: flex;
     flex-direction: column;
 }
 #cm::backdrop {
-    background: #081b22cc;
-    backdrop-filter: blur(4px);
+    background: #0c1517dc;
 }
 #cm [hidden] {
     display: none !important;
@@ -43,7 +40,7 @@
     padding: 9px 13px;
     border: 1px solid var(--line);
     border-radius: 7px;
-    background: #fffefa;
+    background: var(--surface-elevated);
     cursor: pointer;
     line-height: 1.35;
     font-weight: 520;
@@ -52,24 +49,24 @@
 #cm button:hover,
 #cm select:hover,
 #cm .cm-open:hover {
-    background: #e7ece2;
+    background: var(--teal);
 }
 #cm .cm-open.receiving {
-    outline: 3px dashed #0e5751;
+    outline: 3px dashed var(--teal-hi);
     outline-offset: 3px;
-    background: #d6ede4;
+    background: var(--surface-elevated);
 }
 #cm button:focus-visible,
 #cm input:focus-visible,
 #cm select:focus-visible,
 #cm .cm-open:focus-within {
-    outline: 3px solid #a85b20;
+    outline: 3px solid var(--gold);
     outline-offset: 2px;
 }
 #cm button[aria-pressed='true'],
 #cm button.cm-primary {
     background: var(--em);
-    color: white;
+    color: var(--ink);
     border-color: var(--em);
 }
 #cm button:disabled {
@@ -101,13 +98,12 @@
 }
 #cm header {
     position: static;
-    text-shadow: none;
     padding: 15px 24px;
     border-bottom: 1px solid var(--line);
 }
 #cm .cm-mark {
     letter-spacing: 0.16em;
-    color: #86532d;
+    color: var(--gold);
     font:
         600 13px Georgia,
         serif;
@@ -147,7 +143,7 @@
     padding-top: 0;
 }
 #cm aside h3 span {
-    color: #8d522e;
+    color: var(--gold);
     font:
         500 13px ui-monospace,
         monospace;
@@ -156,9 +152,9 @@
     display: block;
     text-align: center;
     position: relative;
-    color: #0e5751;
-    border-color: #55948a;
-    background: #ecf4ee;
+    color: var(--teal-hi);
+    border-color: var(--teal-hi);
+    background: var(--bg);
     overflow: hidden;
 }
 #cm-file {
@@ -173,7 +169,7 @@
 #cm small,
 #cm-info {
     display: block;
-    color: #506867;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
 }
@@ -181,7 +177,7 @@
     margin: 8px 0 13px;
 }
 #cm .cm-signal {
-    background: #e8ede5;
+    background: var(--surface-elevated);
     padding: 11px 12px;
     border-radius: 7px;
     overflow-wrap: anywhere;
@@ -214,7 +210,7 @@
 #cm output {
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    color: #0e5751;
+    color: var(--teal-hi);
 }
 #cm .cm-slide input {
     display: block;
@@ -249,7 +245,7 @@
     min-height: 130px;
     flex: 1;
     border-radius: 10px;
-    background: radial-gradient(ellipse at 42% 32%, #fbf9ed, #dbddd2);
+    background: var(--surface-elevated);
     border: 1px solid var(--line);
 }
 #cm .cm-stage canvas,
@@ -268,14 +264,14 @@
     cursor: grabbing;
 }
 #cm-field {
-    background: #0f282e;
+    background: var(--bg);
     cursor: crosshair;
 }
 #cm-sheet {
     overflow: auto;
     touch-action: auto;
     padding: 12px;
-    background: #d9ddd8;
+    background: var(--surface-elevated);
 }
 #cm-sheet svg {
     display: block;
@@ -291,8 +287,8 @@
     bottom: 11px;
     left: 14px;
     padding: 5px 9px;
-    background: #fffef1e0;
-    color: #284346;
+    background: var(--surface-raised);
+    color: var(--muted);
     font-size: 12px;
     border-radius: 4px;
     pointer-events: none;
@@ -300,7 +296,7 @@
 #cm-sub {
     font-size: 11px;
     letter-spacing: 0.11em;
-    color: #845230;
+    color: var(--gold);
     font-weight: 660;
 }
 #cm-name {
@@ -328,14 +324,13 @@
     min-height: 1.5em;
 }
 #cm-status.error {
-    color: #982e1f;
+    color: #ffb9a6;
     font-weight: 600;
 }
 #studio .aNav button[data-do='create'] {
-    color: #112c2f;
-    background: #bde6da;
+    color: var(--ink);
+    background: var(--teal-hi);
     padding: 8px 14px;
-    text-shadow: none;
     border-radius: 30px;
 }
 @media (max-width: 1100px) {
@@ -357,7 +352,7 @@
 @media (max-width: 800px), (max-height: 610px) {
     #cm {
         height: 100dvh;
-        width: 100vw;
+        width: 100%;
         border-radius: 0;
         overflow: auto;
     }
@@ -366,7 +361,7 @@
         position: sticky;
         top: 0;
         z-index: 2;
-        background: #f7f6f0;
+        background: var(--surface-raised);
     }
     #cm h2 {
         font-size: 18px;
@@ -376,7 +371,7 @@
     }
     #cm .cm-body {
         display: flex;
-        flex-direction: column-reverse;
+        flex-direction: column;
         flex: none;
     }
     #cm aside {
@@ -436,10 +431,10 @@
 #cm [data-cm='review'],
 #cm [data-cm='abort'] {
     margin-top: 8px;
-    color: #0d6557;
+    color: var(--teal-hi);
     width: 100%;
-    background: #daf1e8;
-    border-color: #7aa69b;
+    background: var(--surface-elevated);
+    border-color: var(--teal-hi);
 }
 #cs {
     position: fixed;
@@ -448,12 +443,12 @@
     width: min(1450px, 97vw);
     height: min(1040px, 96dvh);
     max-height: 100dvh;
-    max-width: 100vw;
+    max-width: 100%;
     padding: 0;
     border: 0;
     border-radius: 13px;
-    background: #f8f7f1;
-    color: #163638;
+    background: var(--surface-raised);
+    color: var(--paper);
     font:
         14px/1.4 system-ui,
         sans-serif;
@@ -471,26 +466,26 @@
     font: inherit;
     min-height: 35px;
     padding: 6px 10px;
-    border: 1px solid #c9d2cb;
-    background: #fffefa;
+    border: 1px solid var(--line);
+    background: var(--surface-elevated);
     border-radius: 7px;
     max-width: 100%;
     cursor: pointer;
 }
 #cs button:hover,
 #cs select:hover {
-    background: #e7ece2;
+    background: var(--teal);
 }
 #cs button[aria-pressed='true'],
 #cs #cs-apply {
-    color: white;
-    background: #0e5751;
-    border-color: #0e5751;
+    color: var(--ink);
+    background: var(--teal-hi);
+    border-color: var(--teal-hi);
 }
 #cs button:focus-visible,
 #cs select:focus-visible,
 #cs input:focus-visible {
-    outline: 3px solid #a85b20;
+    outline: 3px solid var(--gold);
     outline-offset: 1px;
 }
 #cs button:disabled {
@@ -507,7 +502,7 @@
 }
 #cs .cs-head {
     padding: 14px 20px;
-    border-bottom: 1px solid #d2d5cb;
+    border-bottom: 1px solid var(--line);
 }
 #cs h2 {
     font:
@@ -539,13 +534,13 @@
     position: relative;
     overflow: auto;
     overscroll-behavior: contain;
-    background: #d8ded9;
-    border: 1px solid #ced8d2;
+    background: var(--bg);
+    border: 1px solid var(--line);
     border-radius: 6px;
 }
 #cs-stage {
     position: relative;
-    background: white;
+    background: var(--paper);
 }
 #cs-image,
 #cs-overlay {
@@ -560,30 +555,30 @@
     padding-top: 11px;
     font-size: 13px;
     gap: 15px;
-    color: #096151;
+    color: var(--teal-hi);
 }
 #cs .cs-legend span:nth-child(2) {
-    color: #a6470a;
+    color: var(--gold);
 }
 #cs .cs-legend span:nth-child(3) {
-    color: #254cbd;
+    color: var(--teal-hi);
 }
 #cs-flags {
     margin-left: auto;
 }
 #cs .cs-settings {
     padding: 14px 16px 20px;
-    border-left: 1px solid #d2d5cb;
+    border-left: 1px solid var(--line);
     overflow: auto;
     overscroll-behavior: contain;
 }
 #cs .cs-settings p {
     margin: 0 0 14px;
     font-size: 13px;
-    color: #38595b;
+    color: var(--muted);
 }
 #cs #cs-summary {
-    background: #e0eee5;
+    background: var(--surface-elevated);
     padding: 10px 12px;
     border-radius: 6px;
     font-weight: 560;
@@ -591,7 +586,7 @@
 #cs fieldset {
     padding: 0;
     border: 0;
-    border-top: 1px solid #c4d1ca;
+    border-top: 1px solid var(--line);
     margin: 0 0 19px;
     min-width: 0;
 }
@@ -611,7 +606,7 @@
     margin-top: 5px;
 }
 #cs input {
-    accent-color: #125d53;
+    accent-color: var(--teal-hi);
     vertical-align: middle;
 }
 #cs .cs-inline {
@@ -642,11 +637,11 @@
     width: 100%;
 }
 #cs #cs-error {
-    color: #8e3619;
+    color: #ffb9a6;
 }
 @media (max-width: 750px) {
     #cs {
-        width: 100vw;
+        width: 100%;
         height: 100dvh;
         border-radius: 0;
     }
@@ -675,6 +670,42 @@
     }
     #cs .cs-settings {
         border-left: 0;
-        border-top: 1px solid #d2d5cb;
+        border-top: 1px solid var(--line);
     }
+}
+
+
+#cm .cm-signal, #cm-status, #cs-status { overflow-wrap: anywhere; }
+#cm #cm-status { color: var(--teal-hi); }
+#cm #cm-status.error { color: #ffb9a6; }
+#cs .cs-legend { flex-wrap: wrap; }
+#cs .cs-legend span:nth-child(3) { color: #a7bdff; }
+#cs .cs-legend span:nth-child(4) { color: var(--paper); }
+#cm .cm-open { min-height: 46px; padding-block: 12px; }
+#cm .cm-open:hover { color: var(--paper); }
+@media (pointer: coarse) {
+    #cm :is(button, select, input), #cs :is(button, select, input:not([type=checkbox])) { min-height: 44px; }
+}
+@media (max-width: 800px), (max-height: 610px) {
+    #cm aside { padding-inline: 16px; }
+    #cm .cm-main { padding: 12px 16px; }
+    #cm aside > :is(h3:not(:first-child), .cm-slide, .cm-select, .cm-plate) { min-width: 0; }
+}
+@media (max-width: 460px) {
+    #cm header { flex-wrap: wrap; gap: 4px; }
+    #cm header > div { gap: 4px; }
+    #cm #cm-title { font-size: 17px; }
+    #cm #cm-name { font-size: 17px; }
+    #cm header button { padding-inline: 6px; }
+    #cm .cm-output { flex-wrap: wrap; }
+    #cm .cm-nav > div { flex-wrap: wrap; }
+    #cm .cm-caption { padding-inline: 8px; }
+}
+
+#cm button.cm-primary { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+#cm button.cm-primary:hover { background: var(--paper); }
+@media (max-width: 520px) {
+    #cm header > div { justify-content: space-between; width: 100%; }
+    #cm header > div:first-child { width: auto; }
+    #cm header #cm-title { font-size: 19px; }
 }
