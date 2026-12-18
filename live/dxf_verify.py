@@ -37,7 +37,9 @@ def parse_dxf_pure_python(path: Path) -> dict[str, Any]:
         try:
             code = int(code_str)
         except ValueError as exc:
-            raise ValueError(f"{path.name}: invalid group code '{code_str}' at line {idx + 1}") from exc
+            raise ValueError(
+                f"{path.name}: invalid group code '{code_str}' at line {idx + 1}"
+            ) from exc
         pairs.append((code, val_str))
 
     if not pairs or pairs[-1] != (0, "EOF"):
@@ -116,7 +118,9 @@ def parse_dxf_pure_python(path: Path) -> dict[str, Any]:
                     x1 = float(ent[11])
                     y1 = float(ent[21])
                 except (KeyError, ValueError) as exc:
-                    raise ValueError(f"{path.name}: malformed LINE entity on layer '{layer}'.") from exc
+                    raise ValueError(
+                        f"{path.name}: malformed LINE entity on layer '{layer}'."
+                    ) from exc
                 lines_data.append({"layer": layer, "a": [x0, y0], "b": [x1, y1]})
                 continue
             elif code == 0 and val == "TEXT":
@@ -184,9 +188,23 @@ def parse_dxf_pure_python(path: Path) -> dict[str, Any]:
 
     if "$EXTMIN" in header and "$EXTMAX" in header and math.isfinite(min_x):
         for axis in (0, 1):
-            if abs(header["$EXTMIN"][axis] - min_x if axis == 0 else header["$EXTMIN"][axis] - min_y) > 1.0:
+            if (
+                abs(
+                    header["$EXTMIN"][axis] - min_x
+                    if axis == 0
+                    else header["$EXTMIN"][axis] - min_y
+                )
+                > 1.0
+            ):
                 errors.append(f"$EXTMIN[{axis}] disagrees with actual LINE extents by > 1 mm.")
-            if abs(header["$EXTMAX"][axis] - max_x if axis == 0 else header["$EXTMAX"][axis] - max_y) > 1.0:
+            if (
+                abs(
+                    header["$EXTMAX"][axis] - max_x
+                    if axis == 0
+                    else header["$EXTMAX"][axis] - max_y
+                )
+                > 1.0
+            ):
                 errors.append(f"$EXTMAX[{axis}] disagrees with actual LINE extents by > 1 mm.")
 
     ezdxf_ok = None
@@ -196,7 +214,9 @@ def parse_dxf_pure_python(path: Path) -> dict[str, Any]:
             msp = doc.modelspace()
             ezdxf_lines = sum(1 for e in msp if e.dxftype() == "LINE")
             if ezdxf_lines != len(lines_data):
-                errors.append(f"ezdxf LINE count ({ezdxf_lines}) != pure-Python count ({len(lines_data)}).")
+                errors.append(
+                    f"ezdxf LINE count ({ezdxf_lines}) != pure-Python count ({len(lines_data)})."
+                )
             ezdxf_ok = True
         except Exception as exc:
             ezdxf_ok = False
@@ -227,7 +247,10 @@ def main(argv: list[str]) -> int:
     as_json = "--json" in argv
     paths = [Path(arg).resolve() for arg in argv if not arg.startswith("--")]
     if not paths:
-        print("Usage: python3 live/dxf_verify.py <file.dxf> [<file2.dxf> ...] [--json]", file=sys.stderr)
+        print(
+            "Usage: python3 live/dxf_verify.py <file.dxf> [<file2.dxf> ...] [--json]",
+            file=sys.stderr,
+        )
         return 2
 
     results = []
@@ -252,7 +275,9 @@ def main(argv: list[str]) -> int:
         for r in results:
             status = "PASS" if r["ok"] else "FAIL"
             size = r.get("extentsMm", {}).get("size", [0, 0])
-            print(f"[{status}] {Path(r['file']).name}: {r.get('lineCount', 0)} lines, {r.get('textCount', 0)} texts, extents={size[0]}x{size[1]} mm")
+            print(
+                f"[{status}] {Path(r['file']).name}: {r.get('lineCount', 0)} lines, {r.get('textCount', 0)} texts, extents={size[0]}x{size[1]} mm"
+            )
             for err in r.get("errors", []):
                 print(f"  ERROR: {err}", file=sys.stderr)
 

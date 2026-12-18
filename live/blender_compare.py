@@ -127,7 +127,9 @@ def setup_sky_and_sun(scene: bpy.types.Scene, sun_cfg: dict) -> None:
         el = math.radians(alt_deg)
         az = math.radians(az_deg)
         # +X East, +Y North, +Z Up in Blender
-        sun_vec = Vector((math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el))).normalized()
+        sun_vec = Vector(
+            (math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el))
+        ).normalized()
 
     # Light shines FROM sun_vec TOWARD origin => local -Z aligns with -sun_vec
     sun_obj.rotation_euler = (-sun_vec).to_track_quat("-Z", "Y").to_euler()
@@ -196,8 +198,7 @@ def configure_cycles(scene: bpy.types.Scene) -> bool:
     try:
         if hasattr(scene.cycles, "denoiser"):
             valid_denoisers = {
-                item.identifier
-                for item in scene.cycles.bl_rna.properties["denoiser"].enum_items
+                item.identifier for item in scene.cycles.bl_rna.properties["denoiser"].enum_items
             }
     except Exception:
         valid_denoisers = set()
@@ -259,7 +260,12 @@ def render_camera(scene: bpy.types.Scene, cam_spec: dict, out_dir: Path) -> dict
     # falling back to lookAt when yaw/pitch are omitted.
     yaw = cam_spec.get("yaw")
     pitch = cam_spec.get("pitch")
-    if isinstance(yaw, (int, float)) and isinstance(pitch, (int, float)) and math.isfinite(yaw) and math.isfinite(pitch):
+    if (
+        isinstance(yaw, (int, float))
+        and isinstance(pitch, (int, float))
+        and math.isfinite(yaw)
+        and math.isfinite(pitch)
+    ):
         # Cantus Y-up: yaw=0 faces -Z (North), yaw=-pi/2 faces +X (East), pitch>0 tilts +Y (Up)
         fx = -math.sin(yaw) * math.cos(pitch)
         fy = math.sin(pitch)
