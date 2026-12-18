@@ -350,6 +350,8 @@ export class Maker {
         new ResizeObserver(() => this.paint()).observe(el('field'));
     }
     show() {
+        // This dialog is reused. A previous close event may still be queued.
+        this.box.removeAttribute('data-opened-by-link');
         this.box.showModal();
         if (!this.preview) this.preview = new Preview(this.el('world'));
         this.needsFit = true;

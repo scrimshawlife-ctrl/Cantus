@@ -1713,16 +1713,36 @@ async function init() {
     }
     requestAnimationFrame(animate);
 }
-init()
-    .then(() => {
-        const hash = (location.hash || '').toLowerCase();
-        if (document.getElementById('cantus-input') || hash === '#create') {
-            if (studio) return studio.act('create');
-            $('loading')?.querySelector('[data-do="create"]')?.click();
-            return;
+
+function bindFragmentLinks() {
+    // History can dismiss only what a link opened. Leave manual edits, reviews
+    // and pending imports alone, even when Back returns to an example URL.
+    let example = null;
+    async function follow(hash) {
+        const box = $('cm');
+        if (hash && hash !== '#create' && hash !== '#example') return;
+        if (document.querySelector('dialog[open]:not(#cm)') || $('cm-file')?.disabled) return;
+        if (box?.open) {
+            if (!box.hasAttribute('data-opened-by-link') || hash === '#create') return;
+            box.close();
         }
-        if (hash === '#example') {
-            if (studio) worldCtrl?.openExample('returning-court');
+        if (hash === '#create') {
+            if (worldCtrl.active) worldCtrl.pause();
+            if (studio) await studio.act('create');
+            else $('loading')?.querySelector('[data-do="create"]')?.click();
+            const creator = $('cm');
+            if (creator?.open) creator.setAttribute('data-opened-by-link', '');
+        } else if (hash === '#example' && studio && !worldCtrl.active) {
+            example = worldCtrl.openExample('returning-court');
+        } else if (!hash && example && worldCtrl.active && worldCtrl.revision === example) {
+            worldCtrl.close();
+            example = null;
         }
-    })
-    .catch(failure);
+    }
+    const navigate = () => follow(location.hash.toLowerCase()).catch(failure);
+    window.addEventListener('hashchange', navigate);
+    // The Finder launcher supplies a single local selection on first load.
+    return $('cantus-input') ? follow('#create') : navigate();
+}
+
+init().then(bindFragmentLinks).catch(failure);
