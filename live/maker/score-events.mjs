@@ -51,14 +51,14 @@ export function printedDrive(pages) {
         }
         const groups = [];
         let any = false;
-        for (const row of page.rows) {
+        for (const [rowIndex, row] of page.rows.entries()) {
             if (!row.joined || groups.length === 0) groups.push([]);
             if (!row.enabled || !row.notes.length) continue;
             staves++;
             any = true;
             for (const { note, hz } of readings(row)) {
                 if (note.uncertain || (row.weakClef && !note.checked)) uncertain++;
-                groups.at(-1).push({ x: note.x, gap: row.gap, hz, beats: note.beats });
+                groups.at(-1).push({ x: note.x, gap: row.gap, hz, beats: note.beats, voice: 'staff-' + rowIndex });
             }
         }
         if (!any) skipped.push(page.number);
@@ -75,7 +75,7 @@ export function printedDrive(pages) {
                 let advance = Infinity;
                 for (const note of chord) {
                     const duration = note.beats * 0.5;
-                    events.push({ hz: note.hz, start: seconds, end: seconds + duration, power: 1 });
+                    events.push({ hz: note.hz, voice: note.voice, start: seconds, end: seconds + duration, power: 1 });
                     end = Math.max(end, seconds + duration);
                     advance = Math.min(advance, duration);
                 }
@@ -101,5 +101,5 @@ export function printedDrive(pages) {
         uncertain,
         tempoAssumption: 120,
     };
-    return result;
+    return Object.defineProperty(result, 'events', { value: events });
 }

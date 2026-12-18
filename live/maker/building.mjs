@@ -7,6 +7,18 @@ export const designDefaults = { id: 'hall', strength: 0.85, target: 'quiet', spa
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i));
 const mix = (a, b, t) => a + (b - a) * t;
+// Additional metres at full register influence. The walking datum stays fixed.
+export function stratumOffsets(strata, influence) {
+    const offset = (name, max) => {
+        const amount = strata?.[name] * influence;
+        return Number.isFinite(amount) ? Math.round(max * limit(amount) * 1000) / 1000 : 0;
+    };
+    return {
+        plinth: offset('plinth', 0.30),
+        arcade: offset('arcade', 0.12),
+        lantern: offset('lantern', 0.60),
+    };
+}
 const clock = (r, t) => {
     const v = r.summary.motion;
     return limit(v[Math.floor(limit(t, 0, 0.999999) * v.length)] / 2);

@@ -8,6 +8,12 @@ const keyName = (n) =>
     n === 0
         ? 'No sharps or flats'
         : Math.abs(n) + (n < 0 ? ' flat' : ' sharp') + (Math.abs(n) === 1 ? '' : 's');
+const flagged = (row, head) => head.uncertain || (row.weakClef && !head.checked);
+export function noteStatus(row, head) {
+    if (head.uncertain) return 'Check note';
+    if (flagged(row, head)) return 'Check clef';
+    return head.checked ? 'Checked' : 'Detected';
+}
 function markup(pages) {
     return `<div class="cs-head"><h2 id="cs-title">Review detected notes</h2><button id="cs-discard">Cancel</button><button id="cs-apply">Rebuild design</button></div>
     <div class="cs-layout"><div class="cs-work">
@@ -17,7 +23,7 @@ function markup(pages) {
     <button id="cs-minus" aria-label="Zoom out">−</button><button id="cs-fit">Fit</button><button id="cs-plus" aria-label="Zoom in">+</button>
     </div>
     <div id="cs-scroll"><div id="cs-stage"><img id="cs-image" draggable="false" alt="Original printed score"><svg id="cs-overlay" aria-label="Detected notes"></svg></div></div>
-    <div class="cs-legend"><span>● Detected</span><span>● Check</span> <span>● Selected</span><button id="cs-flags">Next flag</button></div>
+    <div class="cs-legend"><span>○ Detected</span><span>◇ Check</span><span>◎ Selected</span><span>✓ Checked</span><button id="cs-flags">Next flag</button></div>
     </div>
     <div class="cs-settings">
       <p id="cs-summary" role="status"></p>
@@ -31,6 +37,7 @@ function markup(pages) {
       <div class="cs-inline"><button id="cs-add" aria-pressed="false">Add note</button><button id="cs-remove">Remove</button></div>
       </fieldset>
       <fieldset id="cs-note"><legend>Selected note</legend>
+      <output id="cs-status" aria-live="polite"></output>
       <div class="cs-inline"><button id="cs-back" aria-label="Previous note">‹</button><strong id="cs-pitch"></strong><button id="cs-forward" aria-label="Next note">›</button></div>
       <div class="cs-inline"><button id="cs-down">Step down</button><button id="cs-up">Step up</button></div>
       <label>Accidental<select id="cs-acc">${options([
@@ -81,7 +88,6 @@ export function reviewScore(input, commit) {
     const screenY = (x, y) => y + page.slope * (x - page.width / 2);
     const local = (x, y) => y - page.slope * (x - page.width / 2);
     const selected = (row, head) => staff === row && note === head;
-    const flagged = (row, head) => head.uncertain || (row.weakClef && !head.checked);
     function markers() {
         const svg = $('overlay');
         let s =
@@ -98,15 +104,20 @@ export function reviewScore(input, commit) {
                 s += `<polygon points="${start},${y - r} ${end},${v - r} ${end},${v + r} ${start},${y + r}" fill="#0f857b" opacity=".095"/>`;
             }
             for (const [j, h] of row.notes.entries()) {
-                const sel = selected(row, h),
-                    color = sel
-                        ? '#254cdb'
-                        : !row.enabled || page.enabled === false
-                          ? '#777'
-                          : flagged(row, h)
-                            ? '#ce5706'
-                            : '#03836d';
-                s += `<circle data-i="${i}" data-j="${j}" cx="${h.x}" cy="${screenY(h.x, h.y)}" r="${row.gap * (sel ? 0.97 : 0.7)}" fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="${row.gap * (sel ? 0.27 : 0.14)}"/>`;
+                // Keep uncertainty visible while selected. Only the circular
+                // target receives clicks, including through the extra glyphs.
+                const sel = selected(row, h);
+                const check = flagged(row, h);
+                const enabled = row.enabled && page.enabled !== false;
+                const status = enabled ? noteStatus(row, h) : 'Excluded';
+                const color = !enabled ? '#686e70' : check ? '#a54408' : '#1d6b62';
+                s += `<g transform="translate(${h.x} ${screenY(h.x, h.y)}) scale(${row.gap})" stroke="${color}">
+                    <title>Staff ${i + 1}, note ${j + 1} · ${status}</title>
+                    <circle data-i="${i}" data-j="${j}" r=".7" fill="${color}" fill-opacity=".18" stroke-width="${check ? 0 : 0.14}"/>`;
+                if (check) s += '<path pointer-events="none" d="M0 -1 L1 0 0 1 -1 0 Z" fill="none" stroke-width=".2"/>';
+                else if (h.checked) s += '<path pointer-events="none" d="M.2 -.64 l.32 .32 .55 -.76" fill="none" stroke-width=".22"/>';
+                if (sel) s += '<circle pointer-events="none" r="1.22" stroke="#254cdb" stroke-width=".18" fill="none"/>';
+                s += '</g>';
             }
         }
         svg.innerHTML = s;
@@ -121,7 +132,9 @@ export function reviewScore(input, commit) {
         area.scrollTo({ left: x - area.clientWidth / 2, top: y - area.clientHeight / 2 });
     }
     function refresh(focus = false) {
-        const used = page.rows.filter((r) => r.enabled).flatMap((r) => r.notes);
+        const rows = page.rows.filter((r) => r.enabled);
+        const used = rows.flatMap((r) => r.notes);
+        const pending = rows.reduce((sum, row) => sum + row.notes.filter(h => flagged(row, h)).length, 0);
         $('page-use').checked = page.enabled !== false;
         $('new').setAttribute('aria-pressed', String(placing));
         $('new').disabled = page.enabled === false;
@@ -133,7 +146,7 @@ export function reviewScore(input, commit) {
                       ? 'Click the top line of the missing staff.'
                       : 'Click the bottom line of the same staff.'
                   : page.rows.length
-                    ? `${used.length} ${used.length === 1 ? 'note' : 'notes'} included on page ${page.number}. ${staff?.weakClef ? 'Check this clef. ' : ''}${adding ? 'Click a notehead on the chosen staff.' : ''}`
+                    ? `${used.length} ${used.length === 1 ? 'note' : 'notes'} included on page ${page.number}. ${pending} flagged. ${staff?.weakClef ? 'Check this clef. ' : ''}${adding ? 'Click a notehead on the chosen staff.' : ''}`
                     : 'No notes detected. Add a staff or leave the page blank to skip it.';
         $('error').textContent = '';
         $('prev').disabled = !pageIndex;
@@ -159,7 +172,8 @@ export function reviewScore(input, commit) {
         $('pitch').textContent = note ? readings(staff).find((q) => q.note === note).name : '—';
         $('acc').value = note?.accidental ?? 'auto';
         $('beats').value = note?.beats ?? 1;
-        $('confirm').disabled = !note || !flagged(staff, note);
+        $('status').textContent = !note ? '' : !staff.enabled || page.enabled === false ? 'Excluded' : noteStatus(staff, note);
+        $('confirm').disabled = !note || !staff.enabled || !flagged(staff, note);
         markers();
         if (focus) focusNote();
     }

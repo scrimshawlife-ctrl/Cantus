@@ -64,7 +64,7 @@ export function musicXML(text) {
         tempi = [],
         lengths = [];
     let skipped = 0;
-    for (const part of list(root, 'part')) {
+    for (const [partIndex, part] of list(root, 'part').entries()) {
         let div = 1,
             transpose = 0,
             level = 1;
@@ -115,6 +115,7 @@ export function musicXML(text) {
                             beat: prev,
                             d,
                             hz: noteHz(midi),
+                            voice: partIndex + '/' + (child(el, 'voice')?.textContent.trim() || '1'),
                             power: level ** 2,
                         });
                     } else if (!child(el, 'rest')) skipped++;
@@ -151,19 +152,19 @@ export function musicXML(text) {
         return c[2] + ((beat - c[0]) * 60) / c[1];
     };
     const seconds = secs(total);
-    return spectrum(
+    const events = notes.map((q) => ({
+        hz: q.hz, voice: q.voice, power: q.power,
+        start: secs(starts[q.index] + q.beat),
+        end: secs(starts[q.index] + q.beat + q.d),
+    }));
+    const drive = spectrum(
         'MusicXML',
         seconds,
-        timed(
-            notes.map((q) => ({
-                ...q,
-                start: secs(starts[q.index] + q.beat),
-                end: secs(starts[q.index] + q.beat + q.d),
-            })),
-            seconds,
-        ),
+        timed(events, seconds),
         `${notes.length} pitched notes · written order, no repeat expansion · A4 = 440 Hz · fundamentals only. ${skipped} unpitched or untimed notes skipped.`,
     );
+    // Keep precise onsets in memory. Export only the existing spectral summary.
+    return Object.defineProperty(drive, 'events', { value: events });
 }
 export function compressedScore(data) {
     let size = 0;
@@ -272,7 +273,7 @@ export async function audioSpectrum(channels, rate, progress = () => {}) {
         `${frames} Hann windows · ${N} samples at ${rate} Hz · up to 20 peaks per frame · channel powers summed.`,
     );
 }
-export async function readDrive(file, progress) {
+export async function readDrive(file, progress, onRecording) {
     if (file.size > 200e6) throw Error('Choose a file smaller than 200 MB.');
     if (/\.(xml|musicxml|mxl)$/i.test(file.name)) {
         if (file.size > 16e6) throw Error('Choose a smaller score.');
@@ -284,6 +285,7 @@ export async function readDrive(file, progress) {
         throw Error('MIDI input is unsupported. Choose a printed score, MusicXML or audio.');
     if (typeof OfflineAudioContext === 'undefined') {
         const { channels, rate } = pcm(await localBytes(file));
+        onRecording?.(channels, rate);
         return audioSpectrum(channels, rate, progress);
     }
     const bytes = await localBytes(file);
@@ -304,9 +306,7 @@ export async function readDrive(file, progress) {
         throw Error('Cannot decode this file. Try PCM WAV or MusicXML.');
     }
     checkSamples(wave.numberOfChannels, wave.length);
-    return audioSpectrum(
-        Array.from({ length: wave.numberOfChannels }, (_, i) => wave.getChannelData(i)),
-        wave.sampleRate,
-        progress,
-    );
+    const channels = Array.from({ length: wave.numberOfChannels }, (_, i) => wave.getChannelData(i));
+    onRecording?.(channels, rate);
+    return audioSpectrum(channels, rate, progress);
 }

@@ -415,6 +415,86 @@ function makeSilentAnalysis(kind, duration, sampleRate, info, sourceInfluence, p
     };
 }
 
+// Inspired by Pitchclass2vec (arXiv:2303.15306v1). This offline encoding
+// uses hand-built features. Each root has major and minor triad affinities.
+// The weakest chord tone limits the fit so a bare fifth cannot imply a mode.
+function chordProfile(chroma) {
+    const pc = normalizeL2(chroma);
+    const fits = [];
+    for (let root = 0; root < 12; root++) {
+        for (const third of [4, 3]) {
+            const tones = [pc[root], pc[(root + third) % 12], pc[(root + 7) % 12]];
+            const support = Math.min(1, 3 * Math.min(...tones));
+            fits.push(support * (tones[0] + tones[1] + tones[2]) / Math.sqrt(3));
+        }
+    }
+    const best = Math.max(...fits);
+    const index = fits.indexOf(best);
+    const rival = Math.max(...fits.filter((_, i) => i !== index));
+    return {
+        vector: normalizeL2([...pc, ...fits]),
+        root: best >= 0.8 && best - rival > 0.08 ? Math.floor(index / 2) : null,
+        major: index % 2 === 0,
+        fit: best,
+    };
+}
+
+// Compare local contexts at each potential cut. Require complete windows
+// without rests, and discount isolated excursions by pooling adjacent groups.
+export function harmonicBoundaries(groups) {
+    const profiles = groups.map(g => chordProfile(g.chroma));
+    const context = (slice) => {
+        if (slice.some(p => !p.vector.some(Boolean))) return null;
+        return slice[0].vector.map((_, k) => mean(slice.map(p => p.vector[k])));
+    };
+    return profiles.map((right, i) => {
+        const left = profiles[i - 1];
+        const width = Math.min(3, i, profiles.length - i);
+        if (!width) return { novelty: 0, cadence: 0 };
+        const before = context(profiles.slice(i - width, i));
+        const after = context(profiles.slice(i, i + width));
+        const novelty = before && after ? 1 - cosineSim(before, after) : 0;
+        // A descending fifth from a major chord suggests a local resolution.
+        // This is evidence for a boundary, never a claim about the global key.
+        const resolves = left.major && right.root !== null && left.root === (right.root + 7) % 12;
+        return { novelty: round(novelty), cadence: resolves ? round(Math.min(left.fit, right.fit)) : 0 };
+    });
+}
+
+// Sorted note events only. Retain the part identity through voice crossings.
+// Require actual overlap between labelled voices before changing geometry.
+function voiceStrata(events) {
+    const parts = new Map();
+    let latest = null;
+    let overlap = false;
+    let allEnergy = 0;
+    for (const e of events) {
+        if (e.end <= e.start) continue;
+        const w = e.power * (e.end - e.start);
+        allEnergy += w;
+        if (!e.voice || w <= 0) continue;
+        if (latest && latest.end > e.start && latest.voice !== e.voice) overlap = true;
+        if (!latest || latest.end < e.end) latest = e;
+        const part = parts.get(e.voice) ?? { energy: 0, moment: 0 };
+        part.energy += w;
+        part.moment += w * hzToMidi(e.hz);
+        parts.set(e.voice, part);
+    }
+    if (!overlap) return null;
+    const total = [...parts.values()].reduce((s, p) => s + p.energy, 0);
+    if (!Number.isFinite(total) || total <= 0) return null;
+    const totals = { plinth: 0, arcade: 0, lantern: 0 };
+    const voices = Array.from(parts, ([voice, part]) => {
+        const midi = round(part.moment / part.energy, 2);
+        const stratum = midi < 52 ? 'plinth' : midi < 72 ? 'arcade' : 'lantern';
+        const share = part.energy / total;
+        totals[stratum] += share;
+        return { voice, midi, stratum, share: round(share, 6) };
+    });
+    voices.sort((a, b) => a.midi - b.midi || (a.voice < b.voice ? -1 : a.voice > b.voice ? 1 : 0));
+    return { ...totals, voices, coverage: round(total / allEnergy) };
+}
+
 // Compute self-similarity matrix and checkerboard novelty curve from groups.
 function buildSimilarity(groups, isPitched) {
     const n = groups.length;
@@ -452,7 +532,7 @@ function buildSimilarity(groups, isPitched) {
         }
         novelty[i] = round(clamp((same - diff) / Math.max(1, count)), 4);
     }
-    return { size: n, matrix, novelty };
+    return { size: n, matrix, novelty, ...(isPitched && { harmony: harmonicBoundaries(groups) }) };
 }
 
 function meanSubmatrix(matrix, r0, r1, c0, c1) {
@@ -663,9 +743,14 @@ function buildSections(groups, similarity, cues, topology, classification) {
     const nov = similarity.novelty;
     const novThreshold = Math.max(0.08, median(nov.filter((v) => v > 0)) * 1.45);
     const ranked = [];
+    const harmony = similarity.harmony;
     for (let i = 2; i < n - 1; i++) {
-        if (nov[i] >= novThreshold && nov[i] >= nov[i - 1] && nov[i] >= nov[i + 1]) {
-            ranked.push({ i, v: nov[i] });
+        const h = harmony?.[i];
+        const peak = h && h.novelty >= 0.38 &&
+            h.novelty >= harmony[i - 1].novelty && h.novelty >= harmony[i + 1].novelty;
+        const resolution = h && h.cadence > 0 && h.novelty >= 0.12;
+        if (peak || resolution || (nov[i] >= novThreshold && nov[i] >= nov[i - 1] && nov[i] >= nov[i + 1])) {
+            ranked.push({ i, v: Math.max(nov[i], h?.novelty ?? 0) + 0.35 * (h?.cadence ?? 0) });
         }
     }
     ranked.sort((a, b) => b.v - a.v);
@@ -676,7 +761,8 @@ function buildSections(groups, similarity, cues, topology, classification) {
     }
 
     // Ensure at least 3 sections for non-trivial pieces when topology has contrast.
-    if (cuts.size < 4 && n >= 6 && topology.contrastStrength > 0.12) {
+    if (cuts.size < 4 && n >= 6 && topology.contrastStrength > 0.12 &&
+        ![...cuts].some(i => harmony?.[i]?.novelty >= 0.38 || harmony?.[i]?.cadence)) {
         cuts.add(Math.round(n / 3));
         cuts.add(Math.round((2 * n) / 3));
     }
@@ -751,6 +837,8 @@ function buildSections(groups, similarity, cues, topology, classification) {
                         : `Contrasting passage (register ${round(stats.register, 2)}, drive ${round(stats.drive, 2)}).`;
             }
         }
+        if (harmony?.[g0]?.cadence) reason += ' Possible dominant resolution.';
+        else if (harmony?.[g0]?.novelty >= 0.38) reason += ' Distinct harmonic shift.';
         return {
             id: `sec-${idx + 1}`,
             label,
@@ -1142,6 +1230,7 @@ export function analyzeEvents(events, duration, options = {}) {
         )
         .map((e) => ({
             hz: e.hz,
+            voice: typeof e.voice === 'string' ? e.voice.trim() : '',
             start: Math.max(0, e.start),
             end: Math.max(0, e.end),
             power: e.power,
@@ -1409,16 +1498,17 @@ export function analyzeEvents(events, duration, options = {}) {
         density: round(g.onsetsPerSec / maxDensity, 4),
     }));
 
+    const similarity = buildSimilarity(groups, true);
     // Check steady texture for uniform single-pitch/uniform-drive streams.
     if (classification === 'pitched' && groups.length >= 3) {
         const driveSpan = Math.max(...groups.map((g) => g.drive)) - Math.min(...groups.map((g) => g.drive));
         const regSpan = Math.max(...groups.map((g) => g.register)) - Math.min(...groups.map((g) => g.register));
-        if (driveSpan < 0.03 && regSpan < 0.02 && !pairedInfo.detected) {
+        if (driveSpan < 0.03 && regSpan < 0.02 && !pairedInfo.detected &&
+            !similarity.harmony.some(h => h.novelty >= 0.38 || h.cadence)) {
             classification = 'steady';
         }
     }
 
-    const similarity = buildSimilarity(groups, true);
     const topology = classifyTopology(groups, similarity, classification);
     const cues = buildCues(groups, topology, pairedInfo, silenceCuts);
     const sections = buildSections(groups, similarity, cues, topology, classification);
@@ -1443,6 +1533,7 @@ export function analyzeEvents(events, duration, options = {}) {
             envelope,
         },
         groups,
+        strata: voiceStrata(valid),
         sections,
         similarity,
         topology,

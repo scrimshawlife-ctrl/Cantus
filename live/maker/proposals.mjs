@@ -15,6 +15,7 @@ import {
     validateRecipe,
 } from './schema.mjs';
 import { applySectionEdits } from './analysis.mjs';
+import { stratumOffsets } from './building.mjs';
 
 export const PROPOSAL_IDS = Object.freeze([
     'returning-court',
@@ -984,6 +985,9 @@ class ModelBuilder {
 // ============================================================================
 
 function buildReturningCourt(ctx, recipe, plate) {
+    const coverage = ctx.analysis.strata?.coverage ?? 0;
+    const strata = stratumOffsets(ctx.analysis.strata, ctx.w('register') * coverage);
+    const plinthDepth = round(0.56 + strata.plinth, 3);
     const spanScale = (recipe.parameters?.span ?? 36) / 36;
     const sunAz = recipe.parameters?.sunAzimuthDeg ?? 102;
     const sunAlt = recipe.parameters?.sunAltitudeDeg ?? 32;
@@ -992,7 +996,7 @@ function buildReturningCourt(ctx, recipe, plate) {
         extent: [-40, 40, -36, 36],
         compassNorth: [0, 0, -1],
         sun: { azimuthDeg: sunAz, altitudeDeg: sunAlt, direction: sunDirection(sunAz, sunAlt) },
-        groundProfile: { kind: 'plinth-level', datumY: 0, minY: -0.6, maxY: 0 },
+        groundProfile: { kind: 'plinth-level', datumY: 0, minY: round(-0.04 - plinthDepth, 3), maxY: 0 },
         perimeterDrainage: [
             { id: 'drain-s', box: { low: [-20.0, -0.42, 16.4], high: [20.0, -0.34, 17.0] }, material: 'court_gravel' },
             { id: 'drain-n', box: { low: [-20.0, -0.42, -18.4], high: [20.0, -0.34, -17.8] }, material: 'court_gravel' },
@@ -1033,9 +1037,10 @@ function buildReturningCourt(ctx, recipe, plate) {
           : ctx.peakFrac < 0.45
             ? 'east'
             : 'north';
-    const lanternHeight = lanternActive
+    const baseLanternHeight = lanternActive
         ? round(clamp(5.5 + 6.0 * (0.55 * ctx.peakDrive + 0.45 * Math.min(1, ctx.peakProm / 0.30)), 6.0, 12.2), 2)
         : baseSoffitY;
+    const lanternHeight = round(baseLanternHeight + (lanternActive ? strata.lantern : 0), 3);
 
     // Recurrence break bay (bay index 0..31, mapped from breakFrac; Bay 30/31 -> West wing for late break)
     const breakActive = ctx.breakActive;
@@ -1155,7 +1160,7 @@ function buildReturningCourt(ctx, recipe, plate) {
         roomId: rmForecourt,
         kind: 'slab',
         material: 'limestone_honed',
-        cx: 0, y0: -0.60, cz: -0.7, dx: 38.8, dy: 0.56, dz: 34.2,
+        cx: 0, y0: site.groundProfile.minY, cz: -0.7, dx: 38.8, dy: plinthDepth, dz: 34.2,
         structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false,
     });
     // Non-overlapping wing floor slabs (Y = -0.04..0.00) framing the recessed courtyard without coplanar faces
@@ -1711,7 +1716,7 @@ function buildReturningCourt(ctx, recipe, plate) {
     // Bay 8..15 East (Z = +12..-12),
     // Bay 16..25 North (X = +15..-15),
     // Bay 26..31 West (Z = -12..+6), plus Bay 32 (Z = +6..+9, Beat 05 break bay)
-    const courtRevealDepth = 0.65;
+    const courtRevealDepth = round(0.65 + strata.arcade, 3);
     const bayOpeningIds = [];
     const bayElementIds = [];
     let sealedRevealId = null;
@@ -2279,9 +2284,26 @@ function buildReturningCourt(ctx, recipe, plate) {
         roomId: rmEntry,
         kind: 'beam',
         material: 'bronze_patinated',
-        cx: primaryClerestoryX, y0: baseSoffitY - 0.15, cz: 14.15, dx: 0.18, dy: 0.65, dz: 0.65,
+        cx: primaryClerestoryX, y0: baseSoffitY - 0.15, cz: 14.15, dx: 0.18, dy: 0.65 + strata.lantern, dz: 0.65,
         structuralRole: 'secondary', acousticRole: 'beam', collision: false,
     });
+    const tower = lanternWing === 'west' ? 'el-lantern-roof' : `el-lantern-${lanternWing}-shaft`;
+    for (const [layer, parameter, baseline, ids] of [
+        ['plinth', 'plinthDepth', 0.56, ['el-plinth']],
+        ['arcade', 'courtRevealDepth', 0.65, bayElementIds],
+        ['lantern', 'clerestoryFinHeight', 0.65, [elTimingFin]],
+        ...(lanternActive ? [['lantern', 'lanternHeight', baseLanternHeight, [tower]]] : []),
+    ]) {
+        const delta = strata[layer];
+        if (!delta) continue;
+        mb.addProvenance({
+            id: `prov-register-${parameter}`, rule: 'register', offSwitch: 'register',
+            musicalFeature: `strata.${layer}`, timeIntervalSec: [0, round(ctx.duration, 3)],
+            elementIds: ids, parameter, baselineValue: baseline,
+            computedValue: round(baseline + delta, 3), delta, confidence: coverage,
+            reason: `Voices in the ${layer} register contribute ${round(ctx.analysis.strata[layer] * 100, 1)}% of labelled note energy and add ${delta} m. Confidence reflects the share of note energy with voice labels.`,
+        });
+    }
     const opTimingSlit = mb.addOpening({
         id: 'op-clerestory-timing-primary',
         hostElementId: elRoofSouth,
@@ -2611,7 +2633,7 @@ function buildReturningCourt(ctx, recipe, plate) {
         ['CAM-01-EXTERIOR-APPROACH', 'Exterior Approach', 'site', [-23.5, 2.20, 27.5], [-6.0, 4.50, 4.0], 50, 'exterior', 'Plinth, South approach, horizon berm, West lantern massing'],
         ['CAM-02-ENTRY-THRESHOLD', 'Entry Threshold', '01-entry', [-9.0, 1.60, 16.8], [-9.0, 1.35, 11.5], 56, 'walk', 'Low mineral wall, J-01 bronze threshold, vertical light blade, court concealed'],
         ['CAM-03-ENTRY-GALLERY', 'Entry Gallery', '01-entry', [-9.2, 1.60, 12.0], [3.0, 1.75, 12.0], 58, 'walk', '3.10 m timber soffit, grazing daylight bands, J-05 handrail jamb termination'],
-        ['CAM-04-PAIRED-GALLERY', 'Paired Gallery', '02-pair', [3.0, 1.60, 12.2], [13.5, 1.65, 10.2], 56, 'walk', '3.0 m bay rhythm, paired 0.65 m deep court reveals'],
+        ['CAM-04-PAIRED-GALLERY', 'Paired Gallery', '02-pair', [3.0, 1.60, 12.2], [13.5, 1.65, 10.2], 56, 'walk', `3.0 m bay rhythm, paired ${courtRevealDepth} m deep court reveals`],
         ['CAM-05-EAST-CORNER-OBLIQUE', 'East Corner Oblique', '02-pair', [15.0, 1.60, 12.6], [12.0, 1.65, -2.0], 56, 'walk', 'Oblique parallax between paired reveals and diagonal view across planted court'],
         ['CAM-06-NORTH-SPLIT-BRIGHT', 'North Split Bright', '03-crossing', [7.2, 1.60, -10.4], [-6.0, 2.10, -10.3], 58, 'walk', 'Tall bright court-side branch, solid stone core on right, sunlit court on left'],
         ['CAM-07-NORTH-SPLIT-DARK', 'North Split Dark', '03-crossing', [6.8, 1.60, northSplitActive ? -15.1 : -12.0], [-6.0, 1.50, northSplitActive ? -15.1 : -12.0], 58, 'walk', 'Low shaded North passage with timber slats and bright central through-cut'],
