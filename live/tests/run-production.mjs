@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { withBrowser } from './native-driver.mjs';
 import { launchOfflineBrowser } from './offline-browser.mjs';
 import { openPage } from './open-page.mjs';
-import { production, productionChrome } from './production-smoke.mjs';
+import { checkLibrary, production, productionChrome } from './production-smoke.mjs';
 
 const browser = process.argv[2];
 if (browser === 'chrome') {
@@ -28,7 +28,7 @@ if (browser === 'chrome') {
     try {
         const downloads = safari ? join(homedir(), 'Downloads') : folder;
         await mkdir(downloads, { recursive: true });
-        await withBrowser(browser, folder, driver =>
+        await withBrowser(browser, folder, process.argv[3] === '--library' ? checkLibrary : driver =>
             production(browser + ' ' + driver.capabilities.browserVersion, driver, folder,
                 downloads, path => openPage(browser, driver.navigate, path)));
     } finally {

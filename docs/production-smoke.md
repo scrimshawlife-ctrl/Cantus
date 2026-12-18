@@ -2,6 +2,8 @@
 
 ## Checking 3D coverage
 
+On Intel Macs the standard run keeps the installed browsers' normal graphics selection. A separate Firefox software profile checks real library camera changes even when automatic graphics selection uses the creator fallback. This library check does not certify the more demanding generated walkthrough. Select `strict_intel` in a manual dispatch to require that walkthrough on both Intel browsers. The strict run allows Firefox software rendering, and fails on fallback, timeout, or missing frames.
+
 The test opens the example, returns to the library, and reads a row of rendered pixels from the WebGL 2 canvas. Look for `Verified rendered WebGL 2 library pixels`, the renderer and shader precision under `Graphics`, and a final `Production PASS` ending in `3D`. A creator fallback pass covers navigation and file handling only. Set `CANTUS_REQUIRE_3D=true` for a strict local run.
 
 Windows Firefox uses a temporary profile that permits software rendering. Intel Mac jobs report the Metal devices available to the VM and use an 800 × 640 window. If the browser falls back, compare the fresh canvas probes on the static homepage. A working probe reads back an opaque red pixel and reports a nonzero shader precision. These probes never substitute for the application rendering test.

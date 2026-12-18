@@ -177,8 +177,10 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
                 call((await element(selector)) + '/value', { text, value: [text] }),
         });
     } catch (error) {
-        if (safari && retryStart && !session && error.message === exe + ' exited with 1') {
-            console.warn('SafariDriver exited before session creation. Retrying once on a fresh port.');
+        if (safari && retryStart && !session && (error.message === exe + ' exited with 1' ||
+            error.message.includes('session timed out while connecting to a Safari instance'))) {
+            console.warn('SafariDriver failed before session creation. Retrying once on a fresh port.');
+            driver.kill();
             await delay(1500);
             return withBrowser(browser, folder, run, false);
         }

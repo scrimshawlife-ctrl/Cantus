@@ -15,6 +15,10 @@ on:
         description: Optional expected production revision as shown in the footer
         required: false
         type: string
+      strict_intel:
+        description: Require the full walkthrough on Intel Macs, allowing Firefox software rendering
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,14 +57,18 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - if: matrix.browser == 'safari'
-        run: sudo /usr/bin/safaridriver --enable
+        run: |
+          sudo /usr/bin/safaridriver --enable
+          if [[ "$RUNNER_ARCH" == X64 ]]; then
+            open -g -a Safari
+          fi
       - name: Check live navigation and saved downloads
         shell: bash
         env:
-          CANTUS_SOFTWARE_GL: ${{ matrix.browser == 'firefox' && matrix.os != 'ubuntu-26.04-arm' && runner.environment == 'github-hosted' }}
+          CANTUS_SOFTWARE_GL: ${{ matrix.browser == 'firefox' && (runner.os == 'Windows' || (endsWith(matrix.os, '-intel') && inputs.strict_intel)) }}
           BROWSER: ${{ matrix.browser }}
           CANTUS_INTEL_MAC: ${{ endsWith(matrix.os, '-intel') }}
-          CANTUS_REQUIRE_3D: ${{ !endsWith(matrix.os, '-intel') }}
+          CANTUS_REQUIRE_3D: ${{ !endsWith(matrix.os, '-intel') || inputs.strict_intel }}
           CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
         run: |
           if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 ]]; then
@@ -73,3 +81,10 @@ jobs:
           else
             node live/tests/run-production.mjs "$BROWSER"
           fi
+      - name: Verify library cameras with Firefox software rendering
+        if: matrix.browser == 'firefox' && endsWith(matrix.os, '-intel')
+        env:
+          CANTUS_INTEL_MAC: 'true'
+          CANTUS_SOFTWARE_GL: 'true'
+          CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
+        run: node live/tests/run-production.mjs firefox --library

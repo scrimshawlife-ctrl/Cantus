@@ -75,16 +75,7 @@ export async function production(browser, driver, folder, downloads, openOffline
         await wait('document.querySelector("#world-experience:not([hidden])") && /BWV 846/.test(document.querySelector(".cx-source-title")?.textContent)', 'example');
         await click('.cx-home[data-cx=explore-buildings]');
         await wait('!document.querySelector("#world-experience:not([hidden])") && document.querySelector("#aName")', 'explore buildings');
-        await until(async () => execute(`
-            const gl = document.querySelector('#hall').getContext('webgl2');
-            if (!gl || gl.isContextLost()) return false;
-            const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-            if (!w || !h) return false;
-            const row = new Uint8Array(w * 4);
-            gl.readPixels(0, Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
-            return new Set(new Uint32Array(row.buffer)).size > 8;
-        `), 'rendered WebGL 2 library pixels', 30000);
-        console.log('Verified rendered WebGL 2 library pixels');
+        await verifyLibrary(driver);
     } else assert.match(await execute('return document.querySelector("#loading").innerText'), /WebGL 2/);
     console.log('Production example passed', full ? '3D and library' : 'WebGL 2 unavailable message');
     await navigate(site + '/');
@@ -316,4 +307,41 @@ export async function productionChrome(browser) {
         await p.close();
         await rm(folder, { recursive: true, force: true });
     }
+}
+
+async function verifyLibrary({ execute, click }) {
+    let previous = '';
+    for (const mode of ['walk', 'orbit', 'section', 'walk']) {
+        if (previous) await click('[data-do="view-' + mode + '"]');
+        const frame = await until(async () => {
+            const pixels = await execute(`
+                const button = document.querySelector('[data-do="view-' + arguments[0] + '"]');
+                if (button?.getAttribute('aria-pressed') !== 'true') return '';
+                const canvas = document.querySelector('#hall');
+                const gl = canvas.getContext('webgl2');
+                if (!canvas.clientWidth || !gl || gl.isContextLost()) return '';
+                const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+                if (!w || !h) return '';
+                const row = new Uint8Array(w * 4);
+                gl.readPixels(0, Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+                if (new Set(new Uint32Array(row.buffer)).size <= 8) return '';
+                return Array.from(row).join(',');
+            `, mode);
+            return pixels && pixels !== previous && pixels;
+        }, 'distinct rendered library pixels in ' + mode, 30000);
+        previous = frame;
+        console.log('Verified rendered WebGL 2 library pixels', mode, digest(frame).slice(0, 12));
+    }
+}
+
+export async function checkLibrary(driver) {
+    await driver.navigate(site + '/');
+    const revision = await driver.execute('return document.querySelector("footer code").textContent');
+    assert.match(revision, /^[a-f0-9]{7,40}$/);
+    if (process.env.CANTUS_EXPECT_REVISION) assert.equal(revision, process.env.CANTUS_EXPECT_REVISION);
+    await driver.navigate(site + '/live/');
+    assert.equal(await driver.execute('return location.href'), site + '/live/');
+    assert.equal(await driver.execute('return !!document.querySelector("#aName")'), true);
+    await verifyLibrary(driver);
+    console.log('Library 3D PASS', revision, driver.capabilities.browserName, driver.capabilities.browserVersion);
 }
