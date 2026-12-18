@@ -356,7 +356,10 @@ export class WorldView {
             if (!native) {
                 const gl = renderer.getContext();
                 const debug = gl.getExtension('WEBGL_debug_renderer_info');
-                this._software = !!debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+                const device = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : '';
+                this._software = /swiftshader|llvmpipe|software/i.test(device);
+                this._appleCPU = /apple software renderer/i.test(device);
+                if (this._appleCPU) this.sunVolume.visible = false;
                 if (this._software) {
                     this.materials.setAnisotropy(1);
                     for (const material of this.materials.getAll().values()) {
@@ -402,7 +405,11 @@ export class WorldView {
 
     _draw(now) {
         const renderer = this.renderer;
-        if (!this._daylight) {
+        // Apple's CPU renderer can stall on the first environment prefilter
+        // and volume pass. Keep the geometry, directional lighting and shadows.
+        if (this._appleCPU) {
+            this.scene.background ??= new T.Color(LIGHTING_PRESETS[this.lightingMode].hemiSkyColor);
+        } else if (!this._daylight) {
             this._daylight = daylight(renderer, LIGHTING_PRESETS[this.lightingMode], this._skyUniforms.uSunDir.value.toArray());
             this.scene.background = this._daylight.sky;
             this.scene.environment = this._daylight.environment;
@@ -594,6 +601,7 @@ export class WorldView {
     }
 
     _resolveShadowMapSize(quality) {
+        if (this._appleCPU) return 256;
         if (this._software) return 512;
         const target = QUALITY_PRESETS[quality]?.shadowMapSize ?? 2048;
         const maxTex = this.renderer?.capabilities?.maxTextureSize;
@@ -664,7 +672,7 @@ export class WorldView {
         this.bounceLight.color.setHex(preset.bounceColor);
         this.bounceLight.intensity = preset.bounceIntensity;
 
-        this.sunVolume.visible = this.lightingMode === 'morning';
+        this.sunVolume.visible = !this._appleCPU && this.lightingMode === 'morning';
         const key = [this.lightingMode, ...this._sunInfo.direction].join('/');
         if (this._skyKey !== key) {
             this._skyKey = key;
@@ -1131,7 +1139,8 @@ export class WorldView {
         if (this.renderer) {
             const preset = QUALITY_PRESETS[this.quality];
             const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-            this.renderer.setPixelRatio(this._software ? Math.min(1, 576 / Math.max(w, h)) : Math.min(dpr, preset.maxPixelRatio));
+            const softwareWidth = this._appleCPU ? 384 : 576;
+            this.renderer.setPixelRatio(this._software ? Math.min(1, softwareWidth / Math.max(w, h)) : Math.min(dpr, preset.maxPixelRatio));
             this.renderer.setSize(w, h, false);
         }
     }

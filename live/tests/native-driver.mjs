@@ -123,6 +123,17 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
                 ...(process.env.FIREFOX_BINARY ? { binary: process.env.FIREFOX_BINARY } : {}),
                 args: process.platform === 'win32' ? ['-headless'] : [],
                 prefs: {
+                    ...(process.env.CANTUS_SOFTWARE_GL === 'true' ? {
+                        'webgl.force-enabled': true,
+                        'webgl.forbid-software': false,
+                        ...(process.platform === 'darwin' ? {
+                            'webgl.disable-angle': true,
+                            // Let the disposable runner identify Apple's software rasterizer
+                            // so Cantus can select its reduced-cost rendering path.
+                            'webgl.sanitize-unmasked-renderer': false,
+                            'layout.css.devPixelsPerPx': '1.0',
+                        } : {}),
+                    } : {}),
                     'browser.download.folderList': 2,
                     'browser.download.dir': folder,
                     'browser.download.useDownloadDir': true,
@@ -140,6 +151,8 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
             return '/element/' + found['element-6066-11e4-a52e-4f735466cecf'];
         };
         const caps = started.capabilities;
+        if (process.env.CANTUS_INTEL_MAC === 'true')
+            await call('/window/rect', { width: 800, height: 640 });
         console.log(
             'Driver',
             caps.browserName,
@@ -164,8 +177,10 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
                 call((await element(selector)) + '/value', { text, value: [text] }),
         });
     } catch (error) {
-        if (safari && retryStart && !session && error.message === exe + ' exited with 1') {
-            console.warn('SafariDriver exited before session creation. Retrying once on a fresh port.');
+        if (safari && retryStart && !session && (error.message === exe + ' exited with 1' ||
+            error.message.includes('session timed out while connecting to a Safari instance'))) {
+            console.warn('SafariDriver failed before session creation. Retrying once on a fresh port.');
+            driver.kill();
             await delay(1500);
             return withBrowser(browser, folder, run, false);
         }

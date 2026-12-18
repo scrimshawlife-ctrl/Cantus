@@ -48,6 +48,17 @@ export async function production(browser, driver, folder, downloads, openOffline
     await navigate(site + '/');
     await home();
     console.log('Production start', site, browser, version);
+    if (process.env.CANTUS_INTEL_MAC === 'true') {
+        const renderer = await execute(`
+            const gl = document.createElement('canvas').getContext('webgl2');
+            if (!gl || gl.isContextLost()) return 'unavailable';
+            const debug = gl.getExtension('WEBGL_debug_renderer_info');
+            const name = gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL || gl.RENDERER);
+            gl.getExtension('WEBGL_lose_context')?.loseContext();
+            return name;
+        `);
+        console.log('Intel Mac WebGL 2 renderer', renderer);
+    }
     const cards = await execute('return Array.from(document.querySelectorAll(".card code"), x => x.textContent)');
     for (const [, , expected] of files) assert.ok(cards.includes(expected), 'Release hash missing from homepage');
     const openLive = async hash => {
@@ -56,6 +67,19 @@ export async function production(browser, driver, folder, downloads, openOffline
         await requireUrl('/live/' + hash);
         assert.equal(await execute('return typeof window.cantus'), 'undefined');
     };
+    await openLive('#example');
+    const full = await execute('return !!document.querySelector("#aName")');
+    if (process.env.CANTUS_REQUIRE_3D === 'true')
+        assert.ok(full, 'Expected the 3D library on this runner');
+    if (full) {
+        await wait('document.querySelector("#world-experience:not([hidden])") && /BWV 846/.test(document.querySelector(".cx-source-title")?.textContent)', 'example');
+        await click('.cx-home[data-cx=explore-buildings]');
+        await wait('!document.querySelector("#world-experience:not([hidden])") && document.querySelector("#aName")', 'explore buildings');
+        await verifyLibrary(driver);
+    } else assert.match(await execute('return document.querySelector("#loading").innerText'), /WebGL 2/);
+    console.log('Production example passed', full ? '3D and library' : 'WebGL 2 unavailable message');
+    await navigate(site + '/');
+    await home();
     await openLive('#create');
     await creator();
     await travel('back');
@@ -67,22 +91,38 @@ export async function production(browser, driver, folder, downloads, openOffline
     await travel('back');
     await home();
     console.log('Production homepage, Create, Back to homepage, Forward to Create passed');
-    await openLive('#example');
-    const full = await execute('return !!document.querySelector("#aName")');
-    if (process.env.CANTUS_REQUIRE_3D === 'true')
-        assert.ok(full, 'Expected the 3D library on this runner');
-    if (full) {
-        await wait('document.querySelector("#world-experience:not([hidden])") && /BWV 846/.test(document.querySelector(".cx-source-title")?.textContent)', 'example');
-        await click('.cx-home[data-cx=explore-buildings]');
-        await wait('!document.querySelector("#world-experience:not([hidden])") && document.querySelector("#aName")', 'explore buildings');
-    } else assert.match(await execute('return document.querySelector("#loading").innerText'), /WebGL 2/);
-    console.log('Production example passed', full ? '3D and library' : 'WebGL 2 unavailable message');
-    await navigate(site + '/');
-    await home();
     await openLive('');
+    console.log('Graphics', JSON.stringify(await execute(`
+        const gl = document.querySelector('#hall')?.getContext('webgl2');
+        if (!gl) return { webgl2: false };
+        const debug = gl.getExtension('WEBGL_debug_renderer_info');
+        return { webgl2: true, lost: gl.isContextLost(),
+            renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL || gl.RENDERER),
+            precision: [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map(s =>
+                gl.getShaderPrecisionFormat(s, gl.HIGH_FLOAT)?.precision ?? null) };
+    `)));
     await verifyFragments(browser, execute, click, travel);
     await navigate(site + '/');
     await home();
+    if (!full) {
+        // Probe a fresh canvas on the static homepage, outside Cantus Live.
+        for (const preference of ['default', 'high-performance', 'low-power']) {
+            const result = await execute(`
+                const canvas = document.createElement('canvas');
+                const gl = canvas.getContext('webgl2', {powerPreference: arguments[0]});
+                if (!gl) return {webgl2: false};
+                gl.clearColor(1, 0, 0, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                const pixel = new Uint8Array(4);
+                gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+                const info = {lost: gl.isContextLost(), pixel: Array.from(pixel),
+                    precision: gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)?.precision ?? null};
+                gl.getExtension('WEBGL_lose_context')?.loseContext();
+                return info;
+            `, preference);
+            console.log('Independent WebGL 2 probe', preference, JSON.stringify(result));
+        }
+    }
     await click('nav a[href="#download"]');
     await wait('location.hash === "#download"', 'download section');
     const saved = [];
@@ -267,4 +307,41 @@ export async function productionChrome(browser) {
         await p.close();
         await rm(folder, { recursive: true, force: true });
     }
+}
+
+async function verifyLibrary({ execute, click }) {
+    let previous = '';
+    for (const mode of ['walk', 'orbit', 'section', 'walk']) {
+        if (previous) await click('[data-do="view-' + mode + '"]');
+        const frame = await until(async () => {
+            const pixels = await execute(`
+                const button = document.querySelector('[data-do="view-' + arguments[0] + '"]');
+                if (button?.getAttribute('aria-pressed') !== 'true') return '';
+                const canvas = document.querySelector('#hall');
+                const gl = canvas.getContext('webgl2');
+                if (!canvas.clientWidth || !gl || gl.isContextLost()) return '';
+                const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+                if (!w || !h) return '';
+                const row = new Uint8Array(w * 4);
+                gl.readPixels(0, Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+                if (new Set(new Uint32Array(row.buffer)).size <= 8) return '';
+                return Array.from(row).join(',');
+            `, mode);
+            return pixels && pixels !== previous && pixels;
+        }, 'distinct rendered library pixels in ' + mode, 30000);
+        previous = frame;
+        console.log('Verified rendered WebGL 2 library pixels', mode, digest(frame).slice(0, 12));
+    }
+}
+
+export async function checkLibrary(driver) {
+    await driver.navigate(site + '/');
+    const revision = await driver.execute('return document.querySelector("footer code").textContent');
+    assert.match(revision, /^[a-f0-9]{7,40}$/);
+    if (process.env.CANTUS_EXPECT_REVISION) assert.equal(revision, process.env.CANTUS_EXPECT_REVISION);
+    await driver.navigate(site + '/live/');
+    assert.equal(await driver.execute('return location.href'), site + '/live/');
+    assert.equal(await driver.execute('return !!document.querySelector("#aName")'), true);
+    await verifyLibrary(driver);
+    console.log('Library 3D PASS', revision, driver.capabilities.browserName, driver.capabilities.browserVersion);
 }

@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/production-smoke.yml'
       - 'live/tests/**'
+      - 'live/maker/world-view.mjs'
       - 'live/native-flow.mjs'
       - 'start_live.py'
       - 'package*.json'
@@ -15,12 +16,22 @@ on:
         description: Optional expected production revision as shown in the footer
         required: false
         type: string
+      strict_intel:
+        description: Require the full walkthrough on Intel Macs, allowing Firefox software rendering
+        type: boolean
+        default: false
+      intel_image:
+        description: Intel Mac runner for Firefox and Safari
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-26-intel
 
 permissions:
   contents: read
 
 concurrency:
-  group: production-smoke-${{ github.event_name }}-${{ github.ref }}
+  group: cantus-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -37,10 +48,12 @@ jobs:
           - { browser: chrome, os: macos-15 }
           - { browser: firefox, os: ubuntu-26.04-arm }
           - { browser: firefox, os: windows-latest }
-          - { browser: firefox, os: macos-15-intel }
+          - browser: firefox
+            os: ${{ inputs.intel_image == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel' }}
           - { browser: safari, os: macos-15 }
           - { browser: safari, os: macos-26 }
-          - { browser: safari, os: macos-15-intel }
+          - browser: safari
+            os: ${{ inputs.intel_image == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -55,13 +68,34 @@ jobs:
       - name: Check live navigation and saved downloads
         shell: bash
         env:
+          CANTUS_SOFTWARE_GL: ${{ matrix.browser == 'firefox' && (runner.os == 'Windows' || (endsWith(matrix.os, '-intel') && inputs.strict_intel)) }}
           BROWSER: ${{ matrix.browser }}
-          CANTUS_REQUIRE_3D: ${{ matrix.browser == 'chrome' || matrix.os == 'ubuntu-26.04-arm' || (matrix.browser == 'safari' && matrix.os != 'macos-15-intel') }}
+          CANTUS_INTEL_MAC: ${{ endsWith(matrix.os, '-intel') }}
+          CANTUS_REQUIRE_3D: ${{ !endsWith(matrix.os, '-intel') || inputs.strict_intel }}
           CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
         run: |
+          if [[ "$RUNNER_OS" == macOS && "$RUNNER_ARCH" == X64 ]]; then
+            system_profiler SPDisplaysDataType | grep -Ei 'chipset model|metal|vendor|VRAM' || true
+            swift -e 'import Metal; print("Metal devices", MTLCopyAllDevices().map { $0.name })'
+          fi
           if [[ "$RUNNER_OS" == Linux && "$BROWSER" == firefox ]]; then
             export LIBGL_ALWAYS_SOFTWARE=1
             xvfb-run -a -s '-screen 0 1440x1000x24' node live/tests/run-production.mjs "$BROWSER"
           else
             node live/tests/run-production.mjs "$BROWSER"
           fi
+      - name: Verify library cameras with Firefox software rendering
+        if: matrix.browser == 'firefox' && endsWith(matrix.os, '-intel')
+        env:
+          CANTUS_INTEL_MAC: 'true'
+          CANTUS_SOFTWARE_GL: 'true'
+          CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
+        run: node live/tests/run-production.mjs firefox --library
+      - name: Check the candidate walkthrough on Intel Firefox
+        if: matrix.browser == 'firefox' && endsWith(matrix.os, '-intel')
+        env:
+          CANTUS_INTEL_MAC: 'true'
+          CANTUS_SOFTWARE_GL: 'true'
+        run: |
+          npm run build
+          node live/tests/run-production.mjs firefox --candidate
