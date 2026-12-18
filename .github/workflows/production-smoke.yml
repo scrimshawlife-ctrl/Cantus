@@ -52,6 +52,7 @@ jobs:
         shell: bash
         env:
           BROWSER: ${{ matrix.browser }}
+          CANTUS_REQUIRE_3D: ${{ matrix.browser == 'chrome' || matrix.os == 'ubuntu-26.04-arm' || (matrix.browser == 'safari' && matrix.os != 'macos-15-intel') }}
           CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
         run: |
           if [[ "$RUNNER_OS" == Linux && "$BROWSER" == firefox ]]; then

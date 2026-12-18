@@ -21,7 +21,7 @@ if (browser === 'chrome') {
         await chrome.close();
     }
 } else if (browser === 'firefox' || browser === 'safari') {
-    if (browser === 'firefox' && process.env.GECKOWEBDRIVER)
+    if (browser === 'firefox' && process.platform === 'win32' && process.env.GECKOWEBDRIVER)
         process.env.GECKODRIVER ||= join(process.env.GECKOWEBDRIVER, 'geckodriver.exe');
     const safari = browser === 'safari';
     const folder = await mkdtemp(join(safari ? process.cwd() : tmpdir(), 'Cantus-Smoke-'));

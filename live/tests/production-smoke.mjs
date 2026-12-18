@@ -69,6 +69,8 @@ export async function production(browser, driver, folder, downloads, openOffline
     console.log('Production homepage, Create, Back to homepage, Forward to Create passed');
     await openLive('#example');
     const full = await execute('return !!document.querySelector("#aName")');
+    if (process.env.CANTUS_REQUIRE_3D === 'true')
+        assert.ok(full, 'Expected the 3D library on this runner');
     if (full) {
         await wait('document.querySelector("#world-experience:not([hidden])") && /BWV 846/.test(document.querySelector(".cx-source-title")?.textContent)', 'example');
         await click('.cx-home[data-cx=explore-buildings]');
@@ -86,6 +88,7 @@ export async function production(browser, driver, folder, downloads, openOffline
     const saved = [];
     for (const [route, name, expected] of files) {
         const link = 'a[href="/download/' + route + '"]';
+        await requireUrl('/#download');
         assert.equal(await execute('return document.querySelector(arguments[0]).download', link), name);
         const prior = new Set(await readdir(downloads));
         if (driver.download) await driver.download(link, name);
@@ -102,6 +105,7 @@ export async function production(browser, driver, folder, downloads, openOffline
         saved.push(file);
     }
     const [html, zip] = saved;
+    await home();
     const contents = unzipSync(zip);
     const sums = Buffer.from(contents['Cantus/SHA256SUMS.txt']).toString().trim().split(/\r?\n/);
     assert.ok(sums.length > 0);
