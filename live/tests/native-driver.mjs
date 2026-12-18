@@ -23,7 +23,7 @@ export async function until(check, description, limit = 60000) {
     throw Error('Timed out waiting for ' + description);
 }
 
-export async function withBrowser(browser, folder, run) {
+export async function withBrowser(browser, folder, run, retryStart = true) {
     if (browser === 'chromium' || browser === 'webkit' || browser === 'gecko') {
         const { launchOfflineBrowser } = await import('./offline-browser.mjs');
         const { firefox, webkit } = await import('playwright');
@@ -126,7 +126,7 @@ export async function withBrowser(browser, folder, run) {
                     'browser.download.folderList': 2,
                     'browser.download.dir': folder,
                     'browser.download.useDownloadDir': true,
-                    'browser.helperApps.neverAsk.saveToDisk': 'application/zip',
+                    'browser.helperApps.neverAsk.saveToDisk': 'application/zip,application/octet-stream,text/html',
                     'browser.download.alwaysOpenPanel': false,
                 },
             };
@@ -150,6 +150,7 @@ export async function withBrowser(browser, folder, run) {
         return await run({
             capabilities: caps,
             execute,
+            travel: direction => call('/' + direction, {}),
             navigate: (url) => call('/url', { url }),
             click: async (selector) => {
                 if (safari)
@@ -162,6 +163,13 @@ export async function withBrowser(browser, folder, run) {
             selectFile: async (selector, text) =>
                 call((await element(selector)) + '/value', { text, value: [text] }),
         });
+    } catch (error) {
+        if (safari && retryStart && !session && error.message === exe + ' exited with 1') {
+            console.warn('SafariDriver exited before session creation. Retrying once on a fresh port.');
+            await delay(1500);
+            return withBrowser(browser, folder, run, false);
+        }
+        throw error;
     } finally {
         if (session)
             await command(session, undefined, 'DELETE').catch((e) => console.warn(e.message));
