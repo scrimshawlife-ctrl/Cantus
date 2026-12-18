@@ -142,7 +142,7 @@ function closestPointOnSegment2D(px, pz, ax, az, bx, bz) {
     const dx = bx - ax;
     const dz = bz - az;
     const len2 = dx * dx + dz * dz;
-    const t = len2 > EPS ? clamp(((px - ax) * dx + (pz - az) * dz) / len2, 0, 1) : 0;
+    const t = len2 > 0 ? clamp(((px - ax) * dx + (pz - az) * dz) / len2, 0, 1) : 0;
     const cx = ax + t * dx;
     const cz = az + t * dz;
     return { x: cx, z: cz, t, dist: Math.hypot(px - cx, pz - cz) };
@@ -227,6 +227,11 @@ function normalizeFloors(model) {
         const bbox = polygonBBox2D(poly);
         out.push({
             raw: fl,
+            rectangle: poly.length === 4 && poly.every(([x, z], i) => {
+                const [nx, nz] = poly[(i + 1) % 4], [px, pz] = poly[(i + 3) % 4];
+                return (x === nx && z === pz && x !== px && z !== nz) ||
+                    (z === nz && x === px && z !== pz && x !== nx);
+            }),
             id: fl.id || `floor-${out.length}`,
             roomId: fl.roomId || null,
             exterior: Boolean(fl.exterior),
@@ -379,6 +384,7 @@ function buildNavContext(model, options = {}) {
 }
 
 export function sampleWalkableFloor(modelOrCtx, x, z, refY = null, maxStepDelta = Infinity) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
     const ctx = modelOrCtx?.floors ? modelOrCtx : buildNavContext(modelOrCtx);
     let best = null;
     for (const fl of ctx.floors) {
@@ -388,6 +394,7 @@ export function sampleWalkableFloor(modelOrCtx, x, z, refY = null, maxStepDelta 
         }
         if (!pointInPolygonXZ(x, z, fl.poly, FLOOR_SEAM_EPS)) continue;
         const ev = evaluateFloorElevation(fl.raw, x, z);
+        if (!Number.isFinite(ev.y)) continue;
         if (refY !== null && Math.abs(ev.y - refY) > maxStepDelta) continue;
         const score = refY !== null ? Math.abs(ev.y - refY) : -ev.y * 1e-4;
         if (!best || score < best.score) {
@@ -450,7 +457,7 @@ export function isPositionValid(modelOrCtx, x, z, options = {}) {
     return { valid: true, reason: null, floor: fl, clearance, nearestObstacleId };
 }
 
-function resolveObstaclesAt(ctx, x, z, floorY, radius, headroom) {
+function resolveObstaclesAt(ctx, x, z, floorY, radius, headroom, from = null) {
     let cx = x;
     let cz = z;
     let collided = false;
@@ -460,8 +467,11 @@ function resolveObstaclesAt(ctx, x, z, floorY, radius, headroom) {
         let pushed = false;
         for (const obs of ctx.obstacles) {
             if (!obstacleActiveAtFloor(obs, floorY, headroom)) continue;
-            const sd = obstacleSignedDistance(cx, cz, obs);
-            const pen = radius - sd.dist;
+            // During travel, slide on the supporting line at the last safe centre.
+            // A normal at the destination can push the visitor through a thin wall.
+            const sd = obstacleSignedDistance(from?.x ?? cx, from?.z ?? cz, obs);
+            const advance = from ? (cx - from.x) * sd.nx + (cz - from.z) * sd.nz : 0;
+            const pen = radius - sd.dist - advance;
             if (pen > 1e-7) {
                 cx += sd.nx * (pen + 1e-6);
                 cz += sd.nz * (pen + 1e-6);
@@ -475,16 +485,80 @@ function resolveObstaclesAt(ctx, x, z, floorY, radius, headroom) {
     return { x: cx, z: cz, collided, hitObstacleIds };
 }
 
+// Check the whole chord, including slides. Split at polygon edges so a narrow
+// opening or a concave notch cannot disappear between two supported endpoints.
+function segmentFits(ctx, x, z, start, nx, nz, end, radius, headroom, maxStepDelta, hits) {
+    if (!start || !end || start.clearHeight < headroom || end.clearHeight < headroom) return false;
+    if (Math.abs(end.y - start.y) > maxStepDelta) return false;
+    const dx = nx - x, dz = nz - z;
+    let low = Math.min(start.y, end.y), high = Math.max(start.y, end.y);
+    if (start._norm !== end._norm || !start._norm.rectangle) {
+        const cuts = [0, 1];
+        for (const { poly } of ctx.floors) {
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const [ax, az] = poly[j], [bx, bz] = poly[i];
+                const ex = bx - ax, ez = bz - az;
+                const cross = dx * ez - dz * ex;
+                if (!cross) continue;
+                const t = ((ax - x) * ez - (az - z) * ex) / cross;
+                const u = ((ax - x) * dz - (az - z) * dx) / cross;
+                if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
+            }
+        }
+        cuts.sort((a, b) => a - b);
+        let previous = start.y;
+        for (let i = 1; i < cuts.length; i++) {
+            const a = cuts[i - 1], b = cuts[i];
+            if (a === b) continue;
+            const mid = (a + b) / 2;
+            const mx = x + mid * dx, mz = z + mid * dz;
+            const fl = sampleWalkableFloor(ctx, mx, mz, previous, maxStepDelta);
+            if (!fl || fl.clearHeight < headroom) return false;
+            if (!pointInPolygonXZ(mx, mz, fl._norm.poly, 0)) {
+                // A nearby vertex alone cannot bridge a void. The same edge's
+                // convex seam band must contain both ends of this interval.
+                const edge = closestEdgeOfPolygonXZ(mx, mz, fl._norm.poly);
+                for (const t of [a, b]) {
+                    const cp = closestPointOnSegment2D(x + t * dx, z + t * dz, edge.ax, edge.az, edge.bx, edge.bz);
+                    if (cp.dist > FLOOR_SEAM_EPS) return false;
+                }
+            }
+            // Clamped ramp and smooth stair heights are monotone on each chord.
+            const y0 = evaluateFloorElevation(fl.floor, x + a * dx, z + a * dz).y;
+            const y1 = evaluateFloorElevation(fl.floor, x + b * dx, z + b * dz).y;
+            if (Math.abs(y0 - previous) > maxStepDelta || Math.abs(y1 - y0) > maxStepDelta) return false;
+            low = Math.min(low, y0, y1);
+            high = Math.max(high, y0, y1);
+            previous = y1;
+        }
+        if (Math.abs(end.y - previous) > maxStepDelta) return false;
+    }
+    for (const obs of ctx.obstacles) {
+        if (obs.yMax <= low + 0.12 || obs.yMin >= high + headroom) continue;
+        const sd = obstacleSignedDistance(x, z, obs);
+        // Every supported obstacle is convex. Its start normal bounds clearance
+        // below by an affine function, whose minimum is at one of the endpoints.
+        if (sd.dist + Math.min(0, dx * sd.nx + dz * sd.nz) < radius - 1e-5) {
+            hits?.add(obs.id);
+            return false;
+        }
+    }
+    return true;
+}
+
 // Sub-stepped swept circle movement with tangential wall & ledge sliding.
 export function sweepMove(modelOrCtx, startX, startZ, startFloorY, dx, dz, options = {}) {
     const ctx = modelOrCtx?.floors ? modelOrCtx : buildNavContext(modelOrCtx, options);
     const radius = options.radius ?? ctx.radius;
     const headroom = options.headroom ?? ctx.headroom;
-    const maxSubstep = options.maxSubstep ?? Math.min(radius * 0.25, WALKER_DEFAULTS.maxSubstep);
+    const maxSubstep = Math.min(options.maxSubstep ?? radius * 0.25, WALKER_DEFAULTS.maxSubstep);
     const maxStepDelta = options.maxStepDelta ?? WALKER_DEFAULTS.maxStepDelta;
 
     const totalDist = Math.hypot(dx, dz);
-    if (totalDist < 1e-9) {
+    const steps = Math.ceil(totalDist / Math.max(0.01, maxSubstep));
+    // A malformed command must not spin the animation loop or bypass collisions.
+    const rejected = !Number.isFinite(steps) || steps > 8192 || !(radius > 0) || !(headroom > 0);
+    if (totalDist < 1e-9 || rejected) {
         const fl = sampleWalkableFloor(ctx, startX, startZ, startFloorY, maxStepDelta);
         return {
             x: startX,
@@ -493,13 +567,12 @@ export function sweepMove(modelOrCtx, startX, startZ, startFloorY, dx, dz, optio
             exactStepY: fl ? fl.exactStepY : startFloorY,
             roomId: fl ? fl.roomId : null,
             floorId: fl ? fl.floorId : null,
-            collided: false,
+            collided: rejected,
             slid: false,
             hitObstacleIds: [],
         };
     }
 
-    const steps = Math.max(1, Math.ceil(totalDist / Math.max(0.01, maxSubstep)));
     const sx = dx / steps;
     const sz = dz / steps;
 
@@ -512,12 +585,9 @@ export function sweepMove(modelOrCtx, startX, startZ, startFloorY, dx, dz, optio
     const allHits = new Set();
 
     const tryCandidate = (candX, candZ) => {
-        const res = resolveObstaclesAt(ctx, candX, candZ, curY, radius, headroom);
+        const res = resolveObstaclesAt(ctx, candX, candZ, curY, radius, headroom, { x: curX, z: curZ });
         const fl = sampleWalkableFloor(ctx, res.x, res.z, curY, maxStepDelta);
-        if (!fl || fl.clearHeight < headroom) return null;
-        // Re-verify obstacles at new elevation
-        const check = minObstacleClearance(ctx, res.x, res.z, fl.y, { headroom });
-        if (check.clearance < radius - 1e-4) return null;
+        if (!segmentFits(ctx, curX, curZ, curFloor, res.x, res.z, fl, radius, headroom, maxStepDelta, allHits)) return null;
         return { x: res.x, z: res.z, floor: fl, collided: res.collided, hits: res.hitObstacleIds };
     };
 
@@ -615,9 +685,12 @@ function findNearestValidPoint(ctx, targetX, targetZ, options = {}) {
         // 2. Sample a grid inside each floor bounding box (coarser for huge floors)
         const w = maxX - minX;
         const d = maxZ - minZ;
-        const step = clamp(Math.max(w, d) / 14, 0.35, 1.5);
-        for (let gx = minX + radius * 0.5; gx <= maxX - radius * 0.5 + 1e-4; gx += step) {
-            for (let gz = minZ + radius * 0.5; gz <= maxZ - radius * 0.5 + 1e-4; gz += step) {
+        const span = Math.max(w, d);
+        const step = Math.max(span / 64, clamp(span / 14, 0.35, 1.5));
+        for (let ix = 0; ix <= Math.min(64, (w - radius + 1e-4) / step); ix++) {
+            const gx = minX + radius * 0.5 + ix * step;
+            for (let iz = 0; iz <= Math.min(64, (d - radius + 1e-4) / step); iz++) {
+                const gz = minZ + radius * 0.5 + iz * step;
                 if (pointInPolygonXZ(gx, gz, fl.poly)) evalCandidate(gx, gz, fl);
             }
         }
@@ -1301,7 +1374,8 @@ export function createGuideTour(model, options = {}) {
         const u = span > EPS ? clamp((s - a.s) / span, 0, 1) : 0;
         const x = a.x + (b.x - a.x) * u;
         const z = a.z + (b.z - a.z) * u;
-        const floorY = a.floorY + (b.floorY - a.floorY) * u;
+        const refY = a.floorY + (b.floorY - a.floorY) * u;
+        const floorY = sampleWalkableFloor(ctx, x, z, refY, WALKER_DEFAULTS.maxStepDelta)?.y ?? refY;
 
         // Forward lookahead tangent (0.8 m ahead for calm, non-twitchy yaw)
         const aheadS = Math.min(totalLengthM, s + 0.8);
@@ -1979,14 +2053,22 @@ export function createWalker(model, options = {}) {
     let reducedMotion = Boolean(options.reducedMotion);
     let mode = options.mode === 'follow' || options.mode === 'inspect' ? options.mode : 'free';
 
-    const startPose = options.initialPose
+    function safeEntry(entry) {
+        const check = isPositionValid(ctx, entry.x, entry.z, { refY: entry.floorY });
+        if (check.valid) return { ...entry, floorY: check.floor.y };
+        const target = findNearestValidPoint(ctx, entry.x, entry.z);
+        return target ? { ...entry, ...target } : null;
+    }
+
+    const requestedPose = options.initialPose
         ? {
               ...getEntrancePose(model, accessibleHeightActive ? cfg.accessibleEyeHeight : cfg.eyeHeight),
               ...options.initialPose,
           }
         : getEntrancePose(model, accessibleHeightActive ? cfg.accessibleEyeHeight : cfg.eyeHeight);
 
-    const startFloor = sampleWalkableFloor(ctx, startPose.x, startPose.z);
+    const startPose = safeEntry(requestedPose) ?? requestedPose;
+    const startFloor = sampleWalkableFloor(ctx, startPose.x, startPose.z, startPose.floorY);
     const activeEyeHeight = () => (accessibleHeightActive ? cfg.accessibleEyeHeight : cfg.eyeHeight);
 
     const pose = {
@@ -2028,7 +2110,24 @@ export function createWalker(model, options = {}) {
     };
 
     // Guided tour state (for 'follow' mode)
-    let tour = createGuideTour(model, { eyeHeight: activeEyeHeight(), reverse: Boolean(options.reverse) });
+    // Preserve the authored itinerary for inspection. Guided travel, including
+    // seeks, stops before the first unsupported or obstructed segment.
+    function checkedTour(opts) {
+        const route = createGuideTour(ctx.model, { ...opts, eyeHeight: activeEyeHeight() });
+        const { samples } = route;
+        let previous;
+        for (let i = 0; i < samples.length; i++) {
+            const a = samples[Math.max(0, i - 1)], b = samples[i];
+            const floor = sampleWalkableFloor(ctx, b.x, b.z, b.floorY, WALKER_DEFAULTS.maxStepDelta);
+            if (!segmentFits(ctx, a.x, a.z, previous ?? floor, b.x, b.z, floor,
+                cfg.radius, cfg.headroom, WALKER_DEFAULTS.maxStepDelta)) {
+                return { ...route, blockedAt: i === 0 ? 0 : a.s, invalidStart: i === 0 };
+            }
+            previous = floor;
+        }
+        return { ...route, blockedAt: null };
+    }
+    let tour = checkedTour({ routeId: options.routeId, reverse: Boolean(options.reverse) });
     let tourTimeSec = 0;
     let lastNotice = null;
 
@@ -2067,7 +2166,8 @@ export function createWalker(model, options = {}) {
         if (!['free', 'follow', 'inspect'].includes(nextMode)) {
             throw Error(`Unsupported visit mode "${nextMode}".`);
         }
-        if (nextMode === mode && !opts.restartTour) return snapshotPose();
+        if (nextMode === mode && !opts.restartTour && !opts.routeId && opts.reverse === undefined &&
+            opts.timeSec === undefined && opts.durationSec === undefined) return snapshotPose();
         if (nextMode === 'inspect') {
             // Exact pose preserved, zero velocity drift
             vx = 0;
@@ -2078,11 +2178,10 @@ export function createWalker(model, options = {}) {
             vz = 0;
             walkTarget = null;
             if (opts.routeId || opts.reverse !== undefined || opts.durationSec !== undefined) {
-                tour = createGuideTour(ctx.model, {
+                tour = checkedTour({
                     routeId: opts.routeId,
                     reverse: opts.reverse,
                     durationSec: opts.durationSec,
-                    eyeHeight: activeEyeHeight(),
                 });
             }
             if (Number.isFinite(opts.timeSec)) tourTimeSec = opts.timeSec;
@@ -2130,6 +2229,7 @@ export function createWalker(model, options = {}) {
     }
 
     function setWalkTarget(x, z) {
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return { ok: false, target: null, reason: 'Invalid target.' };
         if (mode === 'follow') interruptFollow();
         if (mode === 'inspect') mode = 'free';
 
@@ -2156,7 +2256,7 @@ export function createWalker(model, options = {}) {
         };
 
         if (reducedMotion) {
-            // Instant crisp transition without nauseating sweep
+            // Move instantly without camera travel.
             const yaw =
                 Math.hypot(targetPt.x - pose.x, targetPt.z - pose.z) > 0.05
                     ? lookAtAngles([pose.x, pose.floorY, pose.z], [targetPt.x, targetPt.floorY, targetPt.z]).yaw
@@ -2206,8 +2306,9 @@ export function createWalker(model, options = {}) {
     }
 
     function returnToEntrance() {
+        const entry = safeEntry(getEntrancePose(ctx.model, activeEyeHeight()));
+        if (!entry) return { ok: false, pose: snapshotPose(), notice: 'No clear entrance.' };
         pushUndo('return-to-entrance');
-        const entry = getEntrancePose(ctx.model, activeEyeHeight());
         mode = 'free';
         pose.x = entry.x;
         pose.z = entry.z;
@@ -2234,6 +2335,13 @@ export function createWalker(model, options = {}) {
             headroom: cfg.headroom,
         });
         ctx = buildNavContext(newModel, { radius: cfg.radius, headroom: cfg.headroom });
+        // Retain undo history only where the updated floor still supports it.
+        for (let i = undoStack.length - 1; i >= 0; i--) {
+            const p = undoStack[i];
+            if (!isPositionValid(ctx, p.x, p.z, { refY: p.floorY, maxStepDelta: EPS }).valid) {
+                undoStack.splice(i, 1);
+            }
+        }
         pose.x = recovery.pose.x;
         pose.z = recovery.pose.z;
         pose.floorY = recovery.pose.floorY;
@@ -2242,8 +2350,7 @@ export function createWalker(model, options = {}) {
         vx = 0;
         vz = 0;
         walkTarget = null;
-        tour = createGuideTour(newModel, {
-            eyeHeight: activeEyeHeight(),
+        tour = checkedTour({
             routeId: opts.routeId || tour.routeId,
             reverse: opts.reverse ?? tour.reverse,
         });
@@ -2290,31 +2397,44 @@ export function createWalker(model, options = {}) {
         return { ok: true, pose: snapshotPose() };
     }
 
+    function followSample(timeSec) {
+        const sample = tour.sampleAtTime(timeSec, { eyeHeight: currentEyeHeight, levelHorizon });
+        if (tour.blockedAt !== null && (tour.invalidStart || sample.s > tour.blockedAt)) {
+            const safe = tour.invalidStart ? snapshotPose() : tour.sampleAtDistance(tour.blockedAt, currentEyeHeight);
+            Object.assign(sample, safe, { s: tour.blockedAt, blocked: true });
+        }
+        // An overlapping floor may win the height lookup between route knots.
+        if (!isPositionValid(ctx, sample.x, sample.z, { refY: sample.floorY, maxStepDelta: EPS }).valid) {
+            Object.assign(sample, snapshotPose(), { blocked: true });
+        }
+        if (sample.blocked) {
+            sample.holding = true;
+            sample.station = null;
+            sample.roomName = getRoomName(ctx.model, sample.roomId);
+            lastNotice = 'Guided walk stopped at a blocked path.';
+        }
+        pose.x = sample.x;
+        pose.z = sample.z;
+        pose.floorY = sample.floorY;
+        pose.y = pose.floorY + currentEyeHeight;
+        pose.yaw = sample.yaw;
+        pose.pitch = effectivePitch(sample.pitch);
+        pose.roomId = sample.roomId;
+        vx = 0;
+        vz = 0;
+        return sample;
+    }
+
     function stepFollowWalk(timeOrProgress, opts = {}) {
         const t = opts.normalized
             ? clamp(Number.isFinite(timeOrProgress) ? timeOrProgress : 0, 0, 1) * tour.durationSec
             : clamp(Number.isFinite(timeOrProgress) ? timeOrProgress : 0, 0, tour.durationSec);
         tourTimeSec = t;
         mode = 'follow';
-        const sample = tour.sampleAtTime(t, {
-            eyeHeight: currentEyeHeight,
-            levelHorizon,
-        });
-        // Re-verify obstacle clearance & snap if needed
-        const [cx, cz] = enforceWallClearance(ctx, sample.x, sample.z, sample.floorY, cfg.radius + 0.05);
-        const fl = sampleWalkableFloor(ctx, cx, cz, sample.floorY, WALKER_DEFAULTS.maxStepDelta);
-        pose.x = cx;
-        pose.z = cz;
-        pose.floorY = fl ? fl.y : sample.floorY;
-        pose.y = pose.floorY + currentEyeHeight;
-        pose.yaw = sample.yaw;
-        pose.pitch = effectivePitch(sample.pitch);
-        const activeRoom = findActiveRoom(ctx.model, pose.x, pose.y, pose.z);
-        pose.roomId = activeRoom?.id || sample.roomId || fl?.roomId || null;
-        vx = 0;
-        vz = 0;
+        const sample = followSample(t);
         return {
             ...snapshotPose(),
+            blocked: Boolean(sample.blocked),
             s: sample.s,
             timeSec: sample.timeSec,
             holding: sample.holding,
@@ -2325,7 +2445,7 @@ export function createWalker(model, options = {}) {
     function step(dtRaw, input = {}) {
         const dt = Number.isFinite(dtRaw) && dtRaw > 0 ? Math.min(dtRaw, 1.0) : 0;
 
-        // Smooth eye-height transition (instant in reduced-motion mode)
+        // Ease eye height unless reduced motion is active.
         const targetEye = activeEyeHeight();
         if (reducedMotion || dt === 0) {
             currentEyeHeight = targetEye;
@@ -2376,20 +2496,10 @@ export function createWalker(model, options = {}) {
                 tourTimeSec = clamp(tourTimeSec + dt, 0, tour.durationSec);
             }
 
-            const sample = tour.sampleAtTime(tourTimeSec, {
-                eyeHeight: currentEyeHeight,
-                levelHorizon,
-            });
-            pose.x = sample.x;
-            pose.z = sample.z;
-            pose.floorY = sample.floorY;
-            pose.y = sample.floorY + currentEyeHeight;
-            pose.yaw = sample.yaw;
-            pose.pitch = sample.pitch;
-            pose.roomId = sample.roomId;
+            const sample = followSample(tourTimeSec);
             return {
                 pose: snapshotPose(),
-                collided: false,
+                collided: Boolean(sample.blocked),
                 interruptedFollow: false,
                 tourSample: sample,
             };

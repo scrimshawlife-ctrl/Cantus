@@ -2973,9 +2973,13 @@ function buildBranchingHall(ctx, recipe, plate) {
     const bPrimaryWps = [
         { id: 'wp-b-01', name: 'South Porch', beat: '01-porch', x: 0, y: 1.60, z: 13.0, roomId: rmPorch, timeSec: 0 },
         { id: 'wp-b-02', name: 'Divergence Vestibule', beat: '02-divergence', x: 0, y: 1.60, z: 9.0, roomId: rmDiv, timeSec: dur * 0.15 },
+        { id: 'wp-b-west-turn', name: 'West Wing Approach', x: westCenterX, y: 1.60, z: 8.6, roomId: rmDiv, timeSec: dur * 0.24 },
         { id: 'wp-b-03', name: 'West Low Wing', beat: '03-west-low', x: westCenterX, y: 1.60, z: 3.0, roomId: rmWestWing, timeSec: dur * 0.35 },
         { id: 'wp-b-04', name: 'Low Cross-Bridge', beat: '04-bridge-low', x: 0, y: 1.60, z: 3.0, roomId: rmBridgeLow, timeSec: dur * 0.48 },
+        { id: 'wp-b-bridge-turn', name: 'Bridge Post Approach', x: eastInnerX - 0.8, y: 1.60, z: 2.1, roomId: rmBridgeLow, timeSec: dur * 0.52 },
+        { id: 'wp-b-east-turn', name: 'East Bridge Landing', x: eastInnerX + 0.85, y: 1.60, z: 2.05, roomId: rmEastWing, timeSec: dur * 0.56 },
         { id: 'wp-b-05', name: 'East High Wing', beat: '03-east-high', x: eastCenterX, y: 1.60, z: 0.0, roomId: rmEastWing, timeSec: dur * 0.65 },
+        { id: 'wp-b-hall-turn', name: 'Between the Hall Piers', x: eastInnerX + 1.6, y: 1.60, z: -6.2, roomId: rmHall, timeSec: dur * 0.76 },
         { id: 'wp-b-06', name: 'Convergence Hall', beat: '05-convergence', x: 0, y: 1.60, z: -9.5, roomId: rmHall, timeSec: dur * 0.85, lookAt: [0, 6.2, -5.0] },
         { id: 'wp-b-07', name: 'North Loggia', beat: '06-loggia', x: 0, y: 1.60, z: -15.0, roomId: rmLoggia, timeSec: dur, lookAt: [0, 2.2, 6.0] },
     ];
@@ -3123,7 +3127,20 @@ function buildExcavatedTerrace(ctx, recipe, plate) {
     mb.addBox({ id: 'el-c-floor-sky1', roomId: rmSky1, kind: 'slab', material: 'court_gravel', cx: 0, y0: ySky1 - 0.3, cz: 6.0 - skyCutWidth * 0.5, dx: 18.0, dy: 0.3, dz: skyCutWidth, structuralRole: 'site', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-ch2', roomId: rmCh2, kind: 'slab', material: 'limestone_honed', cx: 0, y0: yCh2 - 0.4, cz: 0.5 * (6 - skyCutWidth - 3.5), dx: 17.0, dy: 0.4, dz: Math.max(2.0, 9.5 - skyCutWidth), structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-sky2', roomId: rmSky2, kind: 'slab', material: 'court_gravel', cx: 0, y0: ySky2 - 0.3, cz: -3.5 - skyCutWidth * 0.5, dx: 18.0, dy: 0.3, dz: skyCutWidth, structuralRole: 'site', acousticRole: 'floor', collision: false });
-    mb.addBox({ id: 'el-c-floor-ch3', roomId: rmCh3, kind: 'slab', material: 'limestone_honed', cx: 0, y0: -0.4, cz: -10.5, dx: 18.0, dy: 0.4, dz: 7.0, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
+    const finalLandingZ = -3.5 - skyCutWidth;
+    const tread = 0.38;
+    const risers = 4;
+    mb.addBox({ id: 'el-c-floor-ch3', roomId: rmCh3, kind: 'slab', material: 'limestone_honed', cx: 0, y0: -0.4, cz: (finalLandingZ - 14) / 2, dx: 18.0, dy: 0.4, dz: finalLandingZ + 14, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
+    // Match the rounded riser index of evaluateFloorElevation at each tread centre.
+    for (let k = 0; k < risers; k++) {
+        const depth = k === 0 ? tread / 2 : tread;
+        mb.addBox({
+            id: `el-c-final-tread-${k + 1}`, roomId: rmCh3, kind: 'stair', material: 'limestone_honed',
+            cx: 0, y0: yCh3, cz: finalLandingZ - (k + 0.5) * tread + depth / 2,
+            dx: 17, dy: (ySky2 - yCh3) * (1 - k / risers), dz: depth,
+            structuralRole: 'primary-bearing', acousticRole: 'riser', collision: false,
+        });
+    }
 
     // Step flight + J-07 bronze nosing
     const elCStep1 = mb.addBox({ id: 'el-c-step-flight-1', roomId: rmCh1, kind: 'stair', material: 'limestone_honed', cx: 0, y0: yCh1, cz: 11.4, dx: 6.0, dy: yEntry - yCh1, dz: 1.5, slopeY: [yEntry, yCh1], structuralRole: 'primary-bearing', acousticRole: 'riser', collision: false });
@@ -3229,7 +3246,7 @@ function buildExcavatedTerrace(ctx, recipe, plate) {
     const flCSky1 = mb.addFloor({ id: 'fl-c-sky1', roomId: rmSky1, x0: -9.0, x1: 9.0, z0: 6.0 - skyCutWidth, z1: 6.0, elevationFn: { kind: 'stepped', x0: 0, z0: 6.0, y0: yCh1, x1: 0, z1: 6.0 - skyCutWidth, y1: ySky1, risers: 4 }, connects: [flCCh1, 'fl-c-ch2'], clearHeight: 12.0, exterior: true });
     const flCCh2 = mb.addFloor({ id: 'fl-c-ch2', roomId: rmCh2, x0: -8.5, x1: 8.5, z0: -3.5, z1: 6.0 - skyCutWidth, elevationFn: { kind: 'stepped', x0: 0, z0: 6.0 - skyCutWidth, y0: ySky1, x1: 0, z1: -3.5, y1: yCh2, risers: 8 }, connects: [flCSky1, 'fl-c-sky2'], clearHeight: 4.4 });
     const flCSky2 = mb.addFloor({ id: 'fl-c-sky2', roomId: rmSky2, x0: -9.0, x1: 9.0, z0: -3.5 - skyCutWidth, z1: -3.5, elevationFn: { kind: 'stepped', x0: 0, z0: -3.5, y0: yCh2, x1: 0, z1: -3.5 - skyCutWidth, y1: ySky2, risers: 4 }, connects: [flCCh2, 'fl-c-ch3'], clearHeight: 12.0, exterior: true });
-    const flCCh3 = mb.addFloor({ id: 'fl-c-ch3', roomId: rmCh3, x0: -9.0, x1: 9.0, z0: -14.0, z1: -3.5 - skyCutWidth, elevationFn: { kind: 'flat', y: yCh3 }, connects: [flCSky2, 'fl-c-west-ramp'], clearHeight: deepChamberH });
+    const flCCh3 = mb.addFloor({ id: 'fl-c-ch3', roomId: rmCh3, x0: -9.0, x1: 9.0, z0: -14.0, z1: finalLandingZ, elevationFn: { kind: 'stepped', x0: 0, z0: finalLandingZ, y0: ySky2, x1: 0, z1: finalLandingZ - risers * tread, y1: yCh3, risers }, connects: [flCSky2, 'fl-c-west-ramp'], clearHeight: deepChamberH - ySky2 });
     mb.addFloor({ id: 'fl-c-west-ramp', roomId: rmWestRamp, x0: -11.5, x1: -9.7, z0: -12.0, z1: 14.0, elevationFn: { kind: 'ramp', x0: -10.6, z0: 14.0, y0: yEntry, x1: -10.6, z1: -12.0, y1: yCh3 }, connects: [flCEntry, flCCh3], clearHeight: 6.0, exterior: true });
     mb.addFloor({ id: 'fl-c-roof-terrace', roomId: rmRoofTerrace, x0: 9.5, x1: 14.5, z0: -14.0, z1: 14.0, elevationFn: { kind: 'flat', y: 4.2 }, connects: [flCEntry], clearHeight: 12.0, exterior: true });
 
