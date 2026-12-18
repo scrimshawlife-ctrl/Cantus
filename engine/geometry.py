@@ -5,7 +5,7 @@ from itertools import pairwise
 from math import cos, pi, sin, sqrt, tau
 
 import bpy
-from design import vault_curve
+from design import aisle_profile, terrace_ledge, vault_curve
 from mathutils import Vector
 
 
@@ -330,35 +330,19 @@ def architecture(d, M):
                     t = span * (j / (bay["lights"] + 1) - 0.5) + 0.18
                     rod(G, outer(t, e0 - 0.5), outer(t, e0 - 0.97), 0.042)
             M.group = "04 Roof"
-            for m in range(6):
-
-                def aisle(k, u):
-                    v = st[k]
-                    delta = 0.30 if vault else 1.08
-                    return (
-                        side * (5.84 + (v["width"] + delta - 5.84) * u),
-                        v["y"],
-                        v["edge"] + 1.6 * (1 - u) + (0.43 * u**6 if not vault else 0),
-                    )
-
-                u, v = m / 6, (m + 1) / 6
-                face(R, aisle(i, u), aisle(i + 1, u), aisle(i + 1, v), aisle(i, v))
-                if m == 5:
-                    rod(G, aisle(i, v), aisle(i + 1, v), 0.115)
-                    rod(
-                        D,
-                        Vector(aisle(i, v)) - Vector((0, 0, 0.16)),
-                        Vector(aisle(i + 1, v)) - Vector((0, 0, 0.16)),
-                        0.105,
-                    )
+            lo, hi = (
+                [(side * x, v["y"], z) for x, z in aisle_profile(v, d["style"])] for v in (p, q)
+            )
+            for (a, b), (c, e) in zip(pairwise(lo), pairwise(hi), strict=True):
+                face(R, a, c, e, b)
+            rod(G, lo[-1], hi[-1], 0.115)
+            drop = Vector((0, 0, 0.16))
+            rod(D, Vector(lo[-1]) - drop, Vector(hi[-1]) - drop, 0.105)
             for j in range(1, 8):
                 u = j / 8
                 path(
                     R,
-                    [
-                        Vector(aisle(i, m / 6)).lerp(Vector(aisle(i + 1, m / 6)), u)
-                        for m in range(7)
-                    ],
+                    [Vector(a).lerp(Vector(b), u) for a, b in zip(lo, hi, strict=True)],
                     0.028,
                     5,
                 )
@@ -378,23 +362,16 @@ def architecture(d, M):
             path(D if i % 4 else G, lo, 0.021 if i % 4 else 0.048, 5)
         if not vault:
             # Successive copper eaves echo the transverse spectrum.
-            for tier in [0, 1]:
+            for fraction in (0.37, 0.68):
                 for p, q in pairwise(st):
-
-                    def ledge(v, k):
-                        t = 0.37 + tier * 0.31
-                        x = (1 - t) * 6.24
-                        h = v["peak"] - (v["peak"] - v["spring"]) * (1 - t)
-                        return (side * (x + k * 1.21), v["y"], h + 0.42 - 0.30 * k)
-
-                    face(R, ledge(p, 0), ledge(p, 1), ledge(q, 1), ledge(q, 0))
-                    rod(G, ledge(p, 1), ledge(q, 1), 0.103)
-                    rod(
-                        D,
-                        Vector(ledge(p, 1)) - Vector((0, 0, 0.17)),
-                        Vector(ledge(q, 1)) - Vector((0, 0, 0.17)),
-                        0.11,
+                    (a, b), (c, e) = (
+                        [(side * x, v["y"], z) for x, z in terrace_ledge(v, fraction)]
+                        for v in (p, q)
                     )
+                    face(R, a, b, e, c)
+                    rod(G, b, e, 0.103)
+                    drop = Vector((0, 0, 0.17))
+                    rod(D, Vector(b) - drop, Vector(e) - drop, 0.11)
     if vault:
         M.group = "08 Rib vaults"
         for i, v in enumerate(st):
