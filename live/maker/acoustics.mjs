@@ -722,6 +722,23 @@ function buildCellSurfaceSummary(model, index, options) {
     return { cellIdxById, cellAreas, cellAbsByBand };
 }
 
+// Intrinsic room losses for the moving listener. Portal exchange is handled
+// separately in the feedback network. Reuse the offline solver's materials.
+export function liveCellLosses(model) {
+    const { cellAreas, cellAbsByBand } = buildCellSurfaceSummary(model, getModelIndex(model), {});
+    return model.acoustics.cells.map((cell, i) => {
+        const volume = Math.max(8, cell.volumeM3);
+        const escape = Math.max(cell.openSkyAreaM2 || 0, cell.exterior ? cellAreas[i] / 2 : 0);
+        const absorption = cellAbsByBand[i];
+        const mid = (absorption[2] + absorption[3]) / 2;
+        return {
+            scale: Math.cbrt(volume / 300),
+            rt: 0.161 * volume / Math.max(1, mid + escape),
+            damping: 0.14 + (absorption[5] - mid) / Math.max(1, cellAreas[i]),
+        };
+    });
+}
+
 function solveCoupledLateField(model, index, srcCellIdx, lstCellIdx, directEvents, directDist, atm, sealedSet, options) {
     const cells = model.acoustics?.cells || [];
     const M = cells.length;
