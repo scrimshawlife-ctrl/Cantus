@@ -122,6 +122,8 @@ header.top {
 .button:active { transform: scale(0.98); }
 .button svg { width: 16px; height: 16px; }
 .quiet { color: var(--paper); font-weight: 600; }
+.shot { margin: 48px 0 0; border: 1px solid var(--line); }
+.shot img { display: block; width: 100%; height: auto; }
 section { padding: 64px 0; }
 section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
 .intro { color: var(--muted); max-width: 680px; margin: 16px 0 0; }
@@ -311,7 +313,7 @@ export function landingPage({ version, commit, mac, page }) {
             <p>Visit twelve surveyed buildings and eight sound studies.</p>
             <a class="quiet" href="/live/">Explore buildings →</a>
             <figure class="shot">
-                <img src="/assets/cathedral.jpg" width="1440" height="900" loading="lazy" alt="A ribbed nave lit by a rose window in the Cathedral of Harmonics study">
+                <img src="/assets/cathedral.jpg" width="1440" height="900" decoding="async" alt="A ribbed nave lit by a rose window in the Cathedral of Harmonics study">
             </figure>
         </div>
     </section>
