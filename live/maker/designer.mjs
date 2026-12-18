@@ -308,13 +308,9 @@ export class Maker {
                         this.message('Measuring spectrum · ' + pct(f));
                     }, (channels, rate) => {
                         controller.signal.throwIfAborted();
-                        const samples = channels.length === 1 ? channels[0] : new Float32Array(channels[0].length);
-                        if (channels.length > 1) {
-                            for (const channel of channels) {
-                                for (let i = 0; i < samples.length; i++) samples[i] += channel[i] / channels.length;
-                            }
-                        }
-                        rawAudio = { samples, rate };
+                        // The analyzer combines channel powers. Keep the individual
+                        // waveforms until the listener needs a point source.
+                        rawAudio = { samples: channels, rate };
                     });
                     controller.signal.throwIfAborted();
                 }

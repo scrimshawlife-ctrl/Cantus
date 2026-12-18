@@ -1,6 +1,7 @@
 import { renderDemonstration } from '../audio.mjs';
 import { createTestImpulseBuffer, liveCellLosses, locateAcousticCell } from './acoustics.mjs';
 import { createGroupedFDN, workletSource } from './grouped-fdn.mjs';
+import { pcmChannels } from './pcm.mjs';
 
 const modules = new WeakMap();
 const finite = (n, fallback = 0) => Number.isFinite(n) ? n : fallback;
@@ -234,6 +235,64 @@ function audition(ctx, config, pose, worklet, buffer, offset, ended) {
     };
 }
 
+// The acoustic model has a single emitter. Preserve its usual channel mean,
+// but use a strong channel in blocks where destructive interference would
+// remove almost all of the sound. Fade changes over 5 ms, without altering
+// the original channels or allocating a second full-length scratch buffer.
+export function pointSourceBuffer(ctx, samples, rate) {
+    if (!Number.isFinite(rate) || rate < 8000 || rate > 192000)
+        throw Error('Choose a decoded recording, the Bach demonstration or a test impulse.');
+    const channels = pcmChannels(samples);
+    const frames = channels[0].length;
+    const audio = ctx.createBuffer(1, frames, rate);
+    const target = audio.getChannelData(0);
+    if (channels.length === 1) {
+        const mono = channels[0];
+        for (let i = 0; i < frames; i++) target[i] = clip(mono[i], -1, 1);
+        return audio;
+    }
+    const block = Math.round(rate * 0.025), fade = Math.round(rate * 0.005);
+    const power = new Float64Array(channels.length);
+    let previous = null;
+    for (let start = 0; start < frames; start += block) {
+        const end = Math.min(frames, start + block);
+        power.fill(0);
+        let averagePower = 0, mixPower = 0;
+        for (let i = start; i < end; i++) {
+            let sum = 0;
+            for (let c = 0; c < channels.length; c++) {
+                const v = finite(channels[c][i]);
+                power[c] += v * v;
+                sum += v;
+            }
+            const mean = sum / channels.length;
+            target[i] = clip(mean, -1, 1);
+            mixPower += mean * mean;
+        }
+        let strongest = 0;
+        for (let c = 0; c < power.length; c++) {
+            averagePower += power[c] / channels.length;
+            if (power[c] > power[strongest]) strongest = c;
+        }
+        // Below one sixteenth of the input power, hold the prior channel
+        // when levels are similar so a near tie cannot flip the polarity.
+        let selected = null;
+        if (mixPower < averagePower / 16)
+            selected = previous !== null && power[previous] >= power[strongest] / 2 ? previous : strongest;
+        if (start === 0) previous = selected;
+        if (selected !== null || previous !== null) {
+            for (let i = start; i < end; i++) {
+                const from = previous === null ? target[i] : finite(channels[previous][i]);
+                const to = selected === null ? target[i] : finite(channels[selected][i]);
+                const t = Math.min(1, (i - start + 1) / fade);
+                target[i] = clip(from + t * (to - from), -1, 1);
+            }
+        }
+        previous = selected;
+    }
+    return audio;
+}
+
 export function createListener(ctx) {
     let model = null, config = roomNetwork(null), pose = listenerPose(null, config);
     let graph = null, cached = null, buffer = null, generation = 0, disposed = false;
@@ -251,12 +310,7 @@ export function createListener(ctx) {
         if (source === 'bwv-846') pcm = renderDemonstration();
         if (source === 'test-impulse') pcm = createTestImpulseBuffer(ctx.sampleRate);
         const rate = pcm?.rate ?? pcm?.sampleRate;
-        if (!(pcm?.samples instanceof Float32Array) || !pcm.samples.length ||
-            !Number.isFinite(rate) || rate < 8000 || rate > 192000 || pcm.samples.length > rate * 301)
-            throw Error('Choose a decoded recording, the Bach demonstration or a test impulse.');
-        const audio = ctx.createBuffer(1, pcm.samples.length, rate);
-        const target = audio.getChannelData(0);
-        for (let i = 0; i < target.length; i++) target[i] = clip(pcm.samples[i], -1, 1);
+        const audio = pointSourceBuffer(ctx, pcm?.samples, rate);
         cached = source;
         buffer = audio;
         return audio;

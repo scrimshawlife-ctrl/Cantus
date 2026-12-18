@@ -1,5 +1,13 @@
 # Moving listener and offline delivery
 
+With no input the model retains at most 93.1225% of its weighted delay energy per longest-delay window in real arithmetic. The finite-precision checks below address rounding and output limits separately.
+
+## Recording input
+
+The analyzer sums channel powers before measuring the structure of the recording. Only the spatial emitter uses a mono signal. For each 25 ms block, it uses the ordinary mean unless that mean retains less than one sixteenth of average channel power. A strong channel then carries the signal, with a 5 ms crossfade at changes. The listener accepts the same 48 million decoded samples across one to eight channels as the importer. Compressed files still have their five-minute metadata check.
+
+Run `npm run build` and `node live/tests/recording-browser.mjs` to check opposite-polarity stereo and playback at 350 seconds in a six-minute PCM file. The import suite also runs these checks on the QA build.
+
 Run `node --test live/tests/bounds-2030.test.mjs live/tests/listener-2030.test.mjs` from the checkout. The tests use source files and need no generated page.
 
 ## Delay storage

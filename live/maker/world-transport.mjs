@@ -1,4 +1,5 @@
 import { createListener } from './listener.mjs';
+import { pcmChannels } from './pcm.mjs';
 import { nearestStop, routeProgress, scoreStops } from './score-route.mjs';
 import { SCORE_DURATION } from '../audio.mjs';
 
@@ -13,7 +14,7 @@ export function worldTransport(view, shell, acoustics) {
     const report = error => shell.dispatch({ type: 'REPORT_SAFE_ERROR', error });
     const patch = fields => shell.dispatch({ type: 'SET_PLAYBACK', patch: fields });
     const duration = source => source === 'bwv-846' ? SCORE_DURATION :
-        source === 'local-recording' && recording ? recording.samples.length / recording.rate : scoreDuration;
+        source === 'local-recording' && recording ? pcmChannels(recording.samples)[0].length / recording.rate : scoreDuration;
     function setPose(pose = view.getCameraPose()) {
         const ac = shell.state.acoustics;
         listener?.setPose(pose, acoustics.activeResponse, {

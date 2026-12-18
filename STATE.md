@@ -1,4 +1,6 @@
-# Cantus 2030 verification • 17 December 2026
+# Cantus 2030 local verification • 17 December 2026
+
+This is the original Windows snapshot, dated in Pacific time. The source tree for local commit `d62f450` is preserved in `8150254`. The [PR #18 review and hosted checks](https://github.com/scrimshawlife-ctrl/Cantus/pull/18) cover later revisions. The original measurements and file hashes below apply only to this snapshot.
 
 Local branch `feat/cantus-2030` starts at `c4c94a5` (2.0.0-rc.11). The tested source ends at `d62f450`. This record and the captures follow in a separate commit. No push, deployment, account change or change to existing tests or benchmark files.
 

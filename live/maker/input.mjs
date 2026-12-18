@@ -290,16 +290,16 @@ export async function readDrive(file, progress, onRecording) {
         return audioSpectrum(channels, rate, progress);
     }
     const bytes = await localBytes(file);
-    const rate = 24000;
+    const decodeRate = 24000;
     const layout = pcmLayout(bytes);
     if (layout) {
-        checkSamples(layout.count, Math.ceil((layout.frames * rate) / layout.rate));
+        checkSamples(layout.count, Math.ceil((layout.frames * decodeRate) / layout.rate));
     } else {
         // The Finder launcher supplies bytes without an underlying File.
         // The analysis window cap only applies after decodeAudioData returns.
         await checkMetadata(file instanceof Blob ? file : new Blob([bytes]));
     }
-    const ctx = new OfflineAudioContext(1, 1, rate);
+    const ctx = new OfflineAudioContext(1, 1, decodeRate);
     let wave;
     try {
         wave = await ctx.decodeAudioData(bytes);
@@ -308,6 +308,6 @@ export async function readDrive(file, progress, onRecording) {
     }
     checkSamples(wave.numberOfChannels, wave.length);
     const channels = Array.from({ length: wave.numberOfChannels }, (_, i) => wave.getChannelData(i));
-    onRecording?.(channels, rate);
-    return audioSpectrum(channels, rate, progress);
+    onRecording?.(channels, wave.sampleRate);
+    return audioSpectrum(channels, wave.sampleRate, progress);
 }

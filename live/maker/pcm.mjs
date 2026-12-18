@@ -12,6 +12,16 @@ export function checkSamples(count, frames) {
         throw Error('Choose a shorter recording. The decoded audio exceeds the sample limit.');
 }
 
+// The listener also accepts the original mono test and demonstration buffers.
+export function pcmChannels(samples) {
+    const channels = Array.isArray(samples) ? samples : [samples];
+    const frames = channels[0]?.length;
+    checkSamples(channels.length, frames);
+    if (channels.some(c => !(c instanceof Float32Array) || c.length !== frames))
+        throw Error('Expected equally sized decoded audio channels.');
+    return channels;
+}
+
 // For integer WAV, check the actual layout before allocating channel data.
 // Other codecs require a media metadata check before Web Audio decoding.
 export function pcmLayout(buffer) {
