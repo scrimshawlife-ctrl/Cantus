@@ -1,5 +1,7 @@
 # Cantus handoff
 
+See the [release notes](CHANGELOG.md) for the current package version and the [production checks](docs/production-smoke.md) for live verification. The architecture review below records RC 11.
+
 ## Architecture 2.0 RC 11 — The Returning Court & Walkable Music Architecture
 
 Merged to `main` via [PR #17](https://github.com/scrimshawlife-ctrl/Cantus/pull/17) (`af40c6b`). Open `Cantus Live.html` (or `/live/#example`), choose **Create → Returning Court → Walk** (or **Branching Hall** / **Excavated Terrace**), and press **`H`** for zero-chrome **Quiet View**. See [RC11-RELEASE-HANDOFF.md](docs/handoff/RC11-RELEASE-HANDOFF.md) for the complete 3-cycle independent critique (`38.75 → 67.50 → 87.50 / 100` PASS), 1,200-step timing & 108-burst audio proofs, CAD/Blender `0.000000 m` parity, `Capability-Matrix.md`, and open hardware/human pilot gates.

@@ -1,6 +1,8 @@
 # Cantus
 
-## Cantus Live · Architecture 2.0 RC 11 · The Returning Court & Walkable Music Architecture
+## Cantus Live · Architecture 2.0 RC 12 · The Returning Court & Walkable Music Architecture
+
+[ZERØ STATE](https://zer0state.com/) · [Portfolio](https://zer0state.com/work.html) · [Contact](https://zer0state.com/#contact) · [Release notes](CHANGELOG.md)
 
 **Live site** · Visit [cantus.zer0state.com](https://cantus.zer0state.com/) to **Create from sound** (`/live/#create`), **Try the example** (`/live/#example`, opening **The Returning Court** directly), **Explore buildings** (`/live/`), or download the offline single-file HTML and Mac kit with SHA-256 checksums.
 

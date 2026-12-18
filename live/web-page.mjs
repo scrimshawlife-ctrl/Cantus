@@ -7,6 +7,13 @@ import { strataPlate } from './strata.mjs';
 
 export const site = 'https://cantus.zer0state.com';
 export const source = 'https://github.com/scrimshawlife-ctrl/Cantus';
+const studio = 'https://zer0state.com/';
+
+const studioLinks = `<nav class="studio" aria-label="Zero State">
+    <a class="wordmark" href="${studio}" aria-label="Zero State home">ZERØ STATE</a>
+    <a href="${studio}work.html">Portfolio</a>
+    <a href="${studio}#contact">Contact</a>
+</nav>`;
 
 const policy = [
     "default-src 'none'",
@@ -155,6 +162,15 @@ section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
 .final .actions { justify-content: center; margin-top: 32px; }
 footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; line-height: 20px; }
 footer p { margin: 0 0 8px; max-width: 780px; }
+.studio { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
+.studio a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); font-weight: 600; }
+.studio a:hover { color: var(--gold); }
+.studio .wordmark { margin-right: auto; font-size: 18px; letter-spacing: .16em; font-weight: 700; color: var(--gold); text-decoration: none; }
+.studio .wordmark:hover { text-decoration: underline; }
+.studio + p { border-top: 1px solid var(--line); max-width: none; margin-top: 16px; padding-top: 24px; }
+@media (max-width: 480px) {
+    .studio .wordmark { flex-basis: 100%; }
+}
 @media (max-width: 860px) {
     .hero h1 { font-size: 36px; line-height: 40px; }
     .steps, .cards { grid-template-columns: 1fr; }
@@ -359,6 +375,7 @@ export function landingPage({ version, commit, mac, page }) {
 </main>
 <footer>
     <div class="wrap">
+        ${studioLinks}
         <p>Cantus ${escape(version)} · build <code>${escape(commit)}</code> · open source under the <a href="${source}/blob/main/LICENSE">MIT License</a> · <a href="${source}">source code on GitHub</a></p>
         <p>Privacy: this site serves static files only. The pages set no cookies of their own, run no analytics and cannot send your files anywhere.</p>
         <p>Cantus Live includes Three.js (MIT License) and PDF.js (Apache License 2.0). Their notices are inside the application.</p>
@@ -390,6 +407,7 @@ export function notFoundPage() {
         <a class="quiet" href="/#download">See the downloads</a>
     </div>
 </main>
+<footer><div class="wrap">${studioLinks}</div></footer>
 </body>
 </html>
 `;

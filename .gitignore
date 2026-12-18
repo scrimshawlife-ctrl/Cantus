@@ -53,3 +53,8 @@ node_modules/
 /Cantus Live.html
 /reports/
 .wrangler/
+
+# Local smoke-test profiles and interrupted browser runs
+/Cantus-Smoke-*/
+/playwright-report/
+/test-results/
