@@ -1,0 +1,746 @@
+{
+  "browser": "160.0.8195.19",
+  "sha256": "89a6d539bd5d43ceec71e4e52e5fab6b2cc60f8fe2fd847ade43a8fe36d22443",
+  "cases": [
+    {
+      "id": "musicxml-native",
+      "source": "Kroll.musicxml",
+      "sourceSha256": "52f193eaf0c8a8917e5edbeb0d29815109d820a97641408a607873138b76d876",
+      "mode": "native",
+      "errors": [],
+      "requests": [
+        "/live/"
+      ],
+      "external": [],
+      "waypoints": [
+        {
+          "station": "South Paired Gallery",
+          "room": "Entry Vestibule & South Gallery",
+          "position": 19,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.035007812321638215,
+              "peak": 0.10941479355096817
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.0191183205072153,
+              "peak": 0.05341799557209015
+            }
+          ]
+        },
+        {
+          "station": "North Bright Crossing",
+          "room": "North Gallery",
+          "position": 70.7,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.04710132405577221,
+              "peak": 0.1294032484292984
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.04418518097823279,
+              "peak": 0.1162244975566864
+            }
+          ]
+        },
+        {
+          "station": "West Lantern Reveal",
+          "room": "West North Gallery",
+          "position": 94.07,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.11282868450013105,
+              "peak": 0.21840687096118927
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.08701763710449968,
+              "peak": 0.19089375436306
+            }
+          ]
+        }
+      ],
+      "paintMs": 905,
+      "feedbackMs": 81,
+      "title": "Kroll.musicxml",
+      "importDetails": "128 pitched notes · written order, no repeat expansion · A4 = 440 Hz · fundamentals only. 0 unpitched or untimed notes skipped.",
+      "status": "Plate model · 100% of sampled drive power in use · 100% of computed response retained.",
+      "audition": "BWV 846 reference, Kroll 1866",
+      "project": {
+        "bytes": 252988,
+        "entries": [
+          "Design.json",
+          "Building.glb",
+          "Blueprint.svg",
+          "Plan.dxf",
+          "Section-A.dxf",
+          "Section-B.dxf",
+          "Developed-Section.dxf",
+          "Columns.csv",
+          "Share-Plate.svg",
+          "Provenance.json",
+          "README.txt"
+        ],
+        "title": "The Returning Court",
+        "sourceKind": "MusicXML",
+        "groups": 8,
+        "voices": 3,
+        "glbBytes": 1002936,
+        "sha256": "246656c52b8f84640731809e79d037bb8d4ca573d4cf9f569efa4f97c7c3a847"
+      },
+      "violations": []
+    },
+    {
+      "id": "png-native",
+      "source": "Bishop.png",
+      "sourceSha256": "860acf74726fb7ec21760c53725c1a5c03d6281e223daf65899d4425b6429518",
+      "mode": "native",
+      "errors": [],
+      "requests": [
+        "/live/"
+      ],
+      "external": [],
+      "waypoints": [
+        {
+          "station": "South Paired Gallery",
+          "room": "Entry Vestibule & South Gallery",
+          "position": 19.29,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.05160332148954922,
+              "peak": 0.1668163537979126
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.026725291809717958,
+              "peak": 0.08300499618053436
+            }
+          ]
+        },
+        {
+          "station": "North Bright Crossing",
+          "room": "North Split — Bright Court Gallery",
+          "position": 70.72,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03822010147171161,
+              "peak": 0.11641563475131989
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.032300302255505266,
+              "peak": 0.10381679236888885
+            }
+          ]
+        },
+        {
+          "station": "West Lantern Reveal",
+          "room": "West North Gallery",
+          "position": 94.1,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.10583536909715423,
+              "peak": 0.22304776310920715
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.08761048805151395,
+              "peak": 0.1935773640871048
+            }
+          ]
+        }
+      ],
+      "paintMs": 1218,
+      "feedbackMs": 2,
+      "title": "Bishop.png",
+      "importDetails": "180 notes · 11 staves · 1 page. 129 flagged. Check the notes and clefs. Rhythm is estimated at 120 BPM.",
+      "status": "Plate model · 100% of sampled drive power in use · 100% of computed response retained.",
+      "audition": "BWV 846 reference, Kroll 1866",
+      "project": {
+        "bytes": 271334,
+        "entries": [
+          "Design.json",
+          "Building.glb",
+          "Blueprint.svg",
+          "Plan.dxf",
+          "Section-A.dxf",
+          "Section-B.dxf",
+          "Developed-Section.dxf",
+          "Columns.csv",
+          "Share-Plate.svg",
+          "Provenance.json",
+          "README.txt"
+        ],
+        "title": "The Returning Court",
+        "sourceKind": "Printed score",
+        "groups": 9,
+        "voices": 11,
+        "glbBytes": 1011768,
+        "sha256": "45dcb39d304d6e724e69a41673e1e59d1dc5fe823b07a2bc041049c68efe4ba9"
+      },
+      "violations": []
+    },
+    {
+      "id": "pdf-native",
+      "source": "Bishop.pdf",
+      "sourceSha256": "215680c98ef85c219788cbd8575a74d74e9d1c6abb556e44e34f08df1218971b",
+      "mode": "native",
+      "errors": [],
+      "requests": [
+        "/live/"
+      ],
+      "external": [],
+      "waypoints": [
+        {
+          "station": "South Paired Gallery",
+          "room": "Entry Vestibule & South Gallery",
+          "position": 19.29,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.031064839993266556,
+              "peak": 0.09299106150865555
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.016458429999256483,
+              "peak": 0.05151521787047386
+            }
+          ]
+        },
+        {
+          "station": "North Bright Crossing",
+          "room": "North Split — Bright Court Gallery",
+          "position": 70.73,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.043872684656478006,
+              "peak": 0.13527366518974304
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03696269684622846,
+              "peak": 0.1273728311061859
+            }
+          ]
+        },
+        {
+          "station": "West Lantern Reveal",
+          "room": "West North Gallery",
+          "position": 94.1,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.10603172016248259,
+              "peak": 0.22840838134288788
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.0899342810581156,
+              "peak": 0.2085580676794052
+            }
+          ]
+        }
+      ],
+      "paintMs": 1917,
+      "feedbackMs": 4,
+      "title": "Bishop.pdf",
+      "importDetails": "579 notes · 35 staves · 5 pages. 380 flagged. Skipped page 5. Check the notes and clefs. Rhythm is estimated at 120 BPM.",
+      "status": "Plate model · 100% of sampled drive power in use · 100% of computed response retained.",
+      "audition": "BWV 846 reference, Kroll 1866",
+      "project": {
+        "bytes": 285399,
+        "entries": [
+          "Design.json",
+          "Building.glb",
+          "Blueprint.svg",
+          "Plan.dxf",
+          "Section-A.dxf",
+          "Section-B.dxf",
+          "Developed-Section.dxf",
+          "Columns.csv",
+          "Share-Plate.svg",
+          "Provenance.json",
+          "README.txt"
+        ],
+        "title": "The Returning Court",
+        "sourceKind": "Printed score",
+        "groups": 33,
+        "voices": 12,
+        "glbBytes": 1012924,
+        "sha256": "54c532d60717b2a2515d351ce3ff8733de1a2007cb8e422aa8ed53b2b7190cb0"
+      },
+      "violations": []
+    },
+    {
+      "id": "steady-native",
+      "source": "Pink.wav",
+      "sourceSha256": "c6427739aedcdf75c5ce0b4736930a54ac1692bfa25d0d0cc0c22d60d45004a2",
+      "mode": "native",
+      "errors": [],
+      "requests": [
+        "/live/"
+      ],
+      "external": [],
+      "waypoints": [
+        {
+          "station": "South Paired Gallery",
+          "room": "Entry Vestibule & South Gallery",
+          "position": 4.4,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.009385089941382306,
+              "peak": 0.02892378717660904
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.007746584452841984,
+              "peak": 0.023915866389870644
+            }
+          ]
+        },
+        {
+          "station": "North Bright Crossing",
+          "room": "North Split — Bright Court Gallery",
+          "position": 14.96,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.026884668573276264,
+              "peak": 0.08255299180746078
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.019027331157526185,
+              "peak": 0.06074392423033714
+            }
+          ]
+        },
+        {
+          "station": "West Lantern Reveal",
+          "room": "West North Gallery",
+          "position": 19.75,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03082060789972099,
+              "peak": 0.09042200446128845
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.026193194038620252,
+              "peak": 0.08750045299530029
+            }
+          ]
+        }
+      ],
+      "paintMs": 1205,
+      "feedbackMs": 1,
+      "title": "Pink.wav",
+      "importDetails": "282 Hann windows · 8192 samples at 24000 Hz · up to 20 peaks per frame · channel powers summed.",
+      "status": "Plate model · 90% of sampled drive power in use · 98% of computed response retained.",
+      "audition": "Imported PCM",
+      "project": {
+        "bytes": 275163,
+        "entries": [
+          "Design.json",
+          "Building.glb",
+          "Blueprint.svg",
+          "Plan.dxf",
+          "Section-A.dxf",
+          "Section-B.dxf",
+          "Developed-Section.dxf",
+          "Columns.csv",
+          "Share-Plate.svg",
+          "Provenance.json",
+          "README.txt"
+        ],
+        "title": "The Returning Court",
+        "sourceKind": "Recording",
+        "groups": 7,
+        "glbBytes": 1107776,
+        "sha256": "c477d463958c6431d84f8be9a7c72bc5096a9342d193080076334ee0c3cffb7a"
+      },
+      "violations": []
+    },
+    {
+      "id": "wav-native",
+      "source": "Court.wav",
+      "sourceSha256": "2cef3cb48777795b1c5cb6ab12f88f3b99b136fda4564bb158470f780e3c5bef",
+      "mode": "native",
+      "errors": [],
+      "requests": [
+        "/live/"
+      ],
+      "external": [],
+      "waypoints": [
+        {
+          "station": "South Paired Gallery",
+          "room": "Entry Vestibule & South Gallery",
+          "position": 4.4,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.003237496742548756,
+              "peak": 0.009353348053991795
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.002598997002814553,
+              "peak": 0.007330630905926228
+            }
+          ]
+        },
+        {
+          "station": "North Bright Crossing",
+          "room": "North Split — Bright Court Gallery",
+          "position": 14.94,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.008305814817523887,
+              "peak": 0.02668527327477932
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.006175679760856955,
+              "peak": 0.01892026513814926
+            }
+          ]
+        },
+        {
+          "station": "West Lantern Reveal",
+          "room": "West Lantern Chamber",
+          "position": 19.78,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03265280523902776,
+              "peak": 0.0917627215385437
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.026862624263082703,
+              "peak": 0.08680836856365204
+            }
+          ]
+        }
+      ],
+      "paintMs": 1168,
+      "feedbackMs": 2,
+      "title": "Court.wav",
+      "importDetails": "282 Hann windows · 8192 samples at 24000 Hz · up to 20 peaks per frame · channel powers summed.",
+      "status": "Plate model · 96% of sampled drive power in use · 98% of computed response retained.",
+      "audition": "Imported PCM",
+      "pacing": {
+        "painted": 291,
+        "drawCalls": 3503,
+        "drawsPerFrame": 12.04,
+        "ms": 1800.1,
+        "fps": 161.66,
+        "p95ms": 6.2
+      },
+      "reversePosition": 5.84,
+      "still": {
+        "width": 1440,
+        "height": 900,
+        "bytes": 1832571
+      },
+      "project": {
+        "bytes": 282789,
+        "entries": [
+          "Design.json",
+          "Building.glb",
+          "Blueprint.svg",
+          "Plan.dxf",
+          "Section-A.dxf",
+          "Section-B.dxf",
+          "Developed-Section.dxf",
+          "Columns.csv",
+          "Share-Plate.svg",
+          "Provenance.json",
+          "README.txt"
+        ],
+        "title": "The Returning Court",
+        "sourceKind": "Recording",
+        "groups": 7,
+        "glbBytes": 1137704,
+        "sha256": "27e8d90ce53a8e19c1650849938a44bea620302d6fbd05823bb0d3d6d6472b52"
+      },
+      "violations": []
+    },
+    {
+      "id": "wav-webgl",
+      "source": "Court.wav",
+      "sourceSha256": "2cef3cb48777795b1c5cb6ab12f88f3b99b136fda4564bb158470f780e3c5bef",
+      "mode": "webgl",
+      "errors": [],
+      "requests": [
+        "/live/"
+      ],
+      "external": [],
+      "waypoints": [
+        {
+          "station": "South Paired Gallery",
+          "room": "Entry Vestibule & South Gallery",
+          "position": 4.42,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.002871340362735623,
+              "peak": 0.008533347398042679
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.0023492461887746575,
+              "peak": 0.006599882151931524
+            }
+          ]
+        },
+        {
+          "station": "North Bright Crossing",
+          "room": "North Split — Bright Court Gallery",
+          "position": 14.99,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.00788170492219803,
+              "peak": 0.024340447038412094
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.005728057764804079,
+              "peak": 0.017405467107892036
+            }
+          ]
+        },
+        {
+          "station": "West Lantern Reveal",
+          "room": "West Lantern Chamber",
+          "position": 19.73,
+          "processor": "AudioWorkletNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03655441002614868,
+              "peak": 0.10446725785732269
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03257587161313499,
+              "peak": 0.11666432023048401
+            }
+          ]
+        }
+      ],
+      "paintMs": 1611,
+      "feedbackMs": 1,
+      "title": "Court.wav",
+      "importDetails": "282 Hann windows · 8192 samples at 24000 Hz · up to 20 peaks per frame · channel powers summed.",
+      "status": "Plate model · 96% of sampled drive power in use · 98% of computed response retained.",
+      "audition": "Imported PCM",
+      "pacing": {
+        "painted": 292,
+        "drawCalls": 3221,
+        "drawsPerFrame": 11.03,
+        "ms": 1800.1,
+        "fps": 162.21,
+        "p95ms": 6.2
+      },
+      "reversePosition": 5.87,
+      "project": {
+        "bytes": 282789,
+        "entries": [
+          "Design.json",
+          "Building.glb",
+          "Blueprint.svg",
+          "Plan.dxf",
+          "Section-A.dxf",
+          "Section-B.dxf",
+          "Developed-Section.dxf",
+          "Columns.csv",
+          "Share-Plate.svg",
+          "Provenance.json",
+          "README.txt"
+        ],
+        "title": "The Returning Court",
+        "sourceKind": "Recording",
+        "groups": 7,
+        "glbBytes": 1137704,
+        "sha256": "82720ed5cb64c54b0b8cd3a95bccc155377e970dd5e0b24098d83900f09f2c52"
+      },
+      "violations": []
+    },
+    {
+      "id": "wav-file",
+      "source": "Court.wav",
+      "sourceSha256": "2cef3cb48777795b1c5cb6ab12f88f3b99b136fda4564bb158470f780e3c5bef",
+      "mode": "file",
+      "errors": [],
+      "requests": [],
+      "external": [],
+      "waypoints": [
+        {
+          "station": "South Paired Gallery",
+          "room": "Entry Vestibule & South Gallery",
+          "position": 4.39,
+          "processor": "ScriptProcessorNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.003285632562186949,
+              "peak": 0.011198447085916996
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.0025134425161725286,
+              "peak": 0.007492341101169586
+            }
+          ]
+        },
+        {
+          "station": "North Bright Crossing",
+          "room": "North Split — Bright Court Gallery",
+          "position": 14.95,
+          "processor": "ScriptProcessorNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.007806753012259085,
+              "peak": 0.032450318336486816
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.005834301650074142,
+              "peak": 0.020100923255085945
+            }
+          ]
+        },
+        {
+          "station": "West Lantern Reveal",
+          "room": "West Lantern Chamber",
+          "position": 19.75,
+          "processor": "ScriptProcessorNode",
+          "channels": [
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03620845751711198,
+              "peak": 0.13895240426063538
+            },
+            {
+              "samples": 4096,
+              "finite": true,
+              "rms": 0.03263721540078567,
+              "peak": 0.11590082943439484
+            }
+          ]
+        }
+      ],
+      "paintMs": 1539,
+      "feedbackMs": 2,
+      "title": "Court.wav",
+      "importDetails": "282 Hann windows · 8192 samples at 24000 Hz · up to 20 peaks per frame · channel powers summed.",
+      "status": "Plate model · 96% of sampled drive power in use · 98% of computed response retained.",
+      "audition": "Imported PCM",
+      "pacing": {
+        "painted": 290,
+        "drawCalls": 3477,
+        "drawsPerFrame": 11.99,
+        "ms": 1800.1,
+        "fps": 161.1,
+        "p95ms": 6.2
+      },
+      "reversePosition": 5.85,
+      "project": {
+        "bytes": 282789,
+        "entries": [
+          "Design.json",
+          "Building.glb",
+          "Blueprint.svg",
+          "Plan.dxf",
+          "Section-A.dxf",
+          "Section-B.dxf",
+          "Developed-Section.dxf",
+          "Columns.csv",
+          "Share-Plate.svg",
+          "Provenance.json",
+          "README.txt"
+        ],
+        "title": "The Returning Court",
+        "sourceKind": "Recording",
+        "groups": 7,
+        "glbBytes": 1137704,
+        "sha256": "5dd645a9b96144c10014660f85bfc62e19f442dfd783ba7647a1accf1508d956"
+      },
+      "violations": []
+    }
+  ]
+}

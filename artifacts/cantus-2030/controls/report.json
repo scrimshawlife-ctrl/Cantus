@@ -1,0 +1,216 @@
+{
+  "pages": [
+    {
+      "step": "hall",
+      "width": 390,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "sections",
+      "width": 390,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "view",
+      "width": 390,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "acoustics",
+      "width": 390,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "inspect",
+      "width": 390,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "creator",
+      "width": 390,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "library",
+      "width": 390,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "hall",
+      "width": 320,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "sections",
+      "width": 320,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "view",
+      "width": 320,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "acoustics",
+      "width": 320,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "inspect",
+      "width": 320,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "creator",
+      "width": 320,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "library",
+      "width": 320,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "hall",
+      "width": 768,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "sections",
+      "width": 768,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "view",
+      "width": 768,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "acoustics",
+      "width": 768,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "inspect",
+      "width": 768,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "creator",
+      "width": 768,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "library",
+      "width": 768,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "hall",
+      "width": 1440,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "sections",
+      "width": 1440,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "view",
+      "width": 1440,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "acoustics",
+      "width": 1440,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "inspect",
+      "width": 1440,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "creator",
+      "width": 1440,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    },
+    {
+      "step": "library",
+      "width": 1440,
+      "overflow": [],
+      "clipped": [],
+      "issues": []
+    }
+  ],
+  "errors": [],
+  "network": [],
+  "touch": [
+    {
+      "width": 390,
+      "displacement": 0.4396590463281822
+    },
+    {
+      "width": 320,
+      "displacement": 0.4621250000000105
+    },
+    {
+      "width": 768,
+      "displacement": 0.4306096720325645
+    }
+  ]
+}

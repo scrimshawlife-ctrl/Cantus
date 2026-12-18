@@ -1,0 +1,62 @@
+{
+  "method": "chrome.tabs.setZoom/getZoom",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "pages": [
+    {
+      "route": "/",
+      "sha256": "9ebfbfdbfdeaf2f4e91e949ceb8d02e9e54dcef630e98209b8b572dae2f50c89",
+      "requests": [
+        "/",
+        "/assets/cathedral.jpg"
+      ],
+      "externalRequests": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "brokenImages": [],
+      "zoom": 2,
+      "innerWidth": 720,
+      "innerHeight": 450,
+      "devicePixelRatio": 2,
+      "scrollWidth": 720,
+      "clientWidth": 720,
+      "overflow": false,
+      "images": 1,
+      "screenshot": "home-200.png"
+    },
+    {
+      "route": "/live/",
+      "sha256": "89a6d539bd5d43ceec71e4e52e5fab6b2cc60f8fe2fd847ade43a8fe36d22443",
+      "requests": [
+        "/live/"
+      ],
+      "externalRequests": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "brokenImages": [],
+      "zoom": 2,
+      "innerWidth": 720,
+      "innerHeight": 450,
+      "devicePixelRatio": 2,
+      "scrollWidth": 720,
+      "clientWidth": 720,
+      "overflow": false,
+      "images": 0,
+      "screenshot": "live-200.png"
+    }
+  ],
+  "passed": true,
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.0.0 Safari/537.36",
+  "baseline": {
+    "zoom": 1,
+    "innerWidth": 1440,
+    "innerHeight": 900,
+    "devicePixelRatio": 1,
+    "scrollWidth": 1440,
+    "clientWidth": 1440,
+    "overflow": false,
+    "images": 0
+  }
+}

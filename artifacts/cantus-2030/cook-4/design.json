@@ -1,0 +1,83 @@
+{
+  "scope": "Cantus brief, source checks only. See the rendered checks for interaction and accessibility.",
+  "surfaces": [
+    "web-page.mjs",
+    "layout.html",
+    "style.css",
+    "maker/designer.css",
+    "maker/experience.css",
+    "atlas/studio.css"
+  ],
+  "counts": {
+    "critical": 1,
+    "major": 5,
+    "minor": 1
+  },
+  "rules": [
+    [
+      "critical",
+      "Solid headline",
+      true
+    ],
+    [
+      "critical",
+      "Single primary action in hero",
+      true
+    ],
+    [
+      "critical",
+      "Steps avoid a three-column card grid",
+      true
+    ],
+    [
+      "critical",
+      "Dark creator matches shell",
+      false
+    ],
+    [
+      "major",
+      "Shared palette",
+      false
+    ],
+    [
+      "major",
+      "No pure white or black UI literals",
+      false
+    ],
+    [
+      "major",
+      "No blur reveal",
+      true
+    ],
+    [
+      "major",
+      "No backdrop blur",
+      false
+    ],
+    [
+      "major",
+      "No diffuse shadows",
+      false
+    ],
+    [
+      "major",
+      "Keyboard focus and touch",
+      false
+    ],
+    [
+      "minor",
+      "Tabular numerals",
+      true
+    ],
+    [
+      "minor",
+      "Container sizing",
+      false
+    ],
+    [
+      "minor",
+      "Reduced motion",
+      true
+    ]
+  ]
+}
