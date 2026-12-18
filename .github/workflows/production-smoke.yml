@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/production-smoke.yml'
       - 'live/tests/**'
+      - 'live/maker/world-view.mjs'
       - 'live/native-flow.mjs'
       - 'start_live.py'
       - 'package*.json'
@@ -19,6 +20,12 @@ on:
         description: Require the full walkthrough on Intel Macs, allowing Firefox software rendering
         type: boolean
         default: false
+      intel_image:
+        description: Intel Mac runner for Firefox and Safari
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-26-intel
 
 permissions:
   contents: read
@@ -41,12 +48,12 @@ jobs:
           - { browser: chrome, os: macos-15 }
           - { browser: firefox, os: ubuntu-26.04-arm }
           - { browser: firefox, os: windows-latest }
-          - { browser: firefox, os: macos-15-intel }
-          - { browser: firefox, os: macos-26-intel }
+          - browser: firefox
+            os: ${{ inputs.intel_image == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel' }}
           - { browser: safari, os: macos-15 }
           - { browser: safari, os: macos-26 }
-          - { browser: safari, os: macos-15-intel }
-          - { browser: safari, os: macos-26-intel }
+          - browser: safari
+            os: ${{ inputs.intel_image == 'macos-26-intel' && 'macos-26-intel' || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -57,11 +64,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - if: matrix.browser == 'safari'
-        run: |
-          sudo /usr/bin/safaridriver --enable
-          if [[ "$RUNNER_ARCH" == X64 ]]; then
-            open -g -a Safari
-          fi
+        run: sudo /usr/bin/safaridriver --enable
       - name: Check live navigation and saved downloads
         shell: bash
         env:
@@ -88,3 +91,11 @@ jobs:
           CANTUS_SOFTWARE_GL: 'true'
           CANTUS_EXPECT_REVISION: ${{ inputs.revision }}
         run: node live/tests/run-production.mjs firefox --library
+      - name: Check the candidate walkthrough on Intel Firefox
+        if: matrix.browser == 'firefox' && endsWith(matrix.os, '-intel')
+        env:
+          CANTUS_INTEL_MAC: 'true'
+          CANTUS_SOFTWARE_GL: 'true'
+        run: |
+          npm run build
+          node live/tests/run-production.mjs firefox --candidate
