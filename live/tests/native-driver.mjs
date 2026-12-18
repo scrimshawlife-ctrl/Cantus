@@ -123,6 +123,11 @@ export async function withBrowser(browser, folder, run, retryStart = true) {
                 ...(process.env.FIREFOX_BINARY ? { binary: process.env.FIREFOX_BINARY } : {}),
                 args: process.platform === 'win32' ? ['-headless'] : [],
                 prefs: {
+                    ...(process.env.CANTUS_SOFTWARE_GL === 'true' ? {
+                        'webgl.force-enabled': true,
+                        'webgl.allow-software': true,
+                        'webgl.disabled': false,
+                    } : {}),
                     'browser.download.folderList': 2,
                     'browser.download.dir': folder,
                     'browser.download.useDownloadDir': true,

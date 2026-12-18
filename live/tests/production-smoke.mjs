@@ -68,6 +68,15 @@ export async function production(browser, driver, folder, downloads, openOffline
     await home();
     console.log('Production homepage, Create, Back to homepage, Forward to Create passed');
     await openLive('#example');
+    console.log('Graphics', JSON.stringify(await execute(`
+        const gl = document.querySelector('#hall')?.getContext('webgl2');
+        if (!gl) return { webgl2: false };
+        const debug = gl.getExtension('WEBGL_debug_renderer_info');
+        return { webgl2: true, lost: gl.isContextLost(),
+            renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL || gl.RENDERER),
+            precision: [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map(s =>
+                gl.getShaderPrecisionFormat(s, gl.HIGH_FLOAT)?.precision ?? null) };
+    `)));
     const full = await execute('return !!document.querySelector("#aName")');
     if (process.env.CANTUS_REQUIRE_3D === 'true')
         assert.ok(full, 'Expected the 3D library on this runner');
@@ -75,6 +84,16 @@ export async function production(browser, driver, folder, downloads, openOffline
         await wait('document.querySelector("#world-experience:not([hidden])") && /BWV 846/.test(document.querySelector(".cx-source-title")?.textContent)', 'example');
         await click('.cx-home[data-cx=explore-buildings]');
         await wait('!document.querySelector("#world-experience:not([hidden])") && document.querySelector("#aName")', 'explore buildings');
+        await until(async () => execute(`
+            const gl = document.querySelector('#hall').getContext('webgl2');
+            if (!gl || gl.isContextLost()) return false;
+            const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+            if (!w || !h) return false;
+            const row = new Uint8Array(w * 4);
+            gl.readPixels(0, Math.floor(h / 2), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, row);
+            return new Set(new Uint32Array(row.buffer)).size > 8;
+        `), 'rendered WebGL 2 library pixels', 30000);
+        console.log('Verified rendered WebGL 2 library pixels');
     } else assert.match(await execute('return document.querySelector("#loading").innerText'), /WebGL 2/);
     console.log('Production example passed', full ? '3D and library' : 'WebGL 2 unavailable message');
     await navigate(site + '/');
