@@ -58,6 +58,25 @@ test('Landing page links each download with its checksum and loads nothing exter
     assert.match(files['404.html'].toString(), /<meta name="robots" content="noindex">/);
 });
 
+test('Both hosted footers provide studio links without changing the offline page', () => {
+    const files = webKit(release, extras);
+    for (const name of ['index.html', '404.html']) {
+        const footer = files[name].toString().match(/<footer>([\s\S]*?)<\/footer>/)?.[1];
+        assert.ok(footer?.includes('aria-label="Zero State"'));
+        assert.ok(footer.includes('href="https://zer0state.com/" aria-label="Zero State home">ZERØ STATE</a>'));
+        assert.ok(footer.includes('href="https://zer0state.com/work.html">Portfolio</a>'));
+        assert.ok(footer.includes('href="https://zer0state.com/#contact">Contact</a>'));
+    }
+    assert.deepEqual(files['download/Cantus-Live'], release);
+});
+
+test('Package and lockfile agree on the Cantus release', async () => {
+    const [pkg, lock] = await Promise.all(['package.json', 'package-lock.json'].map(async path =>
+        JSON.parse(await readFile(path, 'utf8'))));
+    assert.equal(lock.version, pkg.version);
+    assert.equal(lock.packages[''].version, pkg.version);
+});
+
 test('Headers forbid framing and name each download once', () => {
     const files = webKit(release, extras);
     assert.equal(files._headers.toString(), headers);

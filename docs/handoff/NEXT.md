@@ -1,4 +1,10 @@
-# Next work order
+# Cantus handoff
+
+Use the [release notes](../../CHANGELOG.md) for version changes and the [production smoke workflow](../production-smoke.md) to check a deployment. [Build 1f9f922](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/50236392189) passed all nine production browser jobs. The hostname-specific analytics exclusion was already applied. The [native compatibility run](https://github.com/scrimshawlife-ctrl/Cantus/actions/runs/50217798324) also passed on both Apple silicon runners.
+
+## Historical RC 11 work order
+
+The following notes preserve the original release investigation. Check the current results above before acting on older failures.
 
 Updated 17 December 2026, after **Architecture 2.0 RC 11** (`cantus/architecture/2`, PR #17 merged to `main` at `af40c6b`) and live site deployment to `cantus.zer0state.com`. Evidence: [RC 11 release handoff](RC11-RELEASE-HANDOFF.md), [capability matrix](../validation/Capability-Matrix.md), [native Mac run](../validation/Mac-native.md) and [hosted runs](../validation/Mac-native.md#hosted-ci-while-public).
 
@@ -8,13 +14,13 @@ Updated 17 December 2026, after **Architecture 2.0 RC 11** (`cantus/architecture
 - Added defensive `encodeCanvasBlob` (`toBlob` → `toDataURL` → pure-JS `fflate` `zlibSync` PNG fallback + diagnostic logging in `live/maker/canvas-encode.mjs`) wired into `score-pages.mjs` and `designer.mjs` to mitigate the Arm Safari 27.2 `canvas.toBlob` null issue (item 5 below still awaits verification on a real Arm macOS runner).
 - Verified locally: `npm test` (`230/230`), `python3 -m unittest` (`22/22`), `verify:audio`, `verify`, `verify:imports`, `verify:architecture`, `12/12` DXFs, `0` `axe-core` violations, `package:mac`, and `package:web`.
 
-## Needs the owner
+### Owner notes at RC 11
 
 1. The site has been live at `https://cantus.zer0state.com` since 17 December 2026 ([checks](../validation/Mac-native.md#deployed)). The zone's Web Analytics automatic setup injects its beacon into every page. The pages' content policy blocks it before it loads, so no analytics run, but each page logs one console error. To remove it, open **Web Analytics → Manage site** for zer0state.com, then **Advanced options → Add rule**, and disable it for the hostname `cantus.zer0state.com`. Do not add `Cache-Control: no-transform` instead: it also turns off Cloudflare's compression, which takes `/live/` from 1.19 MB to 3.89 MB on the wire.
 2. Secret scanning with push protection, private vulnerability reporting and Dependabot alerts were turned on for the public repository on 17 December 2026. Dependabot security updates, which open fix pull requests automatically, remain off; turn them on under **Settings → Code security** if wanted. Check the **Security** tab for alerts after the first full secret scan.
 3. The repository has been public under the MIT License since 17 December 2026, and hosted CI runs on public repositories without the billing limit that refused every job from pull request 2 onward. If the repository is ever made private again, fix billing under GitHub **Settings → Billing and plans** first.
 
-## Next for an agent once hosted CI runs
+### Hosted CI investigation at RC 11
 
 1. The first full CI run on `main` passed on Windows, Ubuntu and macOS 15, including the Linux room suite and Blender 5.3 on Ubuntu 24.04 and macOS 15. The native workflow's desktop jobs passed on Ubuntu 26.04 Arm and macOS 15 Intel. Its browser jobs all failed there. Pull request 10 fixed the test harness, and item 5 describes the failure that remains.
 2. Safari 27.2 on macOS 15 Intel now passes `--file-list` and `--drop`. Confirm the Arm jobs pass `node live/native-flow.mjs safari --file-list` and `--drop` with the Safari-only one-level PNG allowance in `live/tests/file-events.mjs`. Record the PNG hash prefix and changed-value count each job prints. If the step exceeds one gray level, the check fails and prints the step. Investigate before widening it.
