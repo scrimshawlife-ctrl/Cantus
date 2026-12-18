@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { until } from './native-driver.mjs';
-import { withBrowser } from './native-driver.mjs';
+import { pathToFileURL } from 'node:url';
+import { until, withBrowser } from './native-driver.mjs';
 import { launchOfflineBrowser } from './offline-browser.mjs';
 import { openPage } from './open-page.mjs';
 import { checkLibrary, production, productionChrome } from './production-smoke.mjs';
