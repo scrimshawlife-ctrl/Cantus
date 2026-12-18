@@ -1,17 +1,10 @@
-// Real-Time Three.js WebGL 2 Architectural World Renderer for Cantus (`cantus/architecture/2`).
-//
-// Features:
-// - Coherent linear-light pipeline: ACESFilmicToneMapping, SRGBColorSpace output,
-//   controlled exposure (~1.05 morning / ~1.12 overcast), zero fake bloom, zero camera-attached light.
-// - Strict world-space daylight & sky agreement from `model.site.sun` (ESE 102° / 32° default).
-// - Live-switchable lighting presets (`morning` | `overcast`), diagnostic clay mode (`plain_plaster`),
-//   quality tiers (`low` | `default` | `high`), architectural still mode (`pitch = 0`),
-//   and semantic element highlight overlays.
-// - Lean draw calls (merged by material bucket, ~8-10 draw calls total) for fast software & GPU rendering.
-// - Full `createWalker` binding, raycast screen picking via `meshGroups`, and leak-free `dispose()`.
-
+// WebGPU / WebGL 2 architectural view. Picking and export share canonical geometry.
+import { WebGPURenderer } from 'three/webgpu';
+import { createSurfaceFields } from './surface-fields.mjs';
+import { daylight, clerestoryVolume } from './daylight.mjs';
+import { lightPipeline, progressiveStill } from './studio-light.mjs';
 import * as T from 'three';
-import { graphicsContext } from '../webgl.mjs';
+import { graphicsContext, usableContext } from '../webgl.mjs';
 import { tessellateBuildingModel, resolveMaterialKey } from './craft.mjs';
 import { createMaterialLibrary } from './materials.mjs';
 import { createWalker, wrapAngle, clamp } from './walker.mjs';
@@ -48,9 +41,9 @@ export const LIGHTING_PRESETS = Object.freeze({
         sunIntensity: 2.85,
         hemiSkyColor: 0xb3d9d3,
         hemiGroundColor: 0xd5b48b,
-        hemiIntensity: 0.92,
+        hemiIntensity: 0.62,
         bounceColor: 0xf4e5cc,
-        bounceIntensity: 0.34,
+        bounceIntensity: 0.24,
         skyZenith: [0.21, 0.47, 0.52],
         skyHorizon: [0.97, 0.83, 0.64],
         skyGround: [0.68, 0.65, 0.59],
@@ -112,47 +105,6 @@ export function resolveModelSun(model) {
     const direction = computeSunVector(azimuthDeg, altitudeDeg);
     return { azimuthDeg, altitudeDeg, direction };
 }
-
-// --- Sky Dome Shader (Agrees strictly with DirectionalLight sun vector) ---
-
-const SKY_VERTEX_SHADER = `
-varying vec3 vWorldDir;
-void main() {
-    vWorldDir = normalize(position);
-    vec4 mvPos = viewMatrix * vec4(position + cameraPosition, 1.0);
-    gl_Position = projectionMatrix * mvPos;
-}
-`;
-
-const SKY_FRAGMENT_SHADER = `
-uniform vec3 uSunDir;
-uniform vec3 uZenithColor;
-uniform vec3 uHorizonColor;
-uniform vec3 uGroundColor;
-uniform vec3 uSunDiscColor;
-uniform float uSunDiscStrength;
-varying vec3 vWorldDir;
-
-void main() {
-    vec3 dir = normalize(vWorldDir);
-    float up = dir.y;
-    vec3 col;
-    if (up >= 0.0) {
-        float h = pow(clamp(up, 0.0, 1.0), 0.58);
-        col = mix(uHorizonColor, uZenithColor, h);
-        float sunCos = max(0.0, dot(dir, normalize(uSunDir)));
-        float halo = pow(sunCos, 16.0) * 0.22 * uSunDiscStrength;
-        float disc = smoothstep(0.9985, 0.9996, sunCos) * 1.65 * uSunDiscStrength;
-        col += uSunDiscColor * (halo + disc);
-    } else {
-        float g = smoothstep(0.0, 0.16, -up);
-        col = mix(uHorizonColor, uGroundColor, g);
-    }
-    gl_FragColor = vec4(col, 1.0);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-}
-`;
 
 // --- Bounds & Indirect Bounce Probe Helpers ---
 
@@ -222,43 +174,14 @@ export class WorldView {
         this.architecturalStillMode = Boolean(options.architecturalStillMode);
         this.reducedMotion = Boolean(options.reducedMotion);
 
-        // Initialize WebGL2 renderer if a canvas and usable WebGL2 context are available.
         this.renderer = null;
         this.rendererKind = 'headless';
-        let maxAnisotropy = 4;
-
-        if (this.canvas) {
-            const glOpts = {
-                alpha: false,
-                antialias: this.quality !== 'low',
-                powerPreference: 'high-performance',
-                preserveDrawingBuffer: Boolean(options.preserveDrawingBuffer),
-            };
-            const context = graphicsContext(this.canvas, glOpts);
-            if (context) {
-                const renderer = new T.WebGLRenderer({
-                    canvas: this.canvas,
-                    context,
-                    ...glOpts,
-                });
-                renderer.outputColorSpace = T.SRGBColorSpace;
-                renderer.toneMapping = T.ACESFilmicToneMapping;
-                renderer.toneMappingExposure = LIGHTING_PRESETS[this.lightingMode].exposure;
-                renderer.shadowMap.enabled = true;
-                renderer.shadowMap.type = T.PCFSoftShadowMap;
-                renderer.shadowMap.autoUpdate = true;
-                const qPreset = QUALITY_PRESETS[this.quality];
-                const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-                renderer.setPixelRatio(Math.min(dpr, qPreset.maxPixelRatio));
-                this.renderer = renderer;
-                this.rendererKind = 'webgl2';
-                maxAnisotropy = renderer.capabilities?.getMaxAnisotropy?.() || 4;
-            }
-        }
-
+        this._fields = createSurfaceFields();
+        this.overlay = 'none';
         this.materials = createMaterialLibrary({
             quality: this.quality,
-            maxAnisotropy,
+            maxAnisotropy: 8,
+            fields: this.canvas ? this._fields : null,
             useTextures: options.useTextures !== false,
         });
 
@@ -284,26 +207,10 @@ export class WorldView {
         this._sunInfo = { azimuthDeg: 102, altitudeDeg: 32, direction: computeSunVector(102, 32) };
         this._skyUniforms = {
             uSunDir: { value: new T.Vector3(...this._sunInfo.direction) },
-            uZenithColor: { value: new T.Color() },
-            uHorizonColor: { value: new T.Color() },
-            uGroundColor: { value: new T.Color() },
-            uSunDiscColor: { value: new T.Color() },
-            uSunDiscStrength: { value: 1.0 },
         };
-        this.skyMesh = new T.Mesh(
-            new T.SphereGeometry(260, 32, 16),
-            new T.ShaderMaterial({
-                uniforms: this._skyUniforms,
-                vertexShader: SKY_VERTEX_SHADER,
-                fragmentShader: SKY_FRAGMENT_SHADER,
-                side: T.BackSide,
-                depthWrite: false,
-                fog: false,
-            }),
-        );
-        this.skyMesh.name = 'cantus-sky-dome';
-        this.skyMesh.frustumCulled = false;
-        this.scene.add(this.skyMesh);
+        this.scene.environmentIntensity = 0.21;
+        this.sunVolume = new T.Group();
+        this.scene.add(this.sunVolume);
 
         // Horizon ground plane
         this.horizonGround = new T.Mesh(
@@ -324,6 +231,7 @@ export class WorldView {
         this.hemisphereLight = new T.HemisphereLight(0xb3d9d3, 0xd5b48b, 0.92);
         this.sunLight = new T.DirectionalLight(0xffe4bc, 2.85);
         this.sunLight.castShadow = true;
+        this.sunLight.shadow.autoUpdate = false;
         const smSize = this._resolveShadowMapSize(this.quality);
         this.sunLight.shadow.mapSize.set(smSize, smSize);
         this.sunLight.shadow.bias = -0.0005;
@@ -396,6 +304,161 @@ export class WorldView {
         if (options.model) {
             this.setModel(options.model, options);
         }
+
+        // A canvas cannot switch context types. Keep the event target and
+        // screenshots stable across adapter failures and device replacement.
+        this._display = this.canvas?.getContext('2d', { alpha: false });
+        this.ready = this._display ? this._initialize(!globalThis.navigator?.gpu || !!options.forceWebGL)
+            : Promise.resolve('headless');
+    }
+
+    async _initialize(forceWebGL) {
+        const canvas = document.createElement('canvas');
+        let renderer;
+        try {
+            const context = forceWebGL ? graphicsContext(canvas, { alpha: false, antialias: false }) : undefined;
+            if (forceWebGL && !context) throw Error('WebGL 2 unavailable');
+            renderer = new WebGPURenderer({ canvas, context, forceWebGL, alpha: false, powerPreference: 'high-performance' });
+            if (forceWebGL) {
+                await renderer.init();
+            } else {
+                // Some adapters stall without rejecting. A late success belongs
+                // to the detached canvas and must never replace the fallback.
+                let timer;
+                const pending = renderer.init();
+                try {
+                    const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(false), 2400); });
+                    if (!await Promise.race([pending.then(() => true), timeout])) {
+                        pending.then(() => renderer.dispose(), () => {});
+                        this.fallbackReason = 'WebGPU initialization timed out';
+                        return this._disposed ? 'disposed' : this._initialize(true);
+                    }
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+            if (this._disposed) {
+                renderer.dispose();
+                return 'disposed';
+            }
+            const native = renderer.backend.isWebGPUBackend;
+            if (!native && !usableContext(renderer.getContext())) throw Error('WebGL 2 shader precision unavailable');
+            this.renderer = renderer;
+            this.rendererKind = native ? 'webgpu' : 'webgl2';
+            const fail = (info) => queueMicrotask(() => this._failRenderer(renderer, info.message));
+            renderer.onDeviceLost = fail;
+            renderer.onError = fail;
+            renderer.toneMapping = T.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = LIGHTING_PRESETS[this.lightingMode].exposure;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = native ? T.PCFShadowMap : T.BasicShadowMap;
+            this.sunLight.shadow.needsUpdate = true;
+            if (!native) {
+                const gl = renderer.getContext();
+                const debug = gl.getExtension('WEBGL_debug_renderer_info');
+                this._software = !!debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+                if (this._software) {
+                    this.materials.setAnisotropy(1);
+                    for (const material of this.materials.getAll().values()) {
+                        material.bumpMap = material.roughnessMap = null;
+                        material.roughness = material.userData.baseRoughness;
+                        material.needsUpdate = true;
+                    }
+                }
+                const size = this._resolveShadowMapSize(this.quality);
+                this.sunLight.shadow.mapSize.set(size, size);
+            }
+            this.resize(this._width, this._height);
+            this.renderFrame();
+            if (this.renderer !== renderer && native) return this.ready;
+            return this.rendererKind;
+        } catch (error) {
+            if (this.renderer === renderer && renderer) this._releaseRenderer();
+            else if (renderer?.initialized) renderer.dispose();
+            if (!this._disposed && !forceWebGL) return this._initialize(true);
+            this.fallbackReason = error.message;
+            return this.rendererKind;
+        }
+    }
+
+    _releaseRenderer() {
+        this._pipeline?.dispose();
+        this._pipeline = null;
+        this._daylight?.dispose();
+        this._daylight = null;
+        this.scene.background = this.scene.environment = null;
+        this.renderer?.dispose();
+        this.renderer = null;
+        this.rendererKind = 'headless';
+    }
+
+    _failRenderer(renderer, reason) {
+        if (this._disposed || this.renderer !== renderer) return;
+        const retry = this.rendererKind === 'webgpu';
+        this.fallbackReason = reason;
+        this._releaseRenderer();
+        if (retry) this.ready = this._initialize(true);
+    }
+
+    _draw(now) {
+        const renderer = this.renderer;
+        if (!this._daylight) {
+            this._daylight = daylight(renderer, LIGHTING_PRESETS[this.lightingMode], this._sunInfo.direction);
+            this.scene.background = this._daylight.sky;
+            this.scene.environment = this._daylight.environment;
+        }
+        renderer.info.reset();
+        const dust = this.sunVolume.children[1];
+        if (dust) dust.position.y = this.reducedMotion ? 0 : 0.055 * Math.sin(now / 1900);
+        if (this.rendererKind === 'webgpu' && this.quality !== 'low') {
+            this._pipeline ??= lightPipeline(renderer, this.scene, this.camera);
+            this._pipeline.render();
+        } else renderer.render(this.scene, this.camera);
+        const image = renderer.domElement;
+        if (this.canvas.width !== image.width) this.canvas.width = image.width;
+        if (this.canvas.height !== image.height) this.canvas.height = image.height;
+        this._display.drawImage(image, 0, 0);
+    }
+
+    setOverlay(mode) {
+        if (!['none', 'radiance', 'chladni'].includes(mode)) throw Error('Unknown surface overlay');
+        this.overlay = mode;
+        this._fields.overlay(mode);
+    }
+
+    setPlayback(timeSec, rms, hz) {
+        this._playback = [timeSec, rms, hz];
+        if (!this._capturing) this._fields.playback(timeSec, rms, hz);
+    }
+
+    async studioStill() {
+        await this.ready;
+        const renderer = this.renderer;
+        if (!renderer || this._capturing || !this.model) throw Error('Studio Still requires an active view.');
+        const model = this.model;
+        const generation = this._daylight;
+        const style = () => [this.overlay, this.clayMode, this.quality, this._highlightState.elementId].join('/');
+        const initialStyle = style();
+        const { width, height } = renderer.domElement;
+        this._capturing = true;
+        try {
+            return await progressiveStill(renderer, this.scene, this.camera, () =>
+                initialStyle === style() && renderer === this.renderer && model === this.model && generation === this._daylight &&
+                width === renderer.domElement.width && height === renderer.domElement.height);
+        } finally {
+            this._capturing = false;
+            this._lastFrame = 0;
+            if (this._playback) this._fields.playback(...this._playback);
+            this.renderFrame();
+        }
+    }
+
+    _clearVolume() {
+        this.scene.remove(this.sunVolume);
+        for (const mesh of this.sunVolume.children) {
+            mesh.geometry.dispose();
+            mesh.material.dispose();
+        }
     }
 
     // --- Model Loading & Geometry Management ---
@@ -403,6 +466,8 @@ export class WorldView {
     setModel(model, options = {}) {
         if (this._disposed) return this;
         this.model = model || null;
+        this._clearVolume();
+        this._fields.source(model?.acoustics?.sourceDefault);
         this._clearBuildingMeshes();
         this._clearHighlights();
         this._clearBounceProbes();
@@ -427,6 +492,8 @@ export class WorldView {
         this.bounds = normalizeBounds(this.model, tess);
         this.shadowBounds = computeBuildingShadowBounds(this.model, this.bounds);
         this._sunInfo = resolveModelSun(this.model);
+        this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction);
+        this.scene.add(this.sunVolume);
 
         // Index meshGroups by material and by elementId for O(1)/fast picking and highlights
         const groups = Array.isArray(tess.meshGroups) ? tess.meshGroups : [];
@@ -509,9 +576,6 @@ export class WorldView {
             );
         }
 
-        if (this.renderer) {
-            this.renderer.shadowMap.needsUpdate = true;
-        }
         return this;
     }
 
@@ -530,6 +594,7 @@ export class WorldView {
     }
 
     _resolveShadowMapSize(quality) {
+        if (this._software) return 512;
         const target = QUALITY_PRESETS[quality]?.shadowMapSize ?? 2048;
         const maxTex = this.renderer?.capabilities?.maxTextureSize;
         if (Number.isFinite(maxTex) && maxTex > 0) {
@@ -599,19 +664,21 @@ export class WorldView {
         this.bounceLight.color.setHex(preset.bounceColor);
         this.bounceLight.intensity = preset.bounceIntensity;
 
-        this._skyUniforms.uZenithColor.value.setRGB(...preset.skyZenith);
-        this._skyUniforms.uHorizonColor.value.setRGB(...preset.skyHorizon);
-        this._skyUniforms.uGroundColor.value.setRGB(...preset.skyGround);
-        this._skyUniforms.uSunDiscColor.value.setRGB(...preset.sunDiscColor);
-        this._skyUniforms.uSunDiscStrength.value = preset.sunDiscStrength;
-
+        this.sunVolume.visible = this.lightingMode === 'morning';
+        const key = [this.lightingMode, ...this._sunInfo.direction].join('/');
+        if (this._skyKey !== key) {
+            this._skyKey = key;
+            this._daylight?.dispose();
+            this._daylight = null;
+            this.scene.environment = this.scene.background = null;
+        }
+        this.sunLight.shadow.needsUpdate = true;
         this.horizonGround.material.color.setHex(preset.horizonGroundColor);
         this.scene.fog = new T.FogExp2(preset.fogColor, preset.fogDensity);
 
         if (this.renderer) {
             this.renderer.toneMapping = T.ACESFilmicToneMapping;
             this.renderer.toneMappingExposure = preset.exposure;
-            this.renderer.shadowMap.needsUpdate = true;
         }
     }
 
@@ -636,6 +703,7 @@ export class WorldView {
         if (!LIGHTING_PRESETS[mode]) {
             throw Error(`Unsupported lighting mode "${mode}". Expected "morning" or "overcast".`);
         }
+        if (mode === this.lightingMode) return mode;
         this.lightingMode = mode;
         this._applyLightingPreset();
         return this.lightingMode;
@@ -649,21 +717,17 @@ export class WorldView {
         if (!QUALITY_PRESETS[quality]) {
             throw Error(`Unsupported quality tier "${quality}". Expected "low", "default", or "high".`);
         }
+        if (quality === this.quality) return quality;
         this.quality = quality;
         const preset = QUALITY_PRESETS[quality];
 
         const smSize = this._resolveShadowMapSize(quality);
         this.sunLight.shadow.mapSize.set(smSize, smSize);
-        if (this.sunLight.shadow.map) {
-            this.sunLight.shadow.map.dispose();
-            this.sunLight.shadow.map = null;
-        }
-        this.materials.setAnisotropy(preset.anisotropy);
+        this.materials.setAnisotropy(this._software ? 1 : preset.anisotropy);
 
         if (this.renderer) {
-            const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-            this.renderer.setPixelRatio(Math.min(dpr, preset.maxPixelRatio));
-            this.renderer.shadowMap.needsUpdate = true;
+            this.resize(this._width, this._height);
+            this.sunLight.shadow.needsUpdate = true;
         }
         if (this.model) {
             this._buildBounceProbes();
@@ -1059,12 +1123,14 @@ export class WorldView {
         if (this._disposed) return;
         const w = Math.max(1, Math.round(width ?? this.canvas?.clientWidth ?? 1280));
         const h = Math.max(1, Math.round(height ?? this.canvas?.clientHeight ?? 720));
+        this._width = w;
+        this._height = h;
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
         if (this.renderer) {
             const preset = QUALITY_PRESETS[this.quality];
             const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-            this.renderer.setPixelRatio(Math.min(dpr, preset.maxPixelRatio));
+            this.renderer.setPixelRatio(this._software ? Math.min(1, 576 / Math.max(w, h)) : Math.min(dpr, preset.maxPixelRatio));
             this.renderer.setSize(w, h, false);
         }
     }
@@ -1088,11 +1154,16 @@ export class WorldView {
     }
 
     renderFrame() {
-        if (this._disposed) return this.getMetrics();
+        if (this._disposed || this._capturing) return this.getMetrics();
         const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
         if (this.renderer) {
-            this.renderer.render(this.scene, this.camera);
-            this._metrics.drawCalls = this.renderer.info?.render?.calls ?? this._buildingMeshes.length;
+            try {
+                this._draw(t0);
+            } catch (error) {
+                this._failRenderer(this.renderer, error.message);
+                return this.getMetrics();
+            }
+            this._metrics.drawCalls = this.renderer.info?.render?.drawCalls ?? this._buildingMeshes.length;
             this._metrics.renderTriangles = this.renderer.info?.render?.triangles ?? this._buildingTriangles;
             // Keep `triangles` equal to canonical BuildingModel mesh count (matching Building.glb 1:1)
             this._metrics.triangles = this._buildingTriangles;
@@ -1102,7 +1173,9 @@ export class WorldView {
             this._metrics.triangles = this._buildingTriangles;
             this._metrics.renderTriangles = this._buildingTriangles;
         }
-        const dt = Math.max(0.01, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+        const elapsed = this._lastFrame && this._rafId !== null ? t0 - this._lastFrame : 0;
+        this._lastFrame = t0;
+        const dt = elapsed || Math.max(0.01, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
         this._metrics.frameMs = this._metrics.frameCount === 0 ? dt : this._metrics.frameMs * 0.85 + dt * 0.15;
         this._metrics.fps = Math.min(240, 1000 / Math.max(0.5, this._metrics.frameMs));
         this._metrics.frameCount++;
@@ -1111,12 +1184,13 @@ export class WorldView {
 
     start() {
         if (this._disposed || this._rafId !== null || typeof requestAnimationFrame === 'undefined') return;
+        this._lastFrame = 0;
         this._lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
         const loop = (now) => {
             if (this._disposed || this._rafId === null) return;
             const dt = Math.min(0.1, Math.max(0, (now - this._lastTickMs) / 1000));
             this._lastTickMs = now;
-            this.tick(dt);
+            this.tick(dt, this.readInput?.() ?? {});
             this.renderFrame();
             this._rafId = requestAnimationFrame(loop);
         };
@@ -1138,6 +1212,10 @@ export class WorldView {
             triangles: this._metrics.triangles,
             renderTriangles: this._metrics.renderTriangles,
             renderer: this.rendererKind,
+            fallbackReason: this.fallbackReason,
+            overlay: this.overlay,
+            gtao: !!this._pipeline && this.quality !== 'low',
+            ibl: !!this._daylight,
             shadowMapSize: this._resolveShadowMapSize(this.quality),
             quality: this.quality,
             lightingMode: this.lightingMode,
@@ -1170,8 +1248,7 @@ export class WorldView {
         this._clearHighlights();
         this._clearBounceProbes();
 
-        this.skyMesh.geometry?.dispose();
-        this.skyMesh.material?.dispose();
+        this._clearVolume();
         this.horizonGround.geometry?.dispose();
         this.horizonGround.material?.dispose();
         this.walkRing.geometry?.dispose();
@@ -1182,10 +1259,7 @@ export class WorldView {
             this.sunLight.shadow.map = null;
         }
         this.materials.dispose();
-        if (this.renderer) {
-            this.renderer.dispose();
-            this.renderer = null;
-        }
+        this._releaseRenderer();
         this.scene.clear();
         this.model = null;
         this.tess = null;
