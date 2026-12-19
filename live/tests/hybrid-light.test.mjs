@@ -173,3 +173,27 @@ test('CPU irradiance bake writes a uv1 lightmap without mutating source position
         view.dispose();
     }
 });
+
+test('lightPipeline normalizes array shaftTint into a TSL-compatible Vector3 uniform', async () => {
+    const T = await import('three');
+    const { lightPipeline } = await import('../maker/studio-light.mjs');
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera(50, 1, 0.1, 100);
+    const sun = new T.DirectionalLight(0xffffff, 1);
+    const pipe = lightPipeline({}, scene, camera, {
+        ssgi: false,
+        godrays: true,
+        light: sun,
+        quality: 'default',
+        shaftTint: [0.95, 0.82, 0.61],
+    });
+    try {
+        assert.equal(pipe.godrays, true);
+        assert.equal(pipe.shaftTint.value?.isVector3, true);
+        assert.ok(Math.abs(pipe.shaftTint.value.x - 0.95) < 1e-6);
+        assert.ok(Math.abs(pipe.shaftTint.value.y - 0.82) < 1e-6);
+        assert.ok(Math.abs(pipe.shaftTint.value.z - 0.61) < 1e-6);
+    } finally {
+        pipe.dispose();
+    }
+});

@@ -706,6 +706,14 @@ export class WorldView {
     _syncWaterBackend() {
         if (!this.model) return;
         this._rebuildWater();
+        if (this.rendererKind === 'webgpu' && this.renderer && !this._hybrid.gpu && this._buildingMeshes.length) {
+            const atlasSize = QUALITY_PRESETS[this.quality]?.lightmapSize ?? 512;
+            this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
+                bounds: this.shadowBounds || this.bounds,
+                quality: this.quality,
+                atlasSize,
+            });
+        }
     }
 
     _rebuildHybridLight() {
@@ -755,6 +763,10 @@ export class WorldView {
         this._hybrid.baked = true;
         this._bindHybridLightmaps();
         this._rebuildWater();
+        if (this._pipeline?.shaftTint?.value?.set && Array.isArray(this._hybrid.palette?.shaft)) {
+            const [r, g, b] = this._hybrid.palette.shaft;
+            this._pipeline.shaftTint.value.set(r, g, b);
+        }
         if (this.rendererKind === 'webgpu' && this.renderer) {
             this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
                 bounds: this.shadowBounds || this.bounds,

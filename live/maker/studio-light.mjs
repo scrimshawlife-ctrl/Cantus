@@ -1,4 +1,4 @@
-import { RenderPipeline } from 'three/webgpu';
+import { RenderPipeline, Vector3 } from 'three/webgpu';
 import { pass, vec4, uniform } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
@@ -12,6 +12,19 @@ function resolveOptions(studio) {
     return { studio: false, ssgi: false, godrays: false };
 }
 
+function toTintVector(value) {
+    if (value?.isVector3) return value.clone();
+    if (value?.isColor) return new Vector3(value.r, value.g, value.b);
+    if (Array.isArray(value) && value.length >= 3) {
+        return new Vector3(
+            Number.isFinite(value[0]) ? value[0] : 1,
+            Number.isFinite(value[1]) ? value[1] : 0.9,
+            Number.isFinite(value[2]) ? value[2] : 0.72,
+        );
+    }
+    return new Vector3(1, 0.9, 0.72);
+}
+
 // Reconstruct geometric normals from depth to keep one architectural pass.
 // Beauty stays in the pass HalfFloat target. SSGI and godrays run at reduced
 // resolution and are added only when the caller enables them.
@@ -22,7 +35,7 @@ export function lightPipeline(renderer, scene, camera, studio = false) {
     const beauty = geometry.getTextureNode();
     const depth = geometry.getTextureNode('depth');
     const spill = uniform(options.spill ?? 0.42);
-    const shaftTint = uniform(options.shaftTint ?? [1, 0.9, 0.72]);
+    const shaftTint = uniform(toTintVector(options.shaftTint));
     let effect, filter, gi, giFilter, rays;
     if (options.studio) {
         effect = ssgi(beauty, depth, null, camera);

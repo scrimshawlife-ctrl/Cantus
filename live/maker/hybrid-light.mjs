@@ -807,10 +807,13 @@ export function createGpuBakeSession(renderer, scene, meshes, options = {}) {
             lightProbeGridIrradiance(grid, position, normal));
         mapper.addObjects(meshes.filter((mesh) => mesh.geometry?.getAttribute('uv1')));
         mapper.texture.channel = 1;
+        const maxBounces = options.quality === 'high' ? 3 : 2;
+        const far = Math.max(40, (bounds?.radius || 20) * 3);
         return {
             grid,
             mapper,
             probeIndex: 0,
+            bouncePass: 1,
             samples: 0,
             done: false,
             failed: false,
@@ -823,20 +826,23 @@ export function createGpuBakeSession(renderer, scene, meshes, options = {}) {
                         grid.bake(renderer, scene, {
                             cubemapSize: 8,
                             near: 0.15,
-                            far: Math.max(40, (bounds?.radius || 20) * 3),
+                            far,
                             start: this.probeIndex,
                             count,
                             bounces: 0,
                         });
                         this.probeIndex += count;
-                        if (this.probeIndex >= total) {
-                            grid.bake(renderer, scene, {
-                                cubemapSize: 8,
-                                near: 0.15,
-                                far: Math.max(40, (bounds?.radius || 20) * 3),
-                                bounces: options.quality === 'high' ? 3 : 2,
-                            });
-                        }
+                        return this;
+                    }
+                    if (this.bouncePass <= maxBounces) {
+                        grid.bake(renderer, scene, {
+                            cubemapSize: 8,
+                            near: 0.15,
+                            far,
+                            pass: this.bouncePass,
+                            bounces: 0,
+                        });
+                        this.bouncePass += 1;
                         return this;
                     }
                     mapper.update(options.quality === 'high' ? 4 : 2);
