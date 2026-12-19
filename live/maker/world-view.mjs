@@ -8,6 +8,23 @@ import { graphicsContext, usableContext } from '../webgl.mjs';
 import { tessellateBuildingModel, resolveMaterialKey } from './craft.mjs';
 import { createMaterialLibrary } from './materials.mjs';
 import { createWalker, wrapAngle, clamp } from './walker.mjs';
+import {
+    inventoryBuild,
+    harmonicPalette,
+    resolveReflectingBasins,
+    packLightmapUVs,
+    bakeCpuIrradiance,
+    bakeCacheKey,
+    readBakeCache,
+    storeBake,
+    applyBakedLightmaps,
+    tintGlazing,
+    sunShadowProfile,
+    estimateShadowSlope,
+    fillScaleWhenBaked,
+    createGpuBakeSession,
+} from './hybrid-light.mjs';
+import { createWaterSurface } from './water-surface.mjs';
 
 export const QUALITY_PRESETS = Object.freeze({
     low: Object.freeze({
@@ -16,6 +33,9 @@ export const QUALITY_PRESETS = Object.freeze({
         maxPixelRatio: 1.0,
         anisotropy: 1,
         maxBounceLights: 0,
+        lightmapSize: 256,
+        ssgi: false,
+        godrays: false,
     }),
     default: Object.freeze({
         id: 'default',
@@ -23,6 +43,9 @@ export const QUALITY_PRESETS = Object.freeze({
         maxPixelRatio: 1.5,
         anisotropy: 4,
         maxBounceLights: 0,
+        lightmapSize: 512,
+        ssgi: true,
+        godrays: true,
     }),
     high: Object.freeze({
         id: 'high',
@@ -30,6 +53,9 @@ export const QUALITY_PRESETS = Object.freeze({
         maxPixelRatio: 2.0,
         anisotropy: 8,
         maxBounceLights: 0,
+        lightmapSize: 1024,
+        ssgi: true,
+        godrays: true,
     }),
 });
 
@@ -201,7 +227,19 @@ export class WorldView {
         this.highlightGroup.name = 'cantus-highlight';
         this.bounceGroup = new T.Group();
         this.bounceGroup.name = 'cantus-bounce-probes';
-        this.scene.add(this.buildingGroup, this.highlightGroup, this.bounceGroup);
+        this.waterGroup = new T.Group();
+        this.waterGroup.name = 'cantus-water';
+        this.scene.add(this.buildingGroup, this.highlightGroup, this.bounceGroup, this.waterGroup);
+        this._hybrid = {
+            baked: false,
+            inventory: null,
+            palette: null,
+            basins: [],
+            lightmap: null,
+            gpu: null,
+            water: null,
+            slope: 0.45,
+        };
 
         // Sky dome (sun vector synced strictly with directional light)
         this._sunInfo = { azimuthDeg: 102, altitudeDeg: 32, direction: computeSunVector(102, 32) };
@@ -367,11 +405,14 @@ export class WorldView {
                         material.roughness = material.userData.baseRoughness;
                         material.needsUpdate = true;
                     }
+                    this._bindHybridLightmaps();
+                    this._applyLightingPreset();
                 }
                 const size = this._resolveShadowMapSize(this.quality);
                 this.sunLight.shadow.mapSize.set(size, size);
             }
             this.resize(this._width, this._height);
+            this._syncWaterBackend();
             this.renderFrame();
             if (this.renderer !== renderer && native) return this.ready;
             return this.rendererKind;
@@ -387,6 +428,8 @@ export class WorldView {
     _releaseRenderer() {
         this._pipeline?.dispose();
         this._pipeline = null;
+        this._hybrid?.gpu?.dispose();
+        if (this._hybrid) this._hybrid.gpu = null;
         this._daylight?.dispose();
         this._daylight = null;
         this.scene.background = this.scene.environment = null;
@@ -417,8 +460,21 @@ export class WorldView {
         renderer.info.reset();
         const dust = this.sunVolume.children[1];
         if (dust) dust.position.y = this.reducedMotion ? 0 : 0.055 * Math.sin(now / 1900);
+        this._tickGpuBake();
+        if (this._pipeline?.spill) {
+            const level = this._fields.playbackLevel?.() ?? 0;
+            this._pipeline.spill.value = 0.28 + level * 0.55;
+        }
         if (this.rendererKind === 'webgpu' && this.quality !== 'low') {
-            this._pipeline ??= lightPipeline(renderer, this.scene, this.camera);
+            const preset = QUALITY_PRESETS[this.quality];
+            this._pipeline ??= lightPipeline(renderer, this.scene, this.camera, {
+                ssgi: Boolean(preset.ssgi),
+                godrays: Boolean(preset.godrays) && this.lightingMode === 'morning' && !this._appleCPU,
+                light: this.sunLight,
+                quality: this.quality,
+                shaftTint: this._hybrid.palette?.shaft || [1, 0.9, 0.72],
+                spill: 0.28 + (this._fields.playbackLevel?.() ?? 0) * 0.55,
+            });
             this._pipeline.render();
         } else renderer.render(this.scene, this.camera);
         const image = renderer.domElement;
@@ -483,6 +539,7 @@ export class WorldView {
             this.tess = null;
             this._metrics.triangles = 0;
             this._metrics.drawCalls = 0;
+            this._clearHybridLight();
             return this;
         }
 
@@ -499,7 +556,8 @@ export class WorldView {
         this.bounds = normalizeBounds(this.model, tess);
         this.shadowBounds = computeBuildingShadowBounds(this.model, this.bounds);
         this._sunInfo = resolveModelSun(this.model);
-        this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction);
+        this._hybrid.palette = harmonicPalette(this.model);
+        this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
         this.scene.add(this.sunVolume);
 
         // Index meshGroups by material and by elementId for O(1)/fast picking and highlights
@@ -554,6 +612,8 @@ export class WorldView {
         this._metrics.triangles = this._buildingTriangles;
         this._metrics.drawCalls = this._buildingMeshes.length;
 
+        this._rebuildHybridLight();
+
         // Position horizon ground slightly below lowest site datum
         this.horizonGround.position.set(
             this.bounds.center[0],
@@ -600,6 +660,122 @@ export class WorldView {
         this.bounceGroup.clear();
     }
 
+    _hexRgb(hex) {
+        return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
+    }
+
+    _clearHybridLight() {
+        this._hybrid.gpu?.dispose();
+        this._hybrid.gpu = null;
+        this._hybrid.water?.dispose();
+        this._hybrid.water = null;
+        this.waterGroup.clear();
+        this._hybrid.baked = false;
+        this._hybrid.basins = [];
+        this._hybrid.lightmap = null;
+        applyBakedLightmaps(this.materials, null, false);
+    }
+
+    _bindHybridLightmaps() {
+        // Software WebGL, including Intel Firefox's Apple Software Renderer,
+        // already spends the first-frame budget on geometry and shadows.
+        // Keep the bake cached, and leave those paths on the previous fill.
+        const active = Boolean(this._hybrid.baked && this._hybrid.lightmap?.texture && !this._software);
+        applyBakedLightmaps(
+            this.materials,
+            active ? this._hybrid.lightmap.texture : null,
+            active,
+        );
+        return active;
+    }
+
+    _rebuildWater() {
+        this._hybrid.water?.dispose();
+        this.waterGroup.clear();
+        const basins = this._appleCPU ? [] : this._hybrid.basins;
+        this._hybrid.water = createWaterSurface(basins, {
+            palette: this._hybrid.palette,
+            sun: this._sunInfo.direction,
+            sunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
+            webgpu: this.rendererKind === 'webgpu',
+            quality: this.quality,
+        });
+        this.waterGroup.add(this._hybrid.water.group);
+    }
+
+    _syncWaterBackend() {
+        if (!this.model) return;
+        this._rebuildWater();
+    }
+
+    _rebuildHybridLight() {
+        if (!this.model || this._buildingMeshes.length === 0) {
+            this._clearHybridLight();
+            return;
+        }
+        this._hybrid.gpu?.dispose();
+        this._hybrid.gpu = null;
+        this._hybrid.inventory = inventoryBuild(this.model);
+        this._hybrid.palette = harmonicPalette(this.model);
+        this._hybrid.basins = resolveReflectingBasins(this.model);
+        tintGlazing(this.materials, this._hybrid.palette, this._hybrid.inventory);
+        const atlasSize = QUALITY_PRESETS[this.quality]?.lightmapSize ?? 512;
+        const packed = packLightmapUVs(this._buildingMeshes, atlasSize);
+        const lighting = LIGHTING_PRESETS[this.lightingMode];
+        const key = bakeCacheKey(
+            this.model,
+            this.lightingMode,
+            this.quality,
+            this._sunInfo.direction,
+            this._hybrid.palette,
+        );
+        let baked = readBakeCache(key);
+        if (!baked) {
+            baked = bakeCpuIrradiance(this.model, {
+                lighting: {
+                    hemiSky: this._hexRgb(lighting.hemiSkyColor),
+                    hemiGround: this._hexRgb(lighting.hemiGroundColor),
+                    hemiIntensity: lighting.hemiIntensity,
+                    sunColor: this._hexRgb(lighting.sunColor),
+                    sunIntensity: lighting.sunIntensity,
+                    bounceColor: this._hexRgb(lighting.bounceColor),
+                    bounceIntensity: lighting.bounceIntensity,
+                },
+                sun: this._sunInfo.direction,
+                palette: this._hybrid.palette,
+                basins: this._hybrid.basins,
+                charts: packed.charts,
+                atlasSize,
+                glazed: this._hybrid.inventory.glazed,
+            });
+            baked.chartCount = packed.chartCount;
+            storeBake(key, baked);
+        }
+        this._hybrid.lightmap = baked;
+        this._hybrid.baked = true;
+        this._bindHybridLightmaps();
+        this._rebuildWater();
+        if (this.rendererKind === 'webgpu' && this.renderer) {
+            this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
+                bounds: this.shadowBounds || this.bounds,
+                quality: this.quality,
+                atlasSize,
+            });
+        }
+    }
+
+    _tickGpuBake() {
+        const gpu = this._hybrid.gpu;
+        if (!gpu || gpu.done || gpu.failed) return;
+        gpu.tick();
+        if (gpu.done && gpu.mapper?.texture) {
+            gpu.mapper.texture.channel = 1;
+            gpu.mapper.texture.colorSpace = T.LinearSRGBColorSpace;
+            this._hybrid.lightmap = { ...this._hybrid.lightmap, texture: gpu.mapper.texture };
+            this._bindHybridLightmaps();
+        }
+    }
+
     _resolveShadowMapSize(quality) {
         if (this._appleCPU) return 256;
         if (this._software) return 512;
@@ -641,10 +817,12 @@ export class WorldView {
         cam.far = sunDist + r * 1.6;
         cam.updateProjectionMatrix();
 
-        // Tuned bias & normalBias to eliminate grazing shadow-acne moiré while keeping seams sealed
-        this.sunLight.shadow.bias = -0.0005;
-        this.sunLight.shadow.normalBias = 0.045;
-        this.sunLight.shadow.radius = 2.0;
+        // Softer solar penumbra with slope-aware bias so grazing limestone stays sealed.
+        this._hybrid.slope = estimateShadowSlope(this._buildingMeshes, this._sunInfo.direction);
+        const shadow = sunShadowProfile(this.quality, this._hybrid.slope);
+        this.sunLight.shadow.bias = shadow.bias;
+        this.sunLight.shadow.normalBias = shadow.normalBias;
+        this.sunLight.shadow.radius = shadow.radius;
 
         // Opposing upward warm bounce directional light (illuminates -Y timber soffits & shaded reveals)
         this.bounceLight.position.set(
@@ -665,12 +843,14 @@ export class WorldView {
         this.sunLight.intensity = preset.sunIntensity;
         this.sunLight.castShadow = preset.castShadow;
 
+        const fill = fillScaleWhenBaked(this._hybrid.baked && !this._software);
         this.hemisphereLight.color.setHex(preset.hemiSkyColor);
         this.hemisphereLight.groundColor.setHex(preset.hemiGroundColor);
-        this.hemisphereLight.intensity = preset.hemiIntensity;
+        this.hemisphereLight.intensity = preset.hemiIntensity * fill.hemisphere;
 
         this.bounceLight.color.setHex(preset.bounceColor);
-        this.bounceLight.intensity = preset.bounceIntensity;
+        this.bounceLight.intensity = preset.bounceIntensity * fill.bounce;
+        this._hybrid.water?.setSun(this._sunInfo.direction, preset.sunColor);
 
         this.sunVolume.visible = !this._appleCPU && this.lightingMode === 'morning';
         const key = [this.lightingMode, ...this._sunInfo.direction].join('/');
@@ -713,7 +893,10 @@ export class WorldView {
         }
         if (mode === this.lightingMode) return mode;
         this.lightingMode = mode;
+        if (this.model) this._rebuildHybridLight();
         this._applyLightingPreset();
+        this._pipeline?.dispose();
+        this._pipeline = null;
         return this.lightingMode;
     }
 
@@ -739,7 +922,11 @@ export class WorldView {
         }
         if (this.model) {
             this._buildBounceProbes();
+            this._rebuildHybridLight();
+            this._updateSunAndShadowFrustum();
         }
+        this._pipeline?.dispose();
+        this._pipeline = null;
         return this.quality;
     }
 
@@ -1233,6 +1420,12 @@ export class WorldView {
             clayMode: this.clayMode,
             architecturalStillMode: this.architecturalStillMode,
             bounceLightCount: this.bounceGroup.children.length,
+            bakedGi: Boolean(this._hybrid.baked),
+            ssgi: Boolean(this._pipeline?.ssgi),
+            godrays: Boolean(this._pipeline?.godrays),
+            waterBasins: this._hybrid.basins.length,
+            lightmapCharts: this._hybrid.lightmap?.chartCount ?? 0,
+            gpuBake: this._hybrid.gpu ? (this._hybrid.gpu.failed ? 'failed' : this._hybrid.gpu.done ? 'ready' : 'baking') : 'off',
         };
     }
 
@@ -1258,6 +1451,7 @@ export class WorldView {
         this._clearBuildingMeshes();
         this._clearHighlights();
         this._clearBounceProbes();
+        this._clearHybridLight();
 
         this._clearVolume();
         this.horizonGround.geometry?.dispose();

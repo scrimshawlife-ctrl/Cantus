@@ -56,5 +56,8 @@ export function createSurfaceFields() {
             order.value = Number.isFinite(hz) ? Math.max(1, Math.min(9, Math.round(Math.sqrt(hz > 0 ? hz / 55 : 4)))) : 2;
             phase.value = Number.isFinite(seconds) ? Math.sin((seconds % 1) * Math.PI * 4) : 0;
         },
+        playbackLevel() {
+            return level.value;
+        },
     };
 }
