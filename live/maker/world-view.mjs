@@ -405,6 +405,8 @@ export class WorldView {
                         material.roughness = material.userData.baseRoughness;
                         material.needsUpdate = true;
                     }
+                    this._bindHybridLightmaps();
+                    this._applyLightingPreset();
                 }
                 const size = this._resolveShadowMapSize(this.quality);
                 this.sunLight.shadow.mapSize.set(size, size);
@@ -674,10 +676,24 @@ export class WorldView {
         applyBakedLightmaps(this.materials, null, false);
     }
 
+    _bindHybridLightmaps() {
+        // Software WebGL, including Intel Firefox's Apple Software Renderer,
+        // already spends the first-frame budget on geometry and shadows.
+        // Keep the bake cached, and leave those paths on the previous fill.
+        const active = Boolean(this._hybrid.baked && this._hybrid.lightmap?.texture && !this._software);
+        applyBakedLightmaps(
+            this.materials,
+            active ? this._hybrid.lightmap.texture : null,
+            active,
+        );
+        return active;
+    }
+
     _rebuildWater() {
         this._hybrid.water?.dispose();
         this.waterGroup.clear();
-        this._hybrid.water = createWaterSurface(this._hybrid.basins, {
+        const basins = this._appleCPU ? [] : this._hybrid.basins;
+        this._hybrid.water = createWaterSurface(basins, {
             palette: this._hybrid.palette,
             sun: this._sunInfo.direction,
             sunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
@@ -737,7 +753,7 @@ export class WorldView {
         }
         this._hybrid.lightmap = baked;
         this._hybrid.baked = true;
-        applyBakedLightmaps(this.materials, baked.texture, true);
+        this._bindHybridLightmaps();
         this._rebuildWater();
         if (this.rendererKind === 'webgpu' && this.renderer) {
             this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
@@ -755,7 +771,8 @@ export class WorldView {
         if (gpu.done && gpu.mapper?.texture) {
             gpu.mapper.texture.channel = 1;
             gpu.mapper.texture.colorSpace = T.LinearSRGBColorSpace;
-            applyBakedLightmaps(this.materials, gpu.mapper.texture, true);
+            this._hybrid.lightmap = { ...this._hybrid.lightmap, texture: gpu.mapper.texture };
+            this._bindHybridLightmaps();
         }
     }
 
@@ -826,7 +843,7 @@ export class WorldView {
         this.sunLight.intensity = preset.sunIntensity;
         this.sunLight.castShadow = preset.castShadow;
 
-        const fill = fillScaleWhenBaked(this._hybrid.baked);
+        const fill = fillScaleWhenBaked(this._hybrid.baked && !this._software);
         this.hemisphereLight.color.setHex(preset.hemiSkyColor);
         this.hemisphereLight.groundColor.setHex(preset.hemiGroundColor);
         this.hemisphereLight.intensity = preset.hemiIntensity * fill.hemisphere;
