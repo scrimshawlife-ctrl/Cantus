@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { headers, webKit, webRoot } from '../web-kit.mjs';
+import { MAX_BUNDLE_BYTES, headers, webKit, webRoot } from '../web-kit.mjs';
 
 const policy =
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'">';
@@ -92,12 +92,15 @@ test('Headers forbid framing and name each download once', () => {
     );
 });
 
-test('Web kit refuses the QA build and a document without the offline policy', () => {
+test('Web kit refuses the QA build, oversized bundles, and a document without the offline policy', () => {
     assert.throws(() => webKit(Buffer.from('<title>Cantus Live</title>'), extras), /offline content policy/);
     assert.throws(
         () => webKit(Buffer.from(policy + '<script>window.cantus={studio:a}</script>'), extras),
         /QA build/,
     );
+    const oversized = Buffer.concat([Buffer.from(policy), Buffer.alloc(MAX_BUNDLE_BYTES + 1, 0x20)]);
+    assert.throws(() => webKit(oversized, extras), /bundle budget/);
+    assert.equal(MAX_BUNDLE_BYTES, 6_000_000);
 });
 
 test('Worker configuration serves the web kit on the Cantus subdomain only', async () => {

@@ -12,6 +12,7 @@ import { landingPage, notFoundPage } from './web-page.mjs';
 // owner's recordings, project paths and reports.
 export const webRoot = 'dist/web';
 export const heroImage = 'docs/validation/entry.jpg';
+export const MAX_BUNDLE_BYTES = 6_000_000;
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -39,7 +40,10 @@ export const headers = [
 ].join('\n');
 
 export function checkRelease(document) {
-    const text = Buffer.from(document).toString('utf8');
+    const raw = Buffer.from(document);
+    if (raw.byteLength > MAX_BUNDLE_BYTES)
+        throw Error(`The offline document (${raw.byteLength} bytes) exceeds the ${MAX_BUNDLE_BYTES}-byte bundle budget`);
+    const text = raw.toString('utf8');
     if (!/<meta http-equiv="Content-Security-Policy" content="[^"]*connect-src 'none'/.test(text))
         throw Error('The hosted document must keep its offline content policy');
     if (/\bcantus=\{studio\b/.test(text))

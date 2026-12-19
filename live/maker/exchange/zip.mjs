@@ -1,0 +1,145 @@
+// @ts-check
+// Complete project ZIP package builder for cantus/architecture/2 revisions.
+
+import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
+import { SCHEMA_V2, createDesignRevision, defaultRecipe } from '../schema.mjs';
+import { ensureTessellation } from './shared.mjs';
+import { buildModelGLB } from './glb.mjs';
+import { buildModelDrawings, buildSharePlateSVG } from './svg.mjs';
+
+// ============================================================================
+// 4. COMPLETE PROJECT ZIP PACKAGE
+// ============================================================================
+
+export function stripTypedArraysForJson(model) {
+    if (!model || typeof model !== 'object') return model;
+    const copy = { ...model };
+    // Remove raw Float32Array geometry buffers from Design.json (exported verbatim in Building.glb)
+    delete copy.buffers;
+    delete copy.normals;
+    delete copy.uvs;
+    return copy;
+}
+
+/**
+ * Packages an immutable `cantus/architecture/2` revision into a complete
+ * downloadable ZIP archive containing:
+ *   Design.json, Building.glb, Blueprint.svg, Plan.dxf, Section-A.dxf,
+ *   Section-B.dxf, Developed-Section.dxf, Columns.csv, Share-Plate.svg,
+ *   Provenance.json, optional Plate.png / Plate.csv, and README.txt.
+ */
+export function buildModelExportPackage(revision, tess = null, options = {}) {
+    if (!revision || typeof revision !== 'object') {
+        throw Error('buildModelExportPackage requires a revision or { model, recipe, analysis } object.');
+    }
+
+    const rawModel = revision.model || (revision.schema === SCHEMA_V2 && revision.elements ? revision : null);
+    if (!rawModel) {
+        throw Error('buildModelExportPackage: missing BuildingModel in revision.');
+    }
+
+    const t = ensureTessellation(rawModel, tess);
+    const analysis = revision.analysis ?? options.analysis ?? null;
+    const recipe = revision.recipe ?? options.recipe ?? defaultRecipe(rawModel.proposalId || 'returning-court');
+    const plate = revision.plate ?? options.plate ?? null;
+    const pose = revision.pose ?? options.pose ?? null;
+
+    // Ensure Design.json is a valid, immutable cantus/architecture/2 revision that round-trips cleanly
+    const cleanModel = stripTypedArraysForJson(rawModel);
+    const canonicalRevision = createDesignRevision({
+        analysis,
+        recipe,
+        plate,
+        model: cleanModel,
+        parentRevisionId: revision.parentRevisionId ?? null,
+        requestId: revision.requestId ?? null,
+        pose,
+        provenance: revision.provenance ?? {
+            restoredFrom: null,
+            partial: false,
+            missing: [],
+            notes: [],
+        },
+    });
+
+    const glbBytes = buildModelGLB(rawModel, t, { revisionId: canonicalRevision.revisionId });
+    const drawings = buildModelDrawings(rawModel, t, analysis, {
+        ...options,
+        revisionId: canonicalRevision.revisionId,
+    });
+    const sharePlateSvg = buildSharePlateSVG(rawModel, analysis, recipe, {
+        ...(options.metrics || {}),
+        tess: t,
+    });
+
+    const provenanceJson = JSON.stringify(
+        {
+            schema: SCHEMA_V2,
+            revisionId: canonicalRevision.revisionId,
+            proposalId: recipe.proposalId,
+            rules: recipe.rules,
+            curatorOverrides: recipe.curatorOverrides || [],
+            sectionEdits: recipe.sectionEdits || [],
+            modelProvenance: rawModel.provenance || [],
+        },
+        null,
+        2,
+    );
+
+    const readmeTxt = [
+        `CANTUS ARCHITECTURAL PROJECT PACKAGE (${SCHEMA_V2})`,
+        `Title: ${rawModel.title || recipe.proposalId}`,
+        `Proposal: ${recipe.proposalId}`,
+        `Revision: ${canonicalRevision.revisionId}`,
+        '',
+        'FILES:',
+        '  Design.json            - Immutable cantus/architecture/2 project (reopen in Cantus)',
+        '  Building.glb           - Binary glTF 2.0 3D model in metres (+X East, +Y Up, -Z North)',
+        '  Blueprint.svg          - A2 architectural sheet (594 x 420 mm) with developed walk section',
+        '  Plan.dxf               - Full-size CAD floor plan in millimetres ($INSUNITS=4)',
+        '  Section-A.dxf          - Full-size CAD transverse section in millimetres',
+        '  Section-B.dxf          - Full-size CAD longitudinal section in millimetres',
+        '  Developed-Section.dxf  - Full-size CAD unfolded walk section in millimetres',
+        '  Columns.csv            - Structural support schedule in metres',
+        '  Share-Plate.svg        - Privacy-safe standalone architectural share plate',
+        '  Provenance.json        - Rule-to-element musical provenance audit trail',
+        '',
+        'DISCLAIMER:',
+        '  Conceptual architectural study only. Unsuitable for construction or structural engineering.',
+        '',
+    ].join('\r\n');
+
+    const files = {
+        'Design.json': strToU8(JSON.stringify(canonicalRevision, null, 2)),
+        'Building.glb': glbBytes,
+        'Blueprint.svg': strToU8(drawings.blueprintSvg),
+        'Plan.dxf': strToU8(drawings.planDxf),
+        'Section-A.dxf': strToU8(drawings.sectionADxf),
+        'Section-B.dxf': strToU8(drawings.sectionBDxf),
+        'Developed-Section.dxf': strToU8(drawings.developedSectionDxf),
+        'Columns.csv': strToU8(drawings.columnsCsv),
+        'Share-Plate.svg': strToU8(sharePlateSvg),
+        'Provenance.json': strToU8(provenanceJson),
+        'README.txt': strToU8(readmeTxt),
+    };
+
+    if (options.platePng instanceof Uint8Array) {
+        files['Plate.png'] = options.platePng;
+    }
+    if (typeof options.plateCsv === 'string') {
+        files['Plate.csv'] = strToU8(options.plateCsv);
+    }
+
+    const zipBytes = zipSync(files, { level: 6 });
+
+    return {
+        zipBytes,
+        files,
+        revision: canonicalRevision,
+        drawingsMeta: drawings.meta,
+        manifest: Object.entries(files).map(([name, bytes]) => ({
+            name,
+            bytes: bytes.byteLength,
+        })),
+    };
+}

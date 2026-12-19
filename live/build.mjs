@@ -126,4 +126,9 @@ const html = template
             '-->',
     );
 await writeFile(process.argv.includes('--qa') ? 'Cantus.qa.html' : 'Cantus Live.html', html);
-console.log('Built offline Cantus · ' + Buffer.byteLength(html) + ' bytes');
+const outputBytes = Buffer.byteLength(html);
+console.log('Built offline Cantus · ' + outputBytes + ' bytes');
+const MAX_BUNDLE_BYTES = 6_000_000;
+if (!process.argv.includes('--qa') && outputBytes > MAX_BUNDLE_BYTES) {
+    throw Error(`Offline bundle Cantus Live.html (${outputBytes} bytes) exceeds ${MAX_BUNDLE_BYTES}-byte CI budget.`);
+}

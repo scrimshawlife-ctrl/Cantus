@@ -1,0 +1,385 @@
+// @ts-check
+// Experience state machine, keyboard command dispatcher, and provenance/error banners.
+
+import {
+    BOOLEAN_RULE_KEYS,
+    SCALAR_RULE_KEYS,
+    normalizeProposalId,
+} from '../schema.mjs';
+import {
+    EXPERIENCE_MODES,
+    LIGHTING_MODES,
+    DIAGNOSTIC_MODES,
+    QUALITY_PRESETS,
+    EYE_HEIGHT_PRESETS,
+    ACOUSTIC_SOURCES,
+    PROPOSAL_CATALOG,
+    MISSING_ITEM_LABELS,
+    clamp,
+    shortRevisionId,
+    defaultEntrancePose,
+    findRoomAtPoint,
+} from './shared.mjs';
+
+export function createExperienceState(initial = {}) {
+    const model = initial.model ?? null;
+    const analysis = initial.analysis ?? null;
+    const entrance = defaultEntrancePose(model);
+    const pose = initial.pose ? { ...entrance, ...initial.pose } : entrance;
+    const room = findRoomAtPoint(model, pose.x, pose.z) || model?.rooms?.[0] || null;
+    const revisionId = initial.revisionId || model?.revisionId || '';
+
+    return {
+        entryVisible: initial.entryVisible ?? true,
+        activeWorkspace: initial.activeWorkspace ?? 'entry',
+        sourceTitle: initial.sourceTitle ?? 'Bach · BWV 846',
+        revisionId,
+        shortRevisionId: shortRevisionId(revisionId),
+        proposalId: normalizeProposalId(initial.proposalId || model?.proposalId || 'returning-court'),
+        visitMode: initial.visitMode ?? 'free-walk',
+        quietView: Boolean(initial.quietView ?? false),
+        currentRoomId: room?.id ?? null,
+        currentRoomName: room?.name ?? 'Approach Forecourt',
+        currentBeat: room?.beat ?? '01-entry',
+        pose,
+        poseHistory: [],
+        pinnedCamera: null,
+        walkTarget: null,
+        selectedEntity: null,
+        selectedSectionId: analysis?.sections?.[0]?.id ?? null,
+        highlightedFamily: null,
+        activeDrawer: initial.activeDrawer ?? null,
+        technicalExpanded: false,
+        playback: {
+            playing: false, // NEVER autoplay
+            autoplay: false,
+            timeSec: 0,
+            durationSec: Number(analysis?.source?.duration) || 0,
+            source: 'bwv-846',
+            authorizedLocalName: null,
+        },
+        view: {
+            lighting: 'morning-sun',
+            diagnostic: initial.materialMode === 'plain-plaster' ? 'plain-plaster' : 'architectural',
+            quality: 'default',
+            eyeHeight: 1.6,
+            levelVerticals: true,
+            reducedMotion: Boolean(initial.reducedMotion ?? false),
+        },
+        acoustics: {
+            dryWet: 'room',
+            levelMatched: true,
+            poseSlot: 'A',
+            poseA: null,
+            poseB: null,
+            returnCutSealed: false,
+            metrics: initial.acousticMetrics ?? null,
+        },
+        ruleComparison: {
+            ruleKey: null,
+            delta: null,
+        },
+        banner: initial.banner ?? null,
+        retainedProject: initial.project ?? null,
+        canResume: Boolean(initial.canResume ?? false),
+        hasReviewableScore: Boolean(initial.hasReviewableScore ?? false),
+    };
+}
+
+export function reduceExperienceState(state, action, context = {}) {
+    const model = context.model ?? null;
+    switch (action.type) {
+        case 'ENTER_EXPERIENCE':
+            return {
+                ...state,
+                entryVisible: false,
+                activeWorkspace: action.workspace ?? 'explore',
+                quietView: false,
+            };
+        case 'SHOW_ENTRY':
+            return {
+                ...state,
+                entryVisible: true,
+                activeWorkspace: 'entry',
+                quietView: false,
+            };
+        case 'SET_VISIT_MODE': {
+            const valid = EXPERIENCE_MODES.some((m) => m.id === action.mode);
+            if (!valid) return state;
+            return {
+                ...state,
+                visitMode: action.mode,
+                activeDrawer: action.mode === 'inspect' ? 'inspect' : state.activeDrawer,
+            };
+        }
+        case 'TOGGLE_QUIET_VIEW': {
+            const nextQuiet = action.value !== undefined ? Boolean(action.value) : !state.quietView;
+            return {
+                ...state,
+                quietView: nextQuiet,
+                activeDrawer: nextQuiet ? null : state.activeDrawer,
+            };
+        }
+        case 'SET_DRAWER':
+            return {
+                ...state,
+                quietView: false,
+                activeDrawer:
+                    action.toggle && state.activeDrawer === action.drawer
+                        ? null
+                        : (action.drawer ?? null),
+            };
+        case 'CLOSE_DRAWER':
+            return { ...state, activeDrawer: null };
+        case 'SET_TECHNICAL_EXPANDED':
+            return { ...state, technicalExpanded: Boolean(action.expanded) };
+        case 'SET_PROPOSAL': {
+            const pid = normalizeProposalId(action.proposalId);
+            return {
+                ...state,
+                proposalId: pid,
+                entryVisible: false,
+                activeWorkspace: 'explore',
+                selectedEntity: null,
+                highlightedFamily: null,
+                poseHistory: [],
+                pinnedCamera: null,
+                acoustics: { ...state.acoustics, poseA:null, poseB:null, poseSlot:'A' },
+                ruleComparison: { ruleKey: null, delta: null },
+            };
+        }
+        case 'SYNC_PROJECT': {
+            const nextModel = action.model ?? model;
+            const rev = action.revisionId || nextModel?.revisionId || state.revisionId;
+            const nextPose = action.pose ?? state.pose;
+            const room = findRoomAtPoint(nextModel, nextPose.x, nextPose.z) || nextModel?.rooms?.[0] || null;
+            return {
+                ...state,
+                selectedSectionId: action.analysis?.sections?.some(s=>s.id===state.selectedSectionId)
+                    ? state.selectedSectionId : action.analysis?.sections?.[0]?.id ?? null,
+                sourceTitle: action.sourceTitle ?? state.sourceTitle,
+                revisionId: rev,
+                shortRevisionId: shortRevisionId(rev),
+                proposalId: normalizeProposalId(action.proposalId || nextModel?.proposalId || state.proposalId),
+                currentRoomId: room?.id ?? state.currentRoomId,
+                currentRoomName: room?.name ?? state.currentRoomName,
+                currentBeat: room?.beat ?? state.currentBeat,
+                pose: nextPose,
+                retainedProject: action.project ?? state.retainedProject,
+                canResume: Boolean(action.project ?? state.retainedProject),
+                playback: {
+                    ...state.playback,
+                    durationSec: Number(action.analysis?.source?.duration) || state.playback.durationSec,
+                },
+                banner: action.provenance?.partial
+                    ? formatProvenanceBanner(action.provenance)
+                    : state.banner,
+            };
+        }
+        case 'SET_POSE':
+        case 'MOVE_POSE': {
+            const nextPose = { ...state.pose, ...action.pose };
+            const recordHistory =
+                action.type === 'SET_POSE'
+                    ? Boolean(action.recordHistory)
+                    : action.recordHistory !== false;
+            const history = !recordHistory
+                ? state.poseHistory
+                : [...state.poseHistory.slice(-24), { ...state.pose }];
+            const room = findRoomAtPoint(model, nextPose.x, nextPose.z, nextPose.y);
+            return {
+                ...state,
+                pose: nextPose,
+                poseHistory: history,
+                walkTarget: action.clearTarget ? null : state.walkTarget,
+                currentRoomId: room?.id ?? state.currentRoomId,
+                currentRoomName: room?.name ?? state.currentRoomName,
+                currentBeat: room?.beat ?? state.currentBeat,
+            };
+        }
+        case 'UNDO_MOVE': {
+            if (!state.poseHistory.length) return state;
+            const prev = state.poseHistory[state.poseHistory.length - 1];
+            const room = findRoomAtPoint(model, prev.x, prev.z);
+            return {
+                ...state,
+                pose: prev,
+                poseHistory: state.poseHistory.slice(0, -1),
+                walkTarget: null,
+                currentRoomId: room?.id ?? state.currentRoomId,
+                currentRoomName: room?.name ?? state.currentRoomName,
+                currentBeat: room?.beat ?? state.currentBeat,
+            };
+        }
+        case 'RETURN_TO_ENTRANCE': {
+            const entrance = defaultEntrancePose(model);
+            const room = findRoomAtPoint(model, entrance.x, entrance.z) || model?.rooms?.[0] || null;
+            return {
+                ...state,
+                poseHistory: [...state.poseHistory.slice(-24), { ...state.pose }],
+                pose: entrance,
+                walkTarget: null,
+                currentRoomId: room?.id ?? state.currentRoomId,
+                currentRoomName: room?.name ?? 'Approach Forecourt',
+                currentBeat: room?.beat ?? '01-entry',
+            };
+        }
+        case 'PIN_CAMERA':
+            return {
+                ...state,
+                pinnedCamera: action.clear ? null : { ...state.pose, roomName: state.currentRoomName },
+            };
+        case 'SET_WALK_TARGET':
+            return {
+                ...state,
+                walkTarget: action.target ? { x: action.target.x, z: action.target.z } : null,
+            };
+        case 'SELECT_ENTITY': {
+            const rawSel =
+                action.selection !== undefined
+                    ? action.selection
+                    : action.entityId
+                      ? { kind: action.kind ?? null, id: action.entityId }
+                      : action.id
+                        ? { kind: action.kind ?? null, id: action.id }
+                        : null;
+            const selection = typeof rawSel === 'string' ? { kind: null, id: rawSel } : rawSel;
+            return {
+                ...state,
+                selectedEntity: selection,
+                highlightedFamily: null,
+                activeDrawer: selection ? 'inspect' : state.activeDrawer,
+                quietView: false,
+            };
+        }
+        case 'HIGHLIGHT_EARLIER_FAMILY':
+            return {
+                ...state,
+                highlightedFamily: action.family ?? null,
+            };
+        case 'SELECT_SECTION':
+            return {
+                ...state,
+                selectedSectionId: action.sectionId ?? null,
+            };
+        case 'SET_RULE_COMPARISON':
+            return {
+                ...state,
+                ruleComparison: {
+                    ruleKey: action.ruleKey ?? null,
+                    delta: action.delta ?? null,
+                },
+            };
+        case 'SET_VIEW': {
+            const nextView = { ...state.view, ...action.patch };
+            if (!LIGHTING_MODES.some((m) => m.id === nextView.lighting)) nextView.lighting = state.view.lighting;
+            if (!DIAGNOSTIC_MODES.some((m) => m.id === nextView.diagnostic)) nextView.diagnostic = state.view.diagnostic;
+            if (!QUALITY_PRESETS.some((q) => q.id === nextView.quality)) nextView.quality = state.view.quality;
+            return { ...state, view: nextView };
+        }
+        case 'SET_PLAYBACK': {
+            const patch = { ...action.patch };
+            // Enforce never-autoplay invariant
+            patch.autoplay = false;
+            return {
+                ...state,
+                playback: {
+                    ...state.playback,
+                    ...patch,
+                    timeSec: clamp(
+                        Number.isFinite(patch.timeSec) ? patch.timeSec : state.playback.timeSec,
+                        0,
+                        Math.max(0, Number.isFinite(patch.durationSec) ? patch.durationSec : state.playback.durationSec),
+                    ),
+                },
+            };
+        }
+        case 'SET_ACOUSTICS': {
+            const nextAc = { ...state.acoustics, ...action.patch };
+            if (action.capturePose === 'A') nextAc.poseA = { ...state.pose, roomName: state.currentRoomName };
+            if (action.capturePose === 'B') nextAc.poseB = { ...state.pose, roomName: state.currentRoomName };
+            return { ...state, acoustics: nextAc };
+        }
+        case 'REPORT_SAFE_ERROR':
+            // Never discard retainedProject or current pose/model on cancel or corrupt input!
+            return {
+                ...state,
+                banner: formatErrorBanner(action.error, {
+                    cancelled: Boolean(action.cancelled),
+                    retained: Boolean(state.retainedProject || state.revisionId),
+                }),
+            };
+        case 'SHOW_BANNER':
+            return { ...state, banner: action.banner ?? null };
+        case 'DISMISS_BANNER':
+            return { ...state, banner: null };
+        default:
+            return state;
+    }
+}
+
+export function handleKeyCommand(state, key, opts = {}) {
+    if (opts.inTextInput) return { state, command: null, handled: false };
+    if (key === 'h' || key === 'H') {
+        const next = reduceExperienceState(state, { type: 'TOGGLE_QUIET_VIEW' });
+        return { state: next, command: { type: 'quiet-view', enabled: next.quietView }, handled: true };
+    }
+    if (key === 'Escape') {
+        if (state.quietView) {
+            const next = reduceExperienceState(state, { type: 'TOGGLE_QUIET_VIEW', value: false });
+            return { state: next, command: { type: 'quiet-view', enabled: false }, handled: true };
+        }
+        if (state.activeDrawer) {
+            const next = reduceExperienceState(state, { type: 'CLOSE_DRAWER' });
+            return { state: next, command: { type: 'close-drawer' }, handled: true };
+        }
+        if (state.selectedEntity) {
+            const next = reduceExperienceState(state, { type: 'SELECT_ENTITY', selection: null });
+            return { state: next, command: { type: 'clear-selection' }, handled: true };
+        }
+        return { state, command: null, handled: false };
+    }
+    if (/^[1-6]$/.test(key)) {
+        const beatIndex = Number(key) - 1;
+        return { state, command: { type: 'jump-beat', beatIndex }, handled: true };
+    }
+    return { state, command: null, handled: false };
+}
+
+// ============================================================================
+// SAFE PARTIAL-RESTORE & ERROR BANNERS
+// ============================================================================
+
+export function formatProvenanceBanner(provenance) {
+    if (!provenance || !provenance.partial) return null;
+    const missing = Array.isArray(provenance.missing) ? provenance.missing : [];
+    const missingDescriptions = missing.map((key) => ({
+        key,
+        text: MISSING_ITEM_LABELS[key] || `${key} (not present in saved file; not fabricated)`,
+    }));
+    const sourceLabel = provenance.restoredFrom || 'previous format';
+    const note = Array.isArray(provenance.notes) && provenance.notes.length
+        ? provenance.notes[0]
+        : `Restored available settings from ${sourceLabel}. Missing items were not fabricated.`;
+    return {
+        kind: 'partial-restore',
+        title: `Partial restore from ${sourceLabel}`,
+        message: note,
+        missing: missingDescriptions,
+        dismissed: false,
+    };
+}
+
+export function formatErrorBanner(error, { cancelled = false, retained = true } = {}) {
+    const raw = typeof error === 'string' ? error : error?.message || 'Could not open that file.';
+    const prefix = retained ? 'Previous project retained. ' : '';
+    return {
+        kind: cancelled ? 'info' : 'error',
+        title: cancelled ? 'Import cancelled' : 'Could not load input',
+        message: cancelled
+            ? `${prefix}No changes were applied.`
+            : `${prefix}${raw}`,
+        missing: [],
+        dismissed: false,
+    };
+}
