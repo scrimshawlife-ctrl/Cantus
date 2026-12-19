@@ -779,6 +779,10 @@ export class WorldView {
     _tickGpuBake() {
         const gpu = this._hybrid.gpu;
         if (!gpu || gpu.done || gpu.failed) return;
+        // Let initial frames and audio startup settle before progressive GPU baking;
+        // on heavy frames (e.g. paravirtualized GPUs), bake at most every other frame.
+        if (this._metrics.frameCount < 3) return;
+        if (this._metrics.frameMs > 35 && this._metrics.frameCount % 2 === 1) return;
         gpu.tick();
         if (gpu.done && gpu.mapper?.texture) {
             gpu.mapper.texture.channel = 1;
