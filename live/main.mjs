@@ -26,6 +26,7 @@ import { createSpatialAudioController } from './maker/acoustics.mjs';
 import { optimizeAcousticParameters } from './maker/inverse-acoustics.mjs';
 import { buildModelExportPackage } from './maker/exchange.mjs';
 import { ExperienceShell, explainEntity } from './maker/experience.mjs';
+import { isPilotMode, mountPilotHarness } from './maker/pilot.mjs';
 import {
     classifyProjectInput,
     migrateProject,
@@ -1082,7 +1083,7 @@ function createWorldController() {
                     pause();
                     studio?.act('create').catch(err => shell.dispatch({type:'REPORT_SAFE_ERROR', error:err}));
                 },
-                onSaveProject: () => exportCurrentZip(true),
+                onSaveProject: (exportOpts) => exportCurrentZip(true, exportOpts),
                 onRendererInfo: () => {
                     const info = worldView.getMetrics();
                     if (info.renderer === 'headless') return 'Preparing the graphics device…';
@@ -1450,9 +1451,9 @@ function createWorldController() {
         }
     }
 
-    function exportCurrentZip(triggerDownload = true) {
+    function exportCurrentZip(triggerDownload = true, exportOpts = null) {
         if (!revision?.model) throw Error('No walkable building is loaded.');
-        const pkg = buildModelExportPackage(revision, tess);
+        const pkg = buildModelExportPackage(revision, tess, exportOpts || {});
         if (triggerDownload) {
             download(
                 new Blob([pkg.zipBytes], { type: 'application/zip' }),
@@ -1728,6 +1729,9 @@ async function init() {
         studio.activate();
         studio.frame(performance.now(), { running: false, tick: sim.tick }, sim.f);
         $('loading').hidden = true;
+    }
+    if (isPilotMode()) {
+        mountPilotHarness(document.body);
     }
     if (QA_BUILD) {
         window.cantus = {

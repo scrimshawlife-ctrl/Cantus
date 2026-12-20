@@ -159,6 +159,11 @@ export function renderHudHTML(state, stops = []) {
       <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Score</button>
       <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Light</button>
       <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Sound</button>
+      <details class="cx-export-menu"><summary>Export</summary><div class="cx-nav-actions">
+        <label class="cx-check-row"><input type="checkbox" data-cx-export="includeIfc" ${state.exportOpts?.includeIfc ? 'checked' : ''} /><span>Include IFC 4.3 (.ifc)</span></label>
+        <label class="cx-check-row"><input type="checkbox" data-cx-export="includeStudyModel" ${state.exportOpts?.includeStudyModel ? 'checked' : ''} /><span>Include Study Model (1:100 / 1:200)</span></label>
+        <label class="cx-tech-row"><span>Scale</span><select data-cx-export="studyModelScale" ${state.exportOpts?.includeStudyModel ? '' : 'disabled'}><option value="100" ${state.exportOpts?.studyModelScale === 200 ? '' : 'selected'}>1:100</option><option value="200" ${state.exportOpts?.studyModelScale === 200 ? 'selected' : ''}>1:200</option></select></label>
+      </div></details>
       <button type="button" class="cx-btn-ghost" data-cx="save-project">Save ZIP</button>
     </div>
   </nav>
@@ -294,6 +299,7 @@ export function renderViewLightingPanelHTML(state) {
     <div class="cx-chip-row">${eyeBtns}</div>
     <label class="cx-check-row"><input type="checkbox" data-cx-check="level-verticals" ${v.levelVerticals ? 'checked' : ''} /><span>Level Verticals</span></label>
     <label class="cx-check-row"><input type="checkbox" data-cx-check="reduced-motion" ${v.reducedMotion ? 'checked' : ''} /><span>Reduced Motion</span></label>
+    <label class="cx-check-row"><input type="checkbox" data-cx-check="aria-narration" ${v.ariaNarrationMuted ? '' : 'checked'} /><span>Room Narration (ARIA)</span></label>
   </fieldset>
 </aside>`;
 }
