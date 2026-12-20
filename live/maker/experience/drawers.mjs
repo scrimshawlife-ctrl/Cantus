@@ -59,10 +59,10 @@ export function renderNewcomerEntryHTML(state) {
     <article class="cx-entry-card cx-entry-primary" data-priority="top">
       <span class="cx-kicker">01 · Your Source</span>
       <h2>Create from sound</h2>
-      <p>Open a recording, MusicXML, printed score, or saved Cantus project. Files stay on this device.</p>
+      <p>Open a recording, MIDI, ABC, MusicXML, printed score, or saved Cantus project. Files stay on this device.</p>
       <div class="cx-entry-actions">
         <label class="cx-file-label" for="cx-entry-file">Choose score, audio, or project
-          <input id="cx-entry-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.musicxml,.mxl,.json,.zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg" data-cx-file="true" />
+          <input id="cx-entry-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.musicxml,.mxl,.mid,.midi,.abc,.json,.zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg" data-cx-file="true" />
         </label>
         ${reviewBtn}
         ${resumeBtn}
@@ -112,6 +112,11 @@ export function renderHudHTML(state, stops = []) {
             `<button type="button" class="cx-mode-btn" data-cx="mode:${m.id}" aria-pressed="${state.visitMode === m.id}">${escapeHtml(m.label)}</button>`,
     ).join('');
 
+    const clap = state.acoustics?.clapMetrics;
+    const clapSummary = clap
+        ? `Clap EDT ${Number.isFinite(clap.edtSec) ? clap.edtSec.toFixed(2) + ' s' : '—'} · T30 ${Number.isFinite(clap.t30Sec) ? clap.t30Sec.toFixed(2) + ' s' : '—'} · C80 ${Number.isFinite(clap.c80Db) ? clap.c80Db.toFixed(1) + ' dB' : '—'}`
+        : '';
+
     return `<div class="cx-hud" data-quiet-view="${state.quietView ? 'true' : 'false'}">
   <div class="cx-hud-top" role="region" aria-label="Architecture controls" ${state.quietView ? 'hidden' : ''}>
     <div class="cx-hud-meta">
@@ -139,6 +144,8 @@ export function renderHudHTML(state, stops = []) {
       <input type="range" data-cx-seek="true" aria-label="Score position in seconds" min="0" step="0.01" max="${state.playback.durationSec}" value="${state.playback.timeSec}">
       <span class="cx-time-readout">${formatTimeSec(state.playback.timeSec)} / ${formatTimeSec(state.playback.durationSec)}</span>
       <button type="button" class="cx-btn-ghost" data-cx="here" title="Seek the score to your nearest position on the route">Sync here</button>
+      <button type="button" class="cx-btn-ghost" data-cx="clap-here" title="Clap Here (C) · Measure local EDT, T30 & C80">Clap Here</button>
+      <span class="cx-clap-readout" data-cx-clap-readout role="status" ${clap ? '' : 'hidden'}>${escapeHtml(clapSummary)}</span>
     </div>
     <details class="cx-move-menu"><summary>Move</summary><div class="cx-nav-actions">
       <button type="button" class="cx-btn-ghost" data-cx="return-entrance">Return to entrance</button>
@@ -225,11 +232,21 @@ export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state
   </div>`
         : `<p class="cx-empty-note">Select any room, wall, pier, opening, or joint in the building or mini-plan to see why it is there.</p>`;
 
+    const ghostCompare = state?.ghostCompare || { mode: 'none', hasPrevious: false, previousRevisionId: null };
+    const compareStrip = `<div class="cx-compare-strip" role="group" aria-label="Single-viewport ghost comparison">
+  <span class="cx-compare-label">Ghost Trace Overlay</span>
+  <div class="cx-chip-row">
+    <button type="button" class="cx-chip" data-cx="ghost-compare:neutral" aria-pressed="${ghostCompare.mode === 'neutral'}">Compare vs. Neutral</button>
+    <button type="button" class="cx-chip" data-cx="ghost-compare:previous" aria-pressed="${ghostCompare.mode === 'previous'}" ${ghostCompare.hasPrevious ? '' : 'disabled'}>Compare Previous Revision</button>
+  </div>
+</div>`;
+
     return `<aside class="cx-drawer cx-inspector" aria-label="Inspect and Understand">
   <div class="cx-drawer-head">
     <h2>Inspect &amp; Understand</h2>
     <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
   </div>
+  ${compareStrip}
   <figure class="cx-register"><figcaption>Voices in section · Concept study</figcaption>${strataPlate}</figure>
   ${body}
   ${overridesList}

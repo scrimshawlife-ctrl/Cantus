@@ -251,11 +251,15 @@ export function sheet(model, views, r, c, plate, drive) {
                 ? 'Recording'
                 : drive.kind === 'MusicXML'
                   ? 'MusicXML'
-                  : drive.kind === 'Printed score'
-                    ? 'Printed score'
-                    : drive.kind === 'BWV 846'
-                      ? 'Bach · BWV 846'
-                      : 'Laboratory force';
+                  : drive.kind === 'MIDI'
+                    ? 'MIDI'
+                    : drive.kind === 'ABC'
+                      ? 'ABC'
+                      : drive.kind === 'Printed score'
+                        ? 'Printed score'
+                        : drive.kind === 'BWV 846'
+                          ? 'Bach · BWV 846'
+                          : 'Laboratory force';
     const bar = [1, 2, 5, 10, 20, 50, 100].filter((q) => q * mm < 76).at(-1) || 0.5;
     const body =
         path(

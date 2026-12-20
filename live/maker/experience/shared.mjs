@@ -159,6 +159,8 @@ export const MISSING_ITEM_LABELS = Object.freeze({
 export const KEYBOARD_SHORTCUTS = Object.freeze([
     { keys: 'W A S D', action: 'Walk forward, left, back, right' },
     { keys: 'Arrow Keys', action: 'Turn and look around' },
+    { keys: 'C', action: 'Clap at your current position (live EDT / T30 / C80)' },
+    { keys: 'B', action: 'Audition the musical excerpt for this bay' },
     { keys: 'H', action: 'Toggle Quiet View (hide all controls)' },
     { keys: 'Esc', action: 'Restore controls or close active drawer' },
     { keys: '1 – 6', action: 'Jump to spatial beats along the route' },
