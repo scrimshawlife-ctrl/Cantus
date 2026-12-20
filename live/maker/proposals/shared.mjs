@@ -972,3 +972,147 @@ export class ModelBuilder {
         };
     }
 }
+
+/**
+ * Emit a semantic reflecting water basin with recessed honed-limestone curbs,
+ * a `water-basin` element on the `water_basin` material, an acoustic floor face,
+ * and `water` rule provenance (`offSwitch: 'water'`).
+ *
+ * @param {ModelBuilder} mb
+ * @param {{
+ *   id?: string,
+ *   roomId: string,
+ *   cx: number,
+ *   cz: number,
+ *   dx: number,
+ *   dz: number,
+ *   yBase?: number,
+ *   waterTopY?: number,
+ *   curbHeight?: number,
+ *   curbThickness?: number,
+ *   waterMode?: string,
+ *   provenanceId?: string,
+ *   reason?: string,
+ * }} opts
+ */
+export function addReflectingBasin(mb, opts) {
+    const id = opts.id || 'el-reflecting-basin';
+    const roomId = opts.roomId;
+    const cx = round(opts.cx, 3);
+    const cz = round(opts.cz, 3);
+    const dx = round(Math.max(0.8, opts.dx), 3);
+    const dz = round(Math.max(0.8, opts.dz), 3);
+    const yBase = round(opts.yBase ?? -0.18, 3);
+    const waterTopY = round(opts.waterTopY ?? -0.04, 3);
+    const basinDepth = round(Math.max(0.06, waterTopY - yBase), 3);
+    const curbThickness = round(opts.curbThickness ?? 0.22, 3);
+    const curbTopY = round(waterTopY + (opts.curbHeight ?? 0.06), 3);
+    const curbDy = round(Math.max(0.08, curbTopY - yBase), 3);
+    const waterMode = opts.waterMode ?? 'auto';
+
+    const halfX = dx * 0.5;
+    const halfZ = dz * 0.5;
+    const outerX = round(dx + curbThickness * 2, 3);
+
+    // 4 recessed honed-limestone curbs framing the reflecting basin (non-colliding so paths stay unobstructed)
+    const curbN = mb.addBox({
+        id: `${id}-curb-n`,
+        roomId,
+        kind: 'sill',
+        material: 'limestone_honed',
+        cx,
+        y0: yBase,
+        cz: round(cz - halfZ - curbThickness * 0.5, 3),
+        dx: outerX,
+        dy: curbDy,
+        dz: curbThickness,
+        structuralRole: 'site',
+        acousticRole: 'none',
+        collision: false,
+    });
+    const curbS = mb.addBox({
+        id: `${id}-curb-s`,
+        roomId,
+        kind: 'sill',
+        material: 'limestone_honed',
+        cx,
+        y0: yBase,
+        cz: round(cz + halfZ + curbThickness * 0.5, 3),
+        dx: outerX,
+        dy: curbDy,
+        dz: curbThickness,
+        structuralRole: 'site',
+        acousticRole: 'none',
+        collision: false,
+    });
+    const curbW = mb.addBox({
+        id: `${id}-curb-w`,
+        roomId,
+        kind: 'sill',
+        material: 'limestone_honed',
+        cx: round(cx - halfX - curbThickness * 0.5, 3),
+        y0: yBase,
+        cz,
+        dx: curbThickness,
+        dy: curbDy,
+        dz,
+        structuralRole: 'site',
+        acousticRole: 'none',
+        collision: false,
+    });
+    const curbE = mb.addBox({
+        id: `${id}-curb-e`,
+        roomId,
+        kind: 'sill',
+        material: 'limestone_honed',
+        cx: round(cx + halfX + curbThickness * 0.5, 3),
+        y0: yBase,
+        cz,
+        dx: curbThickness,
+        dy: curbDy,
+        dz,
+        structuralRole: 'site',
+        acousticRole: 'none',
+        collision: false,
+    });
+
+    // Semantic water basin element (emits specular acoustic floor face via acousticRole: 'floor')
+    const basinId = mb.addBox({
+        id,
+        roomId,
+        kind: 'water-basin',
+        material: 'water_basin',
+        cx,
+        y0: yBase,
+        cz,
+        dx,
+        dy: basinDepth,
+        dz,
+        structuralRole: 'site',
+        acousticRole: 'floor',
+        collision: false,
+    });
+    const basinEl = mb.elements.find((e) => e.id === basinId);
+    if (basinEl) {
+        basinEl.basinDepth = basinDepth;
+    }
+
+    const curbIds = [curbN, curbS, curbW, curbE];
+    mb.addProvenance({
+        id: opts.provenanceId || `prov-${id}`,
+        rule: 'water',
+        offSwitch: 'water',
+        musicalFeature: 'rules.water',
+        elementIds: [basinId, ...curbIds],
+        parameter: 'waterBasin',
+        baselineValue: 'off',
+        computedValue: waterMode,
+        delta: round(dx * dz, 2),
+        confidence: 1,
+        reason:
+            opts.reason ||
+            `Reflecting water rule (${waterMode}) places a ${dx}x${dz} m still water basin framed by recessed honed-limestone curbs.`,
+    });
+
+    return { basinId, curbIds };
+}

@@ -113,7 +113,7 @@ export function createWaterSurface(basins, options = {}) {
         mesh.name = basin.id;
         mesh.position.set(
             (basin.minX + basin.maxX) * 0.5,
-            basin.floorY + 0.02,
+            basin.floorY + 0.015,
             (basin.minZ + basin.maxZ) * 0.5,
         );
         mesh.receiveShadow = true;

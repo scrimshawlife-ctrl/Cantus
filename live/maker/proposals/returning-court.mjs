@@ -7,6 +7,7 @@ import {
     sunDirection,
     cameraAngles,
     ModelBuilder,
+    addReflectingBasin,
 } from './shared.mjs';
 
 // ============================================================================
@@ -295,6 +296,28 @@ export function buildReturningCourt(ctx, recipe, plate) {
             structuralRole: 'site', acousticRole: 'none', collision: true,
         });
     });
+
+    // Semantic reflecting water basin in the north half of the planted court
+    // Active under 'auto' and 'on'; dry under 'off'. Clear of gravel walk (z in [-1.1, 1.1]), stepping stones (z = 4.5), and trees.
+    const waterMode = recipe.rules?.water ?? 'auto';
+    const waterBasinActive = waterMode === 'auto' || waterMode === 'on';
+    if (waterBasinActive) {
+        addReflectingBasin(mb, {
+            id: 'el-court-water-basin',
+            roomId: rmCourt,
+            cx: 0,
+            cz: -4.8,
+            dx: 6.4,
+            dz: 4.8,
+            yBase: -0.18,
+            waterTopY: -0.02,
+            curbHeight: 0.06,
+            curbThickness: 0.22,
+            waterMode,
+            provenanceId: 'prov-water-court-basin',
+            reason: `Reflecting water rule (${waterMode}) recesses a 6.4x4.8 m still water basin in the North court bay, clear of gravel walks, stepping stones, and trees.`,
+        });
+    }
     // Horizon berms (North & West)
     mb.addBox({
         id: 'el-berm-north',
@@ -1725,6 +1748,8 @@ export function buildReturningCourt(ctx, recipe, plate) {
         primaryClerestoryX,
         primaryTimingOffsetX,
         plateSoffitCamber,
+        waterMode,
+        waterBasinActive,
         description: '36x30 m mineral courtyard ambulatory with 24x18 m planted court, paired deep reveals, split north crossing, single energy-peak lantern, recurrence-break sealed reveal, and return sightline cut.',
     };
 

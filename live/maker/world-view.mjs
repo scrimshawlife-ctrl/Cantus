@@ -235,6 +235,7 @@ export class WorldView {
             inventory: null,
             palette: null,
             basins: [],
+            charts: [],
             lightmap: null,
             gpu: null,
             water: null,
@@ -653,11 +654,15 @@ export class WorldView {
             const mat = this.materials.get(matKey, { clayMode: this.clayMode });
             const mesh = new T.Mesh(geo, mat);
             mesh.name = matKey;
-            mesh.userData = { materialKey: matKey };
+            mesh.userData = {
+                materialKey: matKey,
+                meshGroups: this._meshGroupsByMaterial.get(matKey) || [],
+            };
             const isGlass = matKey === 'glazing_clear';
-            mesh.castShadow = !isGlass;
+            const isWater = matKey === 'water_basin';
+            mesh.castShadow = !isGlass && !isWater;
             mesh.receiveShadow = true;
-            mesh.renderOrder = isGlass ? 2 : 0;
+            mesh.renderOrder = isGlass ? 2 : isWater ? 1 : 0;
             this.buildingGroup.add(mesh);
             this._buildingMeshes.push(mesh);
             totalTriangles += pos.length / 9;
@@ -728,6 +733,7 @@ export class WorldView {
         this.waterGroup.clear();
         this._hybrid.baked = false;
         this._hybrid.basins = [];
+        this._hybrid.charts = [];
         this._hybrid.lightmap = null;
         applyBakedLightmaps(this.materials, null, false);
     }
@@ -747,8 +753,13 @@ export class WorldView {
 
     _rebuildWater() {
         this._hybrid.water?.dispose();
+        this._hybrid.water = null;
         this.waterGroup.clear();
         const basins = this._appleCPU ? [] : this._hybrid.basins;
+        if (!basins.length) {
+            this.waterGroup.visible = false;
+            return;
+        }
         this._hybrid.water = createWaterSurface(basins, {
             palette: this._hybrid.palette,
             sun: this._sunInfo.direction,
@@ -757,6 +768,7 @@ export class WorldView {
             quality: this.quality,
         });
         this.waterGroup.add(this._hybrid.water.group);
+        this.waterGroup.visible = true;
     }
 
     _syncWaterBackend() {
@@ -788,10 +800,11 @@ export class WorldView {
         this._hybrid.gpu = null;
         this._hybrid.inventory = inventoryBuild(this.model);
         this._hybrid.palette = harmonicPalette(this.model);
-        this._hybrid.basins = resolveReflectingBasins(this.model);
+        this._hybrid.basins = resolveReflectingBasins(this.model, this.model?.recipe);
         tintGlazing(this.materials, this._hybrid.palette, this._hybrid.inventory);
         const atlasSize = QUALITY_PRESETS[this.quality]?.lightmapSize ?? 512;
         const packed = packLightmapUVs(this._buildingMeshes, atlasSize);
+        this._hybrid.charts = packed.charts;
         const lighting = LIGHTING_PRESETS[this.lightingMode];
         const key = bakeCacheKey(
             this.model,

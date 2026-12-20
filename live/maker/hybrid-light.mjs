@@ -21,7 +21,7 @@ export const SHADER_FAMILIES = Object.freeze([
 
 export function shaderFamily(materialKey) {
     const key = String(materialKey || '');
-    if (key === 'glazing_clear') return 'glass';
+    if (key === 'glazing_clear' || key === 'water_basin') return 'glass';
     if (key === 'bronze_patinated') return 'metal';
     if (key.startsWith('timber')) return 'timber';
     if (key.startsWith('court_') || key === 'foliage') return 'ground';
@@ -133,10 +133,14 @@ export function inventoryBuild(model) {
     const glazed = openings.filter((o) => o && o.glazed && !o.sealed);
     const clerestory = openings.filter((o) => o && o.kind === 'clerestory' && !o.sealed);
     const courts = rooms.filter((r) => r && r.kind === 'open-court');
-    const explicitWater = elements.filter((el) => {
-        const token = `${el?.id || ''} ${el?.kind || ''} ${el?.material || ''} ${el?.name || ''}`.toLowerCase();
-        return /water|basin|pool|cistern|impluvium|reflecting/.test(token);
-    });
+    const semanticBasins = elements.filter((el) => el?.kind === 'water-basin');
+    const explicitWater = semanticBasins.length
+        ? semanticBasins
+        : elements.filter((el) => {
+              if (!el || el.kind === 'sill' || /curb|coping|edging/i.test(el.id || '')) return false;
+              const token = `${el.id || ''} ${el.kind || ''} ${el.material || ''} ${el.name || ''}`.toLowerCase();
+              return /water|basin|pool|cistern|impluvium|reflecting/.test(token);
+          });
     return {
         revisionId: model?.revisionId || 'none',
         proposalId: model?.proposalId || 'unknown',
@@ -318,7 +322,14 @@ function largestFreeRect(bounds, obstacles, step = 0.5) {
     return best;
 }
 
-export function resolveReflectingBasins(model) {
+export function resolveReflectingBasins(model, recipe = null) {
+    const waterMode =
+        recipe?.rules?.water ??
+        model?.recipe?.rules?.water ??
+        model?.rules?.summary?.waterMode ??
+        'auto';
+    if (waterMode === 'off') return [];
+
     const inventory = inventoryBuild(model);
     if (inventory.explicitWater.length) {
         return inventory.explicitWater.map((el) => {
@@ -326,6 +337,7 @@ export function resolveReflectingBasins(model) {
             const bounds = box
                 ? boxXZ(box)
                 : { minX: -2, maxX: 2, minZ: -2, maxZ: 2 };
+            const isSemanticBasin = el.kind === 'water-basin';
             const basin = {
                 id: el.id,
                 roomId: el.roomId || null,
@@ -334,7 +346,9 @@ export function resolveReflectingBasins(model) {
                 ...bounds,
                 score: 8,
             };
-            basin.floorY = coveringSurfaceY(model, basin);
+            if (!isSemanticBasin) {
+                basin.floorY = coveringSurfaceY(model, basin);
+            }
             return basin;
         });
     }
@@ -436,98 +450,242 @@ export function packLightmapUVs(meshes, atlasSize = 512) {
         const pos = mesh.geometry?.getAttribute('position');
         const nor = mesh.geometry?.getAttribute('normal');
         if (!pos || pos.count < 3) continue;
-        const groups = new Map();
         const triCount = Math.floor(pos.count / 3);
+        const meshGroups = Array.isArray(mesh.userData?.meshGroups) ? mesh.userData.meshGroups : [];
+        const defaultElId = mesh.userData?.materialKey || mesh.name || 'mesh';
+        const triElementId = new Array(triCount).fill(defaultElId);
+        const triRoomId = new Array(triCount).fill('site');
+        for (const g of meshGroups) {
+            if (!g) continue;
+            const start = Math.max(
+                0,
+                Number.isFinite(g.triStart) ? Math.floor(g.triStart) : Math.floor((g.startVertex || 0) / 3),
+            );
+            const count = Math.max(
+                0,
+                Number.isFinite(g.triCount) ? Math.floor(g.triCount) : Math.floor((g.vertexCount || 0) / 3),
+            );
+            const end = Math.min(triCount, start + count);
+            const eid = g.elementId || g.name || defaultElId;
+            const rid = g.roomId || 'site';
+            for (let t = start; t < end; t++) {
+                triElementId[t] = eid;
+                triRoomId[t] = rid;
+            }
+        }
+
+        // Partition triangles by (elementId, roomId, dominant face axis) for strict per-element chart isolation.
+        const groups = new Map();
         for (let t = 0; t < triCount; t++) {
             const i = t * 3;
             const nx = nor ? (nor.getX(i) + nor.getX(i + 1) + nor.getX(i + 2)) / 3 : 0;
             const ny = nor ? (nor.getY(i) + nor.getY(i + 1) + nor.getY(i + 2)) / 3 : 1;
             const nz = nor ? (nor.getZ(i) + nor.getZ(i + 1) + nor.getZ(i + 2)) / 3 : 0;
             const axis = axisForNormal(nx, ny, nz);
-            if (!groups.has(axis)) groups.set(axis, []);
-            groups.get(axis).push(t);
+            const elementId = triElementId[t];
+            const roomId = triRoomId[t];
+            const key = `${elementId}\0${roomId}\0${axis}`;
+            let entry = groups.get(key);
+            if (!entry) {
+                entry = { elementId, roomId, axis, tris: [] };
+                groups.set(key, entry);
+            }
+            entry.tris.push(t);
         }
-        for (const [axis, tris] of groups) {
+
+        for (const entry of groups.values()) {
+            const { elementId, roomId, axis, tris } = entry;
             let minU = Infinity;
             let maxU = -Infinity;
             let minV = Infinity;
             let maxV = -Infinity;
+            let area = 0;
+            let accNx = 0;
+            let accNy = 0;
+            let accNz = 0;
             for (const t of tris) {
+                const i0 = t * 3;
+                const i1 = i0 + 1;
+                const i2 = i0 + 2;
+                const ax = pos.getX(i0), ay = pos.getY(i0), az = pos.getZ(i0);
+                const bx = pos.getX(i1), by = pos.getY(i1), bz = pos.getZ(i1);
+                const cx = pos.getX(i2), cy = pos.getY(i2), cz = pos.getZ(i2);
+                const ex1 = bx - ax, ey1 = by - ay, ez1 = bz - az;
+                const ex2 = cx - ax, ey2 = cy - ay, ez2 = cz - az;
+                const crx = ey1 * ez2 - ez1 * ey2;
+                const cry = ez1 * ex2 - ex1 * ez2;
+                const crz = ex1 * ey2 - ey1 * ex2;
+                const triArea = 0.5 * Math.hypot(crx, cry, crz);
+                area += triArea;
+                if (nor) {
+                    const w = Math.max(triArea, 1e-6);
+                    accNx += ((nor.getX(i0) + nor.getX(i1) + nor.getX(i2)) / 3) * w;
+                    accNy += ((nor.getY(i0) + nor.getY(i1) + nor.getY(i2)) / 3) * w;
+                    accNz += ((nor.getZ(i0) + nor.getZ(i1) + nor.getZ(i2)) / 3) * w;
+                } else {
+                    accNx += crx;
+                    accNy += cry;
+                    accNz += crz;
+                }
                 for (let k = 0; k < 3; k++) {
-                    const i = t * 3 + k;
-                    const [u, v] = projectChart(axis, pos.getX(i), pos.getY(i), pos.getZ(i));
+                    const idx = i0 + k;
+                    const [u, v] = projectChart(axis, pos.getX(idx), pos.getY(idx), pos.getZ(idx));
                     if (u < minU) minU = u;
                     if (u > maxU) maxU = u;
                     if (v < minV) minV = v;
                     if (v > maxV) maxV = v;
                 }
             }
+            const nLen = Math.hypot(accNx, accNy, accNz);
+            const normal = nLen > 1e-8
+                ? [accNx / nLen, accNy / nLen, accNz / nLen]
+                : axis === 1 ? [0, 1, 0]
+                : axis === 2 ? [0, -1, 0]
+                : axis === 3 ? [1, 0, 0]
+                : axis === 4 ? [-1, 0, 0]
+                : axis === 5 ? [0, 0, 1]
+                : [0, 0, -1];
+            const width = Math.max(0.05, maxU - minU);
+            const height = Math.max(0.05, maxV - minV);
+            const clampedArea = Math.max(1e-4, area);
+            const aspect = clamp(width / height, 0.25, 4.0);
+            const diag = Math.sqrt(Math.max(0.04, clampedArea));
             charts.push({
                 mesh,
+                elementId,
+                roomId,
                 axis,
+                normal,
+                area: clampedArea,
                 tris,
                 minU,
                 maxU,
                 minV,
                 maxV,
-                width: Math.max(0.05, maxU - minU),
-                height: Math.max(0.05, maxV - minV),
+                width,
+                height,
+                _rawW: diag * Math.sqrt(aspect),
+                _rawH: diag / Math.sqrt(aspect),
+                px: 0,
+                py: 0,
+                pw: 0,
+                ph: 0,
+                uvRect: [0, 0, 0, 0],
             });
         }
     }
-    charts.sort((a, b) => b.height - a.height || b.width - a.width);
-    const pad = 3;
-    const usable = atlasSize - pad * 2;
-    const desired = charts.map((chart) => {
-        const aspect = chart.width / Math.max(0.05, chart.height);
-        const w = Math.max(8, Math.min(usable, Math.round(Math.sqrt(chart.tris.length) * 10)));
-        const h = Math.max(8, Math.round(w / Math.max(0.25, aspect)));
-        return { w: Math.min(usable, w), h: Math.min(usable, h) };
-    });
-    const pack = (scale) => {
+
+    // Deterministic ordering by shelf height, width, area, elementId, roomId, axis
+    charts.sort(
+        (a, b) =>
+            b._rawH - a._rawH ||
+            b._rawW - a._rawW ||
+            b.area - a.area ||
+            a.elementId.localeCompare(b.elementId) ||
+            a.roomId.localeCompare(b.roomId) ||
+            a.axis - b.axis,
+    );
+
+    const totalRawArea = charts.reduce((s, c) => s + c._rawW * c._rawH, 0) || 1;
+    const hiScale = Math.sqrt((atlasSize * atlasSize) / totalRawArea) * 1.5;
+
+    const tryPack = (pad, minDim, scale, commit = false) => {
+        const usable = Math.max(1, atlasSize - pad * 2);
         let cursorX = pad;
         let cursorY = pad;
         let rowH = 0;
-        let overflow = false;
         for (let i = 0; i < charts.length; i++) {
-            const w = Math.max(6, Math.floor(desired[i].w * scale));
-            const h = Math.max(6, Math.floor(desired[i].h * scale));
+            const c = charts[i];
+            const w = Math.max(minDim, Math.min(usable, Math.round(c._rawW * scale)));
+            const h = Math.max(minDim, Math.min(usable, Math.round(c._rawH * scale)));
             if (cursorX + w + pad > atlasSize) {
                 cursorX = pad;
                 cursorY += rowH + pad;
                 rowH = 0;
             }
-            if (cursorY + h + pad > atlasSize) overflow = true;
-            charts[i].px = cursorX;
-            charts[i].py = cursorY;
-            charts[i].pw = w;
-            charts[i].ph = h;
+            if (cursorY + h + pad > atlasSize) return false;
+            if (commit) {
+                c.px = cursorX;
+                c.py = cursorY;
+                c.pw = w;
+                c.ph = h;
+            }
             cursorX += w + pad;
             if (h > rowH) rowH = h;
         }
-        return !overflow;
+        return true;
     };
-    let scale = 1;
-    for (let attempt = 0; attempt < 8 && !pack(scale); attempt++) scale *= 0.72;
-    pack(scale);
+
+    const tiers = [
+        { pad: 2, minDim: 4 },
+        { pad: 2, minDim: 2 },
+        { pad: 2, minDim: 1 },
+        { pad: 1, minDim: 1 },
+    ];
+    let chosenPad = 2;
+    let packedOk = false;
+    if (charts.length > 0) {
+        for (const tier of tiers) {
+            if (!tryPack(tier.pad, tier.minDim, 0, false)) continue;
+            let lo = 0;
+            let hi = hiScale;
+            for (let iter = 0; iter < 14; iter++) {
+                const mid = (lo + hi) * 0.5;
+                if (tryPack(tier.pad, tier.minDim, mid, false)) lo = mid;
+                else hi = mid;
+            }
+            tryPack(tier.pad, tier.minDim, lo, true);
+            chosenPad = tier.pad;
+            packedOk = true;
+            break;
+        }
+        if (!packedOk) {
+            // Extreme fallback: pack on uniform grid within atlasSize
+            const cols = Math.max(1, Math.ceil(Math.sqrt(charts.length)));
+            const cell = Math.max(1, Math.floor(atlasSize / cols));
+            const dim = Math.max(1, cell - 1);
+            chosenPad = Math.max(0, cell - dim);
+            for (let i = 0; i < charts.length; i++) {
+                charts[i].px = Math.min(atlasSize - dim, (i % cols) * cell);
+                charts[i].py = Math.min(atlasSize - dim, Math.floor(i / cols) * cell);
+                charts[i].pw = dim;
+                charts[i].ph = dim;
+            }
+        }
+    }
+
     const uvByMesh = new Map();
     for (const mesh of meshes) {
-        const count = mesh.geometry.getAttribute('position').count;
-        uvByMesh.set(mesh, new Float32Array(count * 2));
+        const pos = mesh.geometry?.getAttribute('position');
+        if (!pos) continue;
+        uvByMesh.set(mesh, new Float32Array(pos.count * 2));
     }
     for (const chart of charts) {
+        delete chart._rawW;
+        delete chart._rawH;
+        chart.uvRect = [
+            chart.px / atlasSize,
+            chart.py / atlasSize,
+            (chart.px + chart.pw) / atlasSize,
+            (chart.py + chart.ph) / atlasSize,
+        ];
         const pos = chart.mesh.geometry.getAttribute('position');
         const uv1 = uvByMesh.get(chart.mesh);
+        if (!pos || !uv1) continue;
         const du = Math.max(1e-4, chart.maxU - chart.minU);
         const dv = Math.max(1e-4, chart.maxV - chart.minV);
+        const insetX = chart.pw >= 2 ? 0.5 : chart.pw * 0.5;
+        const insetY = chart.ph >= 2 ? 0.5 : chart.ph * 0.5;
+        const spanX = Math.max(0, chart.pw - 2 * insetX);
+        const spanY = Math.max(0, chart.ph - 2 * insetY);
         for (const t of chart.tris) {
             for (let k = 0; k < 3; k++) {
                 const i = t * 3 + k;
                 const [u, v] = projectChart(chart.axis, pos.getX(i), pos.getY(i), pos.getZ(i));
-                const lu = (u - chart.minU) / du;
-                const lv = (v - chart.minV) / dv;
-                uv1[i * 2] = (chart.px + 1 + lu * (chart.pw - 2)) / atlasSize;
-                uv1[i * 2 + 1] = (chart.py + 1 + lv * (chart.ph - 2)) / atlasSize;
+                const lu = clamp((u - chart.minU) / du, 0, 1);
+                const lv = clamp((v - chart.minV) / dv, 0, 1);
+                uv1[i * 2] = (chart.px + insetX + lu * spanX) / atlasSize;
+                uv1[i * 2 + 1] = (chart.py + insetY + lv * spanY) / atlasSize;
             }
         }
     }
@@ -536,7 +694,7 @@ export function packLightmapUVs(meshes, atlasSize = 512) {
         if (!uv1) continue;
         mesh.geometry.setAttribute('uv1', new T.BufferAttribute(uv1, 2));
     }
-    return { atlasSize, charts, chartCount: charts.length };
+    return { atlasSize, gutterPx: chosenPad, charts, chartCount: charts.length };
 }
 
 function rayHitsBox(origin, dir, box, maxDist) {
@@ -610,6 +768,8 @@ export function bakeCpuIrradiance(model, options = {}) {
     const atlasSize = options.atlasSize || 512;
     const boxes = collectOccluders(model);
     const data = new Uint8Array(atlasSize * atlasSize * 4);
+    const owned = new Uint8Array(atlasSize * atlasSize);
+    const chartRgb = new Array(charts.length);
     const hemiSky = lighting.hemiSky || [0.70, 0.85, 0.83];
     const hemiGround = lighting.hemiGround || [0.84, 0.71, 0.55];
     const hemiIntensity = finite(lighting.hemiIntensity, 0.62);
@@ -618,17 +778,39 @@ export function bakeCpuIrradiance(model, options = {}) {
     const bounce = lighting.bounceColor || [0.96, 0.90, 0.80];
     const bounceIntensity = finite(lighting.bounceIntensity, 0.24);
 
-    const paint = (chart, rgb) => {
+    const paintInterior = (chart, rgb) => {
         const r = clamp(Math.round(rgb[0] * 255), 0, 255);
         const g = clamp(Math.round(rgb[1] * 255), 0, 255);
         const b = clamp(Math.round(rgb[2] * 255), 0, 255);
+        const x0 = Math.max(0, chart.px);
+        const y0 = Math.max(0, chart.py);
+        const x1 = Math.min(atlasSize, chart.px + chart.pw);
+        const y1 = Math.min(atlasSize, chart.py + chart.ph);
+        for (let y = y0; y < y1; y++) {
+            for (let x = x0; x < x1; x++) {
+                const pIdx = y * atlasSize + x;
+                const i = pIdx * 4;
+                data[i] = r;
+                data[i + 1] = g;
+                data[i + 2] = b;
+                data[i + 3] = 255;
+                owned[pIdx] = 1;
+            }
+        }
+        return [r, g, b];
+    };
+
+    const dilateGutter = (chart, rgbBytes) => {
+        const [r, g, b] = rgbBytes;
         const x0 = Math.max(0, chart.px - 1);
         const y0 = Math.max(0, chart.py - 1);
         const x1 = Math.min(atlasSize, chart.px + chart.pw + 1);
         const y1 = Math.min(atlasSize, chart.py + chart.ph + 1);
         for (let y = y0; y < y1; y++) {
             for (let x = x0; x < x1; x++) {
-                const i = (y * atlasSize + x) * 4;
+                const pIdx = y * atlasSize + x;
+                if (owned[pIdx]) continue;
+                const i = pIdx * 4;
                 data[i] = r;
                 data[i + 1] = g;
                 data[i + 2] = b;
@@ -637,10 +819,15 @@ export function bakeCpuIrradiance(model, options = {}) {
         }
     };
 
-    for (const chart of charts) {
+    const denseCharts = charts.length > 80;
+    for (let ci = 0; ci < charts.length; ci++) {
+        const chart = charts[ci];
         const pos = chart.mesh.geometry.getAttribute('position');
         const nor = chart.mesh.geometry.getAttribute('normal');
-        const samples = Math.min(chart.tris.length, 10);
+        const maxSamples = denseCharts
+            ? ((chart.area || 0) > 16 ? 3 : (chart.area || 0) > 4 ? 2 : 1)
+            : 10;
+        const samples = Math.min(chart.tris.length, maxSamples);
         const step = Math.max(1, Math.floor(chart.tris.length / samples));
         let acc = [0, 0, 0];
         let count = 0;
@@ -715,7 +902,11 @@ export function bakeCpuIrradiance(model, options = {}) {
             count += 1;
         }
         const inv = count ? 1 / count : 1;
-        paint(chart, [acc[0] * inv, acc[1] * inv, acc[2] * inv]);
+        chartRgb[ci] = paintInterior(chart, [acc[0] * inv, acc[1] * inv, acc[2] * inv]);
+    }
+    // Pass 2: >= 1 px gutter dilation strictly into unowned gutter pixels so adjacent elements never bleed.
+    for (let ci = 0; ci < charts.length; ci++) {
+        dilateGutter(charts[ci], chartRgb[ci]);
     }
 
     const texture = new T.DataTexture(data, atlasSize, atlasSize, T.RGBAFormat);

@@ -252,6 +252,11 @@ function getModelIndex(model) {
         .slice()
         .sort((a, b) => b.area - a.area)
         .slice(0, 44);
+    for (const f of faces) {
+        if (f.m === 'water_basin' && !largeFaces.includes(f)) {
+            largeFaces.push(f);
+        }
+    }
 
     const index = { elementsById, blockers, faces, bvh, largeFaces };
     MODEL_CACHE.set(model, index);
@@ -678,25 +683,66 @@ function buildCellSurfaceSummary(model, index, options) {
     const cellAreas = cells.map(() => 0);
     const cellAbsByBand = cells.map(() => new Float64Array(OCTAVE_BANDS.length));
 
+    // Pre-collect horizontal XZ footprints of semantic water-basin floor faces so they
+    // replace (rather than double-count) the absorption of underlying court earth/gravel floors.
+    const waterRectsByCell = new Map();
+    const faceRectXZ = (f) => {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, y = 0;
+        for (const p of f.p) {
+            if (p[0] < minX) minX = p[0];
+            if (p[0] > maxX) maxX = p[0];
+            if (p[2] < minZ) minZ = p[2];
+            if (p[2] > maxZ) maxZ = p[2];
+            y += p[1];
+        }
+        return { minX, maxX, minZ, maxZ, y: y / f.p.length };
+    };
+    const resolveCellIdx = (f, el) => {
+        let ci = el?.roomId && cellIdxByRoom.has(el.roomId) ? cellIdxByRoom.get(el.roomId) : -1;
+        if (ci < 0) ci = locateAcousticCell(model, f.center).index;
+        return ci;
+    };
     for (const f of index.faces) {
         const el = index.elementsById.get(f.elementId);
-        let ci = el?.roomId && cellIdxByRoom.has(el.roomId) ? cellIdxByRoom.get(el.roomId) : -1;
-        if (ci < 0) {
-            ci = locateAcousticCell(model, f.center).index;
-        }
+        if (el?.kind !== 'water-basin' && f.m !== 'water_basin') continue;
+        const ci = resolveCellIdx(f, el);
         if (ci < 0 || ci >= cells.length) continue;
+        if (!waterRectsByCell.has(ci)) waterRectsByCell.set(ci, []);
+        waterRectsByCell.get(ci).push(faceRectXZ(f));
+    }
+
+    for (const f of index.faces) {
+        const el = index.elementsById.get(f.elementId);
+        const ci = resolveCellIdx(f, el);
+        if (ci < 0 || ci >= cells.length) continue;
+
+        let effectiveArea = f.area;
+        const isWaterFace = el?.kind === 'water-basin' || f.m === 'water_basin';
+        if (!isWaterFace && f.role === 'floor' && waterRectsByCell.has(ci)) {
+            const r = faceRectXZ(f);
+            let covered = 0;
+            for (const w of waterRectsByCell.get(ci)) {
+                if (w.y >= r.y - 0.05 && w.y <= r.y + 0.6) {
+                    const ox = Math.max(0, Math.min(r.maxX, w.maxX) - Math.max(r.minX, w.minX));
+                    const oz = Math.max(0, Math.min(r.maxZ, w.maxZ) - Math.max(r.minZ, w.minZ));
+                    covered += ox * oz;
+                }
+            }
+            effectiveArea = Math.max(0, f.area - covered);
+            if (effectiveArea <= 1e-4) continue;
+        }
 
         const matKey = options.elementMaterials?.[f.elementId] || f.m;
         const mat = getMaterialAcoustics(matKey, options);
         const openFrac = Number.isFinite(el?.openFraction) ? clamp(el.openFraction, 0, 1) : 0;
         const slatBoost = el?.kind === 'screen' && openFrac > 0 ? 0.35 * openFrac : 0;
 
-        cellAreas[ci] += f.area;
+        cellAreas[ci] += effectiveArea;
         for (let k = 0; k < OCTAVE_BANDS.length; k++) {
             const a = clamp(mat.alpha[k] + slatBoost, 0.005, 0.96);
             // Modified Eyring/Gül diffuse wall absorption
             const aEff = a / (1 - 0.5 * a);
-            cellAbsByBand[ci][k] += f.area * aEff;
+            cellAbsByBand[ci][k] += effectiveArea * aEff;
         }
     }
 

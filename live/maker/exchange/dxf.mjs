@@ -209,6 +209,92 @@ export function floorProjectionLines(model) {
     return lines;
 }
 
+/**
+ * Emit plan-view boundary polygons and architectural parallel/ripple water
+ * hatching on layer `A-WATER` for all semantic `water-basin` elements.
+ * Omitted when no `water-basin` elements are present or `water === 'off'`.
+ *
+ * @param {any} model
+ */
+export function waterBasinPlanLines(model) {
+    if (model?.recipe?.rules?.water === 'off' || model?.rules?.summary?.waterMode === 'off') {
+        return [];
+    }
+    const lines = [];
+    for (const el of model?.elements || []) {
+        if (!el || el.kind !== 'water-basin') continue;
+        let x0, x1, z0, z1;
+        if (el.bounds && Array.isArray(el.bounds.low) && Array.isArray(el.bounds.high)) {
+            x0 = el.bounds.low[0];
+            x1 = el.bounds.high[0];
+            z0 = el.bounds.low[2];
+            z1 = el.bounds.high[2];
+        } else if (el.solid && Array.isArray(el.solid.origin) && Array.isArray(el.solid.size)) {
+            const [cx, , cz] = el.solid.origin;
+            const [dx, , dz] = el.solid.size;
+            x0 = cx - dx * 0.5;
+            x1 = cx + dx * 0.5;
+            z0 = cz - dz * 0.5;
+            z1 = cz + dz * 0.5;
+        } else {
+            continue;
+        }
+        if (![x0, x1, z0, z1].every(Number.isFinite) || x1 <= x0 || z1 <= z0) continue;
+
+        // Plan CAD coords: X = x, Y = -z (North up)
+        const y0 = -z1;
+        const y1 = -z0;
+        // Closed polygon outline on A-WATER
+        lines.push({ a: [x0, y0], b: [x1, y0], layer: 'A-WATER' });
+        lines.push({ a: [x1, y0], b: [x1, y1], layer: 'A-WATER' });
+        lines.push({ a: [x1, y1], b: [x0, y1], layer: 'A-WATER' });
+        lines.push({ a: [x0, y1], b: [x0, y0], layer: 'A-WATER' });
+
+        // Standard architectural water parallel/ripple hatching inside the basin
+        const spanX = x1 - x0;
+        const spanY = y1 - y0;
+        const insetX = Math.min(0.18, spanX * 0.12);
+        const insetY = Math.min(0.18, spanY * 0.12);
+        const stepY = Math.max(0.32, Math.min(0.55, spanY / 8));
+        const innerX0 = x0 + insetX;
+        const innerX1 = x1 - insetX;
+        const innerSpanX = innerX1 - innerX0;
+        if (innerSpanX > 0.25) {
+            let row = 0;
+            for (let y = y0 + insetY + stepY * 0.5; y <= y1 - insetY - 0.05; y += stepY) {
+                if (row % 2 === 0) {
+                    // Long calm parallel water stroke
+                    lines.push({
+                        a: [innerX0 + innerSpanX * 0.04, y],
+                        b: [innerX1 - innerSpanX * 0.04, y],
+                        layer: 'A-WATER',
+                    });
+                } else {
+                    // Split ripple pair offset cleanly inside the basin
+                    const gap = Math.min(0.35, innerSpanX * 0.12);
+                    const split = innerX0 + innerSpanX * (row % 4 === 1 ? 0.56 : 0.44);
+                    if (split - gap * 0.5 > innerX0 + 0.15) {
+                        lines.push({
+                            a: [innerX0 + innerSpanX * 0.10, y],
+                            b: [split - gap * 0.5, y],
+                            layer: 'A-WATER',
+                        });
+                    }
+                    if (split + gap * 0.5 < innerX1 - 0.15) {
+                        lines.push({
+                            a: [split + gap * 0.5, y],
+                            b: [innerX1 - innerSpanX * 0.10, y],
+                            layer: 'A-WATER',
+                        });
+                    }
+                }
+                row++;
+            }
+        }
+    }
+    return lines;
+}
+
 export function collectTimingMarkers(model, waypoints) {
     const markers = [];
     const rhythmElementIds = new Set();
@@ -337,6 +423,7 @@ export function writeDxf(view) {
         ROUTE: 30,
         DIMENSION: 9,
         TEXT: 7,
+        'A-WATER': 4,
     };
     const layerNames = new Set(['0', 'CUT', 'PROJECTION', 'ROUTE', 'DIMENSION', 'TEXT']);
     for (const l of validLines) layerNames.add(l.layer);

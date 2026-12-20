@@ -29,7 +29,9 @@ export const BOOLEAN_RULE_KEYS = Object.freeze([
     'timbre',
 ]);
 export const SCALAR_RULE_KEYS = Object.freeze(['plateInfluence', 'sourceInfluence']);
-export const RULE_KEYS = Object.freeze([...BOOLEAN_RULE_KEYS, ...SCALAR_RULE_KEYS]);
+export const WATER_MODES = Object.freeze(['auto', 'on', 'off']);
+export const OPTIONAL_RULE_KEYS = Object.freeze(['water']);
+export const RULE_KEYS = Object.freeze([...BOOLEAN_RULE_KEYS, ...SCALAR_RULE_KEYS, ...OPTIONAL_RULE_KEYS]);
 
 export const SECTION_EDIT_OPS = Object.freeze(['split', 'join', 'rename', 'lock', 'reject']);
 export const LEGACY_DRIVE_KINDS = Object.freeze([
@@ -319,6 +321,15 @@ export function validateRecipe(recipe) {
                     'INVALID_RULE_WEIGHT',
                     `recipe.rules.${k}`,
                     `Rule "${k}" must be a finite number in [0, 1].`,
+                );
+            }
+        }
+        if (recipe.rules.water !== undefined) {
+            if (typeof recipe.rules.water !== 'string' || !WATER_MODES.includes(recipe.rules.water)) {
+                addErr(
+                    'INVALID_WATER_MODE',
+                    'recipe.rules.water',
+                    `Rule "water" must be one of ${WATER_MODES.join(', ')}.`,
                 );
             }
         }
@@ -719,6 +730,46 @@ export function validateBuildingModel(model) {
                         'DEGENERATE_GEOMETRY',
                         `${path}.thickness`,
                         `Element "${el.id}" has near-zero thickness (${el.thickness} m).`,
+                    );
+                }
+            }
+            if (el.kind === 'water-basin') {
+                if (dims) {
+                    if (dims[0] <= 0 || dims[2] <= 0) {
+                        addErr(
+                            'INVALID_WATER_BASIN',
+                            path,
+                            `Water basin "${el.id}" must have positive horizontal extent.`,
+                        );
+                    }
+                    if (dims[1] <= 0) {
+                        addErr(
+                            'INVALID_WATER_BASIN_DEPTH',
+                            path,
+                            `Water basin "${el.id}" must have positive vertical depth.`,
+                        );
+                    } else if (dims[1] > 3.0) {
+                        addWarn(
+                            'WATER_BASIN_DEPTH_RANGE',
+                            path,
+                            `Water basin "${el.id}" depth ${dims[1]} m exceeds typical reflecting basin depth (<= 3.0 m).`,
+                        );
+                    }
+                }
+                if (el.basinDepth !== undefined) {
+                    if (typeof el.basinDepth !== 'number' || !Number.isFinite(el.basinDepth) || el.basinDepth <= 0) {
+                        addErr(
+                            'INVALID_WATER_BASIN_DEPTH',
+                            `${path}.basinDepth`,
+                            `Water basin "${el.id}" basinDepth must be a positive finite number.`,
+                        );
+                    }
+                }
+                if (el.acousticRole !== undefined && !['floor', 'water', 'none'].includes(el.acousticRole)) {
+                    addWarn(
+                        'WATER_BASIN_ACOUSTIC_ROLE',
+                        `${path}.acousticRole`,
+                        `Water basin "${el.id}" has unusual acousticRole "${el.acousticRole}".`,
                     );
                 }
             }
