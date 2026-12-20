@@ -124,8 +124,9 @@ export function buildBranchingHall(ctx, recipe, plate) {
         });
     }
 
-    // South Porch & Divergence Vestibule walls + J-01 threshold
-    const elBThreshold = mb.addBox({ id: 'el-b-threshold', roomId: rmPorch, kind: 'sill', material: 'bronze_patinated', cx: 0, y0: 0, cz: 11.0, dx: 3.2, dy: 0.02, dz: 0.14, structuralRole: 'finish', acousticRole: 'none', collision: false });
+    // South Porch & Divergence Vestibule walls + J-01 threshold (widened by Spiral Array cloudMomentum peaks)
+    const bThresholdW = round(3.2 + ctx.tonal.thresholdWidenM, 3);
+    const elBThreshold = mb.addBox({ id: 'el-b-threshold', roomId: rmPorch, kind: 'sill', material: 'bronze_patinated', cx: 0, y0: 0, cz: 11.0, dx: bThresholdW, dy: 0.02, dz: 0.14, structuralRole: 'finish', acousticRole: 'none', collision: false });
     mb.addBox({ id: 'el-b-div-wall-w', roomId: rmDiv, kind: 'wall', material: 'limestone_ashlar', cx: westOuterX - 0.225, y0: 0, cz: 9.0, dx: 0.45, dy: 4.2, dz: 4.4, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
     mb.addBox({ id: 'el-b-div-wall-e', roomId: rmDiv, kind: 'wall', material: 'limestone_ashlar', cx: eastOuterX + 0.225, y0: 0, cz: 9.0, dx: 0.45, dy: 4.2, dz: 4.4, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
     mb.addBox({ id: 'el-b-div-roof', roomId: rmDiv, kind: 'roof', material: 'timber_soffit', cx: 0, y0: 4.2, cz: 9.0, dx: eastOuterX - westOuterX + 0.9, dy: 0.45, dz: 4.4, structuralRole: 'primary-bearing', acousticRole: 'roof', collision: false });
@@ -174,12 +175,14 @@ export function buildBranchingHall(ctx, recipe, plate) {
         cx: eastInnerX + 0.18, y0: 3.10, cz: timingFinZ, dx: 0.24, dy: Math.max(1.0, eastEaveY - 3.34), dz: 0.22,
         structuralRole: 'secondary', acousticRole: 'beam', collision: false,
     });
+    const bClerestoryW = round(clamp(1.2 * (1 + ctx.tonal.lanternFlareFactor), 1.05, 1.45), 3);
+    const bClerestoryReveal = Math.max(0.32, round(0.36 * (1 + ctx.tonal.revealDepthMod), 3));
     const opBTiming = mb.addOpening({
         id: 'op-b-clerestory-timing-primary',
         hostElementId: elBEastRidge,
         kind: 'clerestory',
         center: [eastInnerX + 0.15, 4.1, timingFinZ],
-        width: 1.2, height: Math.max(1.0, eastEaveY - 3.3), sillY: 3.1, revealDepth: 0.36, normal: [-1, 0, 0], glazed: true, connectsRooms: [rmEastWing, rmGapCourt],
+        width: bClerestoryW, height: Math.max(1.0, eastEaveY - 3.3), sillY: 3.1, revealDepth: bClerestoryReveal, normal: [-1, 0, 0], glazed: true, connectsRooms: [rmEastWing, rmGapCourt],
     });
     mb.addProvenance({
         id: 'prov-b-rhythm',
@@ -272,6 +275,25 @@ export function buildBranchingHall(ctx, recipe, plate) {
         confidence: ctx.peakCue.confidence ?? 0.8,
         reason: `Peak energy sets the unified Convergence Hall king-post truss ridge to ${hallRidgeY} m.`,
     });
+    if (ctx.tonal.active) {
+        const keySuffix = ctx.tonal.keyName ? ` in ${ctx.tonal.keyName}` : '';
+        const flarePct = Math.round(ctx.tonal.lanternFlareFactor * 100);
+        mb.addProvenance({
+            id: 'prov-b-tonal',
+            rule: 'tonal',
+            offSwitch: 'tonal',
+            musicalFeature: 'tonal.tensileStrain',
+            timeIntervalSec: [0, round(ctx.duration, 3)],
+            elementIds: [elBTimingFin, elBThreshold],
+            openingIds: [opBTiming],
+            parameter: 'clerestoryApertureAndThreshold',
+            baselineValue: 1.2,
+            computedValue: bClerestoryW,
+            delta: round(bClerestoryW - 1.2, 3),
+            confidence: 0.88,
+            reason: `Sustained tensile strain (${ctx.tonal.meanStrain.toFixed(2)}) flares East clerestory aperture by ${flarePct}% (${bClerestoryW.toFixed(2)} m) and peak cloud momentum (${ctx.tonal.peakMomentum.toFixed(2)}) widens the South threshold to ${bThresholdW.toFixed(2)} m${keySuffix}.`,
+        });
+    }
     if (plate.active) {
         mb.addProvenance({
             id: 'prov-b-plate',

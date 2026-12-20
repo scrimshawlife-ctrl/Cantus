@@ -463,12 +463,13 @@ export function buildReturningCourt(ctx, recipe, plate) {
     });
 
     // Bronze threshold J-01 (visible from both Entry and Return Room)
+    const thresholdDepth = round(clamp(0.14 + ctx.tonal.thresholdWidenM, 0.14, 0.38), 3);
     const elThresholdBronze = mb.addBox({
         id: 'el-entry-bronze-threshold',
         roomId: rmEntry,
         kind: 'sill',
         material: 'bronze_patinated',
-        cx: -9.0, y0: 0.0, cz: 14.78, dx: 1.80, dy: 0.02, dz: 0.14,
+        cx: -9.0, y0: 0.0, cz: 14.78, dx: 1.80, dy: 0.02, dz: thresholdDepth,
         structuralRole: 'finish', acousticRole: 'none', collision: false,
     });
     // Vertical bronze door-edge strip on West entry jamb (target of return sightline!)
@@ -768,10 +769,11 @@ export function buildReturningCourt(ctx, recipe, plate) {
     // Bay 8..15 East (Z = +12..-12),
     // Bay 16..25 North (X = +15..-15),
     // Bay 26..31 West (Z = -12..+6), plus Bay 32 (Z = +6..+9, Beat 05 break bay)
-    const courtRevealDepth = round(0.65 + strata.arcade, 3);
+    const courtRevealDepth = Math.max(0.45, round((0.65 + strata.arcade) * (1 + ctx.tonal.revealDepthMod), 3));
     const bayOpeningIds = [];
     const bayElementIds = [];
     let sealedRevealId = null;
+    let peakStrainBay = { bayIdx: -1, strain: -1, apertureMod: 0, elementId: null, openingId: null };
 
     function buildCourtBay(bayIdx, wing, segStart, segEnd, fixedCoord, roomId, wallH, normalVec, isBreakBay) {
         const grp = ctx.groupForBay(bayIdx, 33);
@@ -959,7 +961,9 @@ export function buildReturningCourt(ctx, recipe, plate) {
             }
         } else {
             // Single uniform aperture framed by solid 0.65 m limestone cheek walls (zero paper-thin fins!)
-            const openW = round(mix(1.30, 0.95 + 0.70 * (grp?.density ?? 0.5), ctx.w('motifs')), 3);
+            const baseOpenW = round(mix(1.30, 0.95 + 0.70 * (grp?.density ?? 0.5), ctx.w('motifs')), 3);
+            const bayTonal = ctx.tonal.forBay(bayIdx, 33);
+            const openW = round(clamp(baseOpenW * (1 + bayTonal.apertureMod), 0.72, 1.70), 3);
             const cheekW = Math.max(0.35, round((span - 0.60 - openW) * 0.5, 4));
             const cheekA = atS(0.30 + cheekW * 0.5);
             const cheekB = atS(span - 0.30 - cheekW * 0.5);
@@ -1010,6 +1014,9 @@ export function buildReturningCourt(ctx, recipe, plate) {
                 connectsRooms: [roomId, rmCourt],
             });
             bayOpeningIds.push(opS);
+            if (ctx.tonal.active && Math.abs(bayTonal.apertureMod) > Math.abs(peakStrainBay.apertureMod)) {
+                peakStrainBay = { bayIdx, strain: bayTonal.strain, apertureMod: bayTonal.apertureMod, elementId: pierId, openingId: opS };
+            }
         }
 
         // End half-pier (0.30m)
@@ -1164,13 +1171,17 @@ export function buildReturningCourt(ctx, recipe, plate) {
             cx: -12.125, y0: 7.40, cz: 0.75, dx: 0.65, dy: lanternTopE - 7.40, dz: 1.50,
             structuralRole: 'primary-bearing', acousticRole: 'wall', collision: false,
         });
-        const eastHeadY = Math.min(lanternHeight - 0.5, 10.60);
-        mb.addBox({
+        const baseEastHeadY = Math.min(lanternHeight - 0.5, 10.60);
+        const baseLanternOpenH = Math.max(1.2, Math.min(3.2, lanternHeight - 8.0));
+        const maxLanternOpenH = Math.max(baseLanternOpenH, Math.min(3.2, lanternTopE - 7.80));
+        const lanternOpenH = round(clamp(baseLanternOpenH * (1 + ctx.tonal.lanternFlareFactor), baseLanternOpenH, maxLanternOpenH), 3);
+        const eastHeadY = round(Math.max(baseEastHeadY, 7.40 + lanternOpenH), 3);
+        const elLanternEastHead = mb.addBox({
             id: 'el-lantern-east-head',
             roomId: rmLantern,
             kind: 'lantern',
             material: 'limestone_ashlar',
-            cx: -12.125, y0: eastHeadY, cz: -3.0, dx: 0.65, dy: Math.max(0.6, lanternTopE - eastHeadY), dz: 6.0,
+            cx: -12.125, y0: eastHeadY, cz: -3.0, dx: 0.65, dy: Math.max(0.4, lanternTopE - eastHeadY), dz: 6.0,
             structuralRole: 'primary-bearing', acousticRole: 'wall', collision: false,
         });
         // Asymmetric sloping timber-coffered lantern roof deck (11.50 m East -> 10.10 m West)
@@ -1189,23 +1200,41 @@ export function buildReturningCourt(ctx, recipe, plate) {
             roomId: rmLantern,
             kind: 'glazing',
             material: 'glazing_clear',
-            cx: -12.22, y0: 7.40, cz: -3.0, dx: 0.06, dy: Math.max(1.2, Math.min(3.2, lanternHeight - 8.0)), dz: 6.0,
+            cx: -12.22, y0: 7.40, cz: -3.0, dx: 0.06, dy: lanternOpenH, dz: 6.0,
             structuralRole: 'enclosure', acousticRole: 'none', collision: false,
         });
         lanternApertureId = mb.addOpening({
             id: 'op-lantern-east',
             hostElementId: elLanternEastLower,
             kind: 'clerestory',
-            center: [-12.125, 9.0, -3.0],
+            center: [-12.125, round(7.40 + lanternOpenH * 0.5, 3), -3.0],
             width: 6.0,
-            height: Math.max(1.2, Math.min(3.2, lanternHeight - 8.0)),
+            height: lanternOpenH,
             sillY: 7.40,
-            revealDepth: 0.65,
+            revealDepth: courtRevealDepth,
             normal: [1, 0, 0],
             glazed: true,
             glazingInset: 0.24,
             connectsRooms: [rmLantern, 'exterior'],
         });
+        if (ctx.tonal.active && ctx.tonal.lanternFlareFactor > 0) {
+            const flarePct = Math.round(ctx.tonal.lanternFlareFactor * 100);
+            mb.addProvenance({
+                id: 'prov-tonal-lantern-flare',
+                rule: 'tonal',
+                offSwitch: 'tonal',
+                musicalFeature: 'tonal.tensileStrain',
+                timeIntervalSec: [0, round(ctx.duration, 3)],
+                elementIds: [elLanternEastHead],
+                openingIds: [lanternApertureId],
+                parameter: 'lanternApertureHeight',
+                baselineValue: round(baseLanternOpenH, 3),
+                computedValue: lanternOpenH,
+                delta: round(lanternOpenH - baseLanternOpenH, 3),
+                confidence: 0.88,
+                reason: `Sustained tensile strain (${ctx.tonal.meanStrain.toFixed(2)}) flares the clerestory lantern aperture by ${flarePct}%${ctx.tonal.keyName ? ` (key ${ctx.tonal.keyName})` : ''}.`,
+            });
+        }
         // Roof coping & bronze scupper J-06
         mb.addJoint({
             id: 'jt-lantern-scupper',
@@ -1527,6 +1556,49 @@ export function buildReturningCourt(ctx, recipe, plate) {
             occluderElementId: elEntryConcealWall,
         },
     });
+
+    // Spiral Array harmonic tension provenance (strictly gated under rules.tonal)
+    if (ctx.tonal.active) {
+        const keySuffix = ctx.tonal.keyName ? ` in ${ctx.tonal.keyName}` : '';
+        const bayLabel = peakStrainBay.bayIdx >= 0 ? `Bay ${peakStrainBay.bayIdx + 1}` : 'Court perimeter';
+        const bayStrain = peakStrainBay.bayIdx >= 0 ? peakStrainBay.strain : ctx.tonal.meanStrain;
+        const bayPct = peakStrainBay.bayIdx >= 0
+            ? Math.round(peakStrainBay.apertureMod * 100)
+            : Math.round(-ctx.tonal.revealDepthMod * 100);
+        const actionWord = bayPct < 0 ? 'compressed' : bayPct > 0 ? 'relaxed' : 'held';
+        const qualifier = bayStrain >= 0.5 ? 'high' : 'low';
+        mb.addProvenance({
+            id: 'prov-tonal-bay-tension',
+            rule: 'tonal',
+            offSwitch: 'tonal',
+            musicalFeature: 'tonal.tensileStrain',
+            timeIntervalSec: [0, round(ctx.duration, 3)],
+            elementIds: peakStrainBay.elementId ? [peakStrainBay.elementId] : bayElementIds.slice(0, 4),
+            openingIds: peakStrainBay.openingId ? [peakStrainBay.openingId] : bayOpeningIds.slice(0, 4),
+            parameter: 'courtRevealDepth',
+            baselineValue: round(0.65 + strata.arcade, 3),
+            computedValue: courtRevealDepth,
+            delta: round(courtRevealDepth - (0.65 + strata.arcade), 3),
+            confidence: 0.88,
+            reason: `${bayLabel} aperture ${actionWord} ${Math.abs(bayPct)}% by ${qualifier} tensile strain (${bayStrain.toFixed(2)})${keySuffix}; reveal depth ${courtRevealDepth.toFixed(2)} m.`,
+        });
+        if (ctx.tonal.thresholdWidenM > 0) {
+            mb.addProvenance({
+                id: 'prov-tonal-cadence-threshold',
+                rule: 'tonal',
+                offSwitch: 'tonal',
+                musicalFeature: 'tonal.cloudMomentum',
+                timeIntervalSec: [0, round(ctx.duration, 3)],
+                elementIds: [elThresholdBronze],
+                parameter: 'entryThresholdDepthM',
+                baselineValue: 0.14,
+                computedValue: thresholdDepth,
+                delta: round(thresholdDepth - 0.14, 3),
+                confidence: 0.88,
+                reason: `Peak cadential cloud momentum (${ctx.tonal.peakMomentum.toFixed(2)}) widens the bronze threshold datum by ${round(thresholdDepth - 0.14, 3).toFixed(2)} m${keySuffix}.`,
+            });
+        }
+    }
 
     // Plate provenance if active
     if (plate.active) {
