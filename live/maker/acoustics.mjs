@@ -225,10 +225,15 @@ function getModelIndex(model) {
 
     const elementsById = new Map();
     const blockers = [];
+    let hasMeshElements = false;
     for (const el of model.elements || []) {
         elementsById.set(el.id, el);
         if (el.acousticRole === 'none' || el.kind === 'glazing') continue;
-        // Skip thin finish slabs/floors/roofs? No — walls, piers, beams, screens, roofs, floors all matter!
+        // Hollow curved/vaulted mesh shells must not create solid interior-filling AABB blockers.
+        if (el.solid?.shape === 'mesh') {
+            hasMeshElements = true;
+            continue;
+        }
         // Floors/roofs can block rays between vertically separated levels (e.g. Excavated Terrace).
         const b = elementBounds(el);
         if (!b) continue;
@@ -242,6 +247,55 @@ function getModelIndex(model) {
             openFraction: Number.isFinite(el.openFraction) ? clamp(el.openFraction, 0, 1) : 0,
             isFloorOrRoof: el.acousticRole === 'floor' || el.acousticRole === 'roof',
         });
+    }
+    if (hasMeshElements && Array.isArray(model.circulation?.obstacles)) {
+        for (const obs of model.circulation.obstacles) {
+            if (!obs) continue;
+            const y0 = Number.isFinite(obs.yMin) ? obs.yMin : 0;
+            const y1 = Number.isFinite(obs.yMax) ? obs.yMax : 6;
+            if (obs.kind === 'box' && Number.isFinite(obs.x) && Number.isFinite(obs.z) && obs.w > 0 && obs.d > 0) {
+                blockers.push({
+                    id: obs.id || 'obs-box',
+                    roomId: 'site',
+                    kind: 'wall',
+                    material: 'limestone_ashlar',
+                    low: [obs.x - obs.w * 0.5, y0, obs.z - obs.d * 0.5],
+                    high: [obs.x + obs.w * 0.5, y1, obs.z + obs.d * 0.5],
+                    openFraction: 0,
+                    isFloorOrRoof: false,
+                });
+            } else if (obs.kind === 'circle' && Number.isFinite(obs.x) && Number.isFinite(obs.z) && obs.r > 0) {
+                blockers.push({
+                    id: obs.id || 'obs-col',
+                    roomId: 'site',
+                    kind: 'column',
+                    material: 'limestone_ashlar',
+                    low: [obs.x - obs.r, y0, obs.z - obs.r],
+                    high: [obs.x + obs.r, y1, obs.z + obs.r],
+                    openFraction: 0,
+                    isFloorOrRoof: false,
+                });
+            } else if (obs.kind === 'segment' && Array.isArray(obs.a) && Array.isArray(obs.b)) {
+                const r = Number.isFinite(obs.r) ? Math.max(0.04, obs.r) : 0.08;
+                const minX = Math.min(obs.a[0], obs.b[0]) - r;
+                const maxX = Math.max(obs.a[0], obs.b[0]) + r;
+                const minZ = Math.min(obs.a[1], obs.b[1]) - r;
+                const maxZ = Math.max(obs.a[1], obs.b[1]) + r;
+                // Only add axis-aligned or compact wall segments as AABB blockers to avoid diagonal box bloat
+                if (Math.min(maxX - minX, maxZ - minZ) <= 1.2) {
+                    blockers.push({
+                        id: obs.id || 'obs-seg',
+                        roomId: 'site',
+                        kind: 'wall',
+                        material: 'limestone_ashlar',
+                        low: [minX, y0, minZ],
+                        high: [maxX, y1, maxZ],
+                        openFraction: 0,
+                        isFloorOrRoof: false,
+                    });
+                }
+            }
+        }
     }
 
     const faces = (model.acoustics?.faces || []).filter(

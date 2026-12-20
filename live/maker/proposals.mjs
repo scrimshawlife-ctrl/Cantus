@@ -8,6 +8,7 @@
 // ZERO piece/composer/filename hardcoding: every geometric decision emerges from MusicalAnalysis + Recipe + Plate.
 
 import {
+    PRECEDENT_IDS,
     defaultRecipe,
     normalizeProposalId,
     validateRecipe,
@@ -20,11 +21,14 @@ import {
 import { buildReturningCourt } from './proposals/returning-court.mjs';
 import { buildBranchingHall } from './proposals/branching-hall.mjs';
 import { buildExcavatedTerrace } from './proposals/excavated-terrace.mjs';
+import { buildBridgedProposal } from './proposals/precedent-bridge.mjs';
 
 export const PROPOSAL_IDS = Object.freeze([
     'returning-court',
     'branching-hall',
     'excavated-terrace',
+    'cymatic-hall',
+    ...PRECEDENT_IDS,
 ]);
 
 export { returningCourtExampleRecipe };
@@ -49,5 +53,6 @@ export function generateBuildingModel(analysis, recipeInput = null, plate = null
 
     if (pid === 'returning-court') return buildReturningCourt(ctx, recipe, plateSampler);
     if (pid === 'branching-hall') return buildBranchingHall(ctx, recipe, plateSampler);
-    return buildExcavatedTerrace(ctx, recipe, plateSampler);
+    if (pid === 'excavated-terrace') return buildExcavatedTerrace(ctx, recipe, plateSampler);
+    return buildBridgedProposal(pid, ctx, recipe, plate);
 }

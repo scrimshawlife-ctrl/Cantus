@@ -206,6 +206,24 @@ export function evaluateFloorElevation(floor, x, z) {
             }
             return { y: smoothY, exactStepY, slope: run > EPS ? Math.abs(rise) / run : 0 };
         }
+        if (fn.kind === 'radial') {
+            const r = Math.hypot(x - (fn.cx ?? 0), z - (fn.cz ?? 0));
+            const r0 = Number.isFinite(fn.r0) ? fn.r0 : 0;
+            const r1 = Number.isFinite(fn.r1) ? fn.r1 : r0 + 1;
+            const dr = r1 - r0;
+            const t = Math.abs(dr) > EPS ? clamp((r - r0) / dr, 0, 1) : 0;
+            const y0 = Number.isFinite(fn.y0) ? fn.y0 : 0;
+            const y1 = Number.isFinite(fn.y1) ? fn.y1 : y0;
+            const rise = y1 - y0;
+            const smoothY = y0 + rise * t;
+            let exactStepY = smoothY;
+            if (Number.isFinite(fn.risers) && fn.risers > 0) {
+                const steps = Math.max(1, Math.round(fn.risers));
+                const k = clamp(Math.floor(t * steps + 0.5), 0, steps);
+                exactStepY = y0 + (rise * k) / steps;
+            }
+            return { y: smoothY, exactStepY, slope: Math.abs(dr) > EPS ? Math.abs(rise) / Math.abs(dr) : 0 };
+        }
     }
     const y = Number.isFinite(floor?.elevation)
         ? floor.elevation
@@ -1671,7 +1689,62 @@ function rayIntersectsElement(origin, dir, el, maxT) {
 
     const box = getElementAABB(el);
     if (!box) return null;
-    return rayIntersectsAABB(origin, dir, box.low, box.high, maxT);
+    const boxHit = rayIntersectsAABB(origin, dir, box.low, box.high, maxT);
+    if (!boxHit) return null;
+
+    if (solid?.shape === 'mesh' && solid.positions && solid.positions.length >= 9) {
+        const pos = solid.positions;
+        const idx = solid.indices && solid.indices.length >= 3 ? solid.indices : null;
+        const triCount = idx ? Math.floor(idx.length / 3) : Math.floor(pos.length / 9);
+        const vertCount = Math.floor(pos.length / 3);
+        let bestT = maxT;
+        let bestN = null;
+        for (let t = 0; t < triCount; t++) {
+            const i0 = idx ? idx[t * 3] : t * 3;
+            const i1 = idx ? idx[t * 3 + 1] : t * 3 + 1;
+            const i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+            if (i0 < 0 || i0 >= vertCount || i1 < 0 || i1 >= vertCount || i2 < 0 || i2 >= vertCount) continue;
+            const o0 = i0 * 3, o1 = i1 * 3, o2 = i2 * 3;
+            const ax = pos[o0], ay = pos[o0 + 1], az = pos[o0 + 2];
+            const e1x = pos[o1] - ax, e1y = pos[o1 + 1] - ay, e1z = pos[o1 + 2] - az;
+            const e2x = pos[o2] - ax, e2y = pos[o2 + 1] - ay, e2z = pos[o2 + 2] - az;
+            const px = dir[1] * e2z - dir[2] * e2y;
+            const py = dir[2] * e2x - dir[0] * e2z;
+            const pz = dir[0] * e2y - dir[1] * e2x;
+            const det = e1x * px + e1y * py + e1z * pz;
+            if (Math.abs(det) < 1e-9) continue;
+            const invDet = 1 / det;
+            const tx = origin[0] - ax, ty = origin[1] - ay, tz = origin[2] - az;
+            const u = (tx * px + ty * py + tz * pz) * invDet;
+            if (u < -1e-6 || u > 1 + 1e-6) continue;
+            const qx = ty * e1z - tz * e1y;
+            const qy = tz * e1x - tx * e1z;
+            const qz = tx * e1y - ty * e1x;
+            const v = (dir[0] * qx + dir[1] * qy + dir[2] * qz) * invDet;
+            if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+            const hitT = (e2x * qx + e2y * qy + e2z * qz) * invDet;
+            if (hitT > 1e-4 && hitT < bestT) {
+                bestT = hitT;
+                bestN = normalize3([
+                    e1y * e2z - e1z * e2y,
+                    e1z * e2x - e1x * e2z,
+                    e1x * e2y - e1y * e2x,
+                ]);
+            }
+        }
+        if (!bestN) return null;
+        return {
+            t: bestT,
+            point: [
+                origin[0] + dir[0] * bestT,
+                origin[1] + dir[1] * bestT,
+                origin[2] + dir[2] * bestT,
+            ],
+            normal: bestN,
+        };
+    }
+
+    return boxHit;
 }
 
 function pointInsideOpening(pt, op) {

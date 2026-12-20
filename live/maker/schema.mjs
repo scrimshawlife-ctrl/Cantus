@@ -181,6 +181,23 @@ export function canonicalStringify(value, seen = new WeakSet()) {
     }
     if (Array.isArray(value)) {
         if (seen.has(value)) throw Error('Circular reference in project data.');
+        // Fast path for flat numeric arrays (e.g. mesh positions/normals/indices)
+        let allNums = value.length > 0;
+        for (let i = 0; i < value.length; i++) {
+            if (typeof value[i] !== 'number') {
+                allNums = false;
+                break;
+            }
+        }
+        if (allNums) {
+            const parts = new Array(value.length);
+            for (let i = 0; i < value.length; i++) {
+                const n = value[i];
+                if (!Number.isFinite(n)) throw Error('Cannot hash non-finite number.');
+                parts[i] = Object.is(n, -0) ? '0' : String(n);
+            }
+            return '[' + parts.join(',') + ']';
+        }
         seen.add(value);
         const out = '[' + value.map((v) => canonicalStringify(v, seen)).join(',') + ']';
         seen.delete(value);
@@ -212,7 +229,16 @@ function deepFreeze(obj, seen = new WeakSet()) {
     if (obj === null || typeof obj !== 'object' || seen.has(obj)) return obj;
     if (ArrayBuffer.isView(obj)) return obj;
     seen.add(obj);
-    for (const v of Object.values(obj)) deepFreeze(v, seen);
+    if (Array.isArray(obj)) {
+        for (let i = 0; i < obj.length; i++) {
+            const v = obj[i];
+            if (v !== null && typeof v === 'object') deepFreeze(v, seen);
+        }
+    } else {
+        for (const v of Object.values(obj)) {
+            if (v !== null && typeof v === 'object') deepFreeze(v, seen);
+        }
+    }
     return Object.freeze(obj);
 }
 
@@ -232,9 +258,22 @@ function assertFiniteDeep(value, path = '$', seen = new WeakSet()) {
     if (seen.has(value)) throw Error(`Circular reference at ${path}.`);
     seen.add(value);
     if (Array.isArray(value)) {
-        for (let i = 0; i < value.length; i++) assertFiniteDeep(value[i], `${path}[${i}]`, seen);
+        for (let i = 0; i < value.length; i++) {
+            const v = value[i];
+            if (typeof v === 'number') {
+                if (!Number.isFinite(v)) throw Error(`Non-finite number at ${path}[${i}].`);
+            } else if (v !== null && typeof v === 'object') {
+                assertFiniteDeep(v, `${path}[${i}]`, seen);
+            }
+        }
     } else {
-        for (const [k, v] of Object.entries(value)) assertFiniteDeep(v, `${path}.${k}`, seen);
+        for (const [k, v] of Object.entries(value)) {
+            if (typeof v === 'number') {
+                if (!Number.isFinite(v)) throw Error(`Non-finite number at ${path}.${k}.`);
+            } else if (v !== null && typeof v === 'object') {
+                assertFiniteDeep(v, `${path}.${k}`, seen);
+            }
+        }
     }
     seen.delete(value);
 }
@@ -733,6 +772,80 @@ export function validateBuildingModel(model) {
                         `${path}.thickness`,
                         `Element "${el.id}" has near-zero thickness (${el.thickness} m).`,
                     );
+                }
+            }
+            if (isPlainObject(el.solid) && el.solid.shape === 'mesh') {
+                const pos = el.solid.positions;
+                const isSeq = (arr) => Array.isArray(arr) || ArrayBuffer.isView(arr);
+                const hasIndices = el.solid.indices !== undefined;
+                if (!isSeq(pos) || pos.length < 9 || pos.length % 3 !== 0) {
+                    addErr(
+                        'INVALID_MESH_POSITIONS',
+                        `${path}.solid.positions`,
+                        `Mesh element "${el.id}" requires positions with at least 9 finite numbers (multiple of 3).`,
+                    );
+                } else {
+                    if (!hasIndices && pos.length % 9 !== 0) {
+                        addErr(
+                            'INVALID_MESH_POSITIONS',
+                            `${path}.solid.positions`,
+                            `Non-indexed mesh element "${el.id}" positions length (${pos.length}) must be a multiple of 9.`,
+                        );
+                    }
+                    for (let k = 0; k < pos.length; k++) {
+                        if (typeof pos[k] !== 'number' || !Number.isFinite(pos[k])) {
+                            addErr(
+                                'INVALID_MESH_POSITIONS',
+                                `${path}.solid.positions[${k}]`,
+                                `Mesh element "${el.id}" has non-finite position coordinate.`,
+                            );
+                            break;
+                        }
+                    }
+                }
+                if (el.solid.normals !== undefined) {
+                    const nor = el.solid.normals;
+                    if (!isSeq(nor) || !isSeq(pos) || nor.length !== pos.length) {
+                        addErr(
+                            'INVALID_MESH_NORMALS',
+                            `${path}.solid.normals`,
+                            `Mesh element "${el.id}" normals must match positions length.`,
+                        );
+                    } else {
+                        for (let k = 0; k < nor.length; k++) {
+                            if (typeof nor[k] !== 'number' || !Number.isFinite(nor[k])) {
+                                addErr(
+                                    'INVALID_MESH_NORMALS',
+                                    `${path}.solid.normals[${k}]`,
+                                    `Mesh element "${el.id}" has non-finite normal component.`,
+                                );
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (hasIndices) {
+                    const idx = el.solid.indices;
+                    const vertCount = isSeq(pos) ? Math.floor(pos.length / 3) : 0;
+                    if (!isSeq(idx) || idx.length < 3 || idx.length % 3 !== 0) {
+                        addErr(
+                            'INVALID_MESH_INDICES',
+                            `${path}.solid.indices`,
+                            `Mesh element "${el.id}" indices must be a non-empty triangle multiple of 3.`,
+                        );
+                    } else {
+                        for (let k = 0; k < idx.length; k++) {
+                            const vi = idx[k];
+                            if (typeof vi !== 'number' || !Number.isInteger(vi) || vi < 0 || vi >= vertCount) {
+                                addErr(
+                                    'INVALID_MESH_INDICES',
+                                    `${path}.solid.indices[${k}]`,
+                                    `Mesh element "${el.id}" index ${vi} out of range [0, ${vertCount - 1}].`,
+                                );
+                                break;
+                            }
+                        }
+                    }
                 }
             }
             if (el.kind === 'water-basin') {

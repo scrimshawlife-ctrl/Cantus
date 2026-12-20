@@ -29,6 +29,7 @@ import {
     classifyProjectInput,
     migrateProject,
     defaultRecipe,
+    normalizeProposalId,
     createDesignRevision,
 } from './maker/schema.mjs';
 import { defaults as plateDefaults } from './maker/plate.mjs';
@@ -1060,19 +1061,16 @@ function createWorldController() {
                     studio?.activate();
                 },
                 onProposalChange: (proposalId) => {
-                    if (V2_PROPOSAL_IDS.includes(proposalId)) {
-                        const nextRecipe = defaultRecipe(proposalId, {
+                    const pid = normalizeProposalId(proposalId);
+                    if (V2_PROPOSAL_IDS.includes(pid)) {
+                        const nextRecipe = defaultRecipe(pid, {
                             rules: recipe?.rules,
                             parameters: {
                                 ...(recipe?.parameters || {}),
-                                span: proposalId === 'returning-court' ? 36 : 24,
+                                span: pid === 'returning-court' ? 36 : 24,
                             },
                         });
                         rebuild(nextRecipe, analysis || bwvAnalysis(), plate);
-                    } else if (studio) {
-                        close();
-                        studio.activate();
-                        if (proposalId !== 'cymatic-hall') studio.choose(proposalId);
                     }
                 },
                 onRecipeChange: (nextRecipe) => rebuild(nextRecipe, analysis, plate),
@@ -1374,11 +1372,10 @@ function createWorldController() {
         }
         if (migrated.project) {
             const p = migrated.project;
-            const pid = V2_PROPOSAL_IDS.includes(p.recipe.proposalId)
-                ? p.recipe.proposalId
-                : 'returning-court';
+            const normPid = normalizeProposalId(p.recipe.proposalId);
+            const pid = V2_PROPOSAL_IDS.includes(normPid) ? normPid : 'returning-court';
             const nextRecipe =
-                p.recipe.proposalId === pid ? p.recipe : defaultRecipe(pid, { rules: p.recipe.rules });
+                normPid === pid ? p.recipe : defaultRecipe(pid, { rules: p.recipe.rules });
             const nextAnalysis = p.analysis || bwvAnalysis();
             const nextModel = p.model || generateBuildingModel(nextAnalysis, nextRecipe, p.plate || plateDefaults);
             const nextRev = p.model

@@ -27,6 +27,7 @@ import {
     classifyProjectInput,
     migrateProject,
     defaultRecipe,
+    normalizeProposalId,
     createDesignRevision,
 } from './schema.mjs';
 
@@ -35,7 +36,8 @@ const V2_PROPOSAL_OPTIONS = [
     ['branching-hall', 'Branching Hall (Proposal B)'],
     ['excavated-terrace', 'Excavated Terrace (Proposal C)'],
 ];
-const isV2Proposal = (id) => V2_PROPOSAL_IDS.includes(id);
+const CORE_V2_PROPOSAL_IDS = V2_PROPOSAL_OPTIONS.map(([id]) => id);
+const isCoreV2Proposal = (id) => CORE_V2_PROPOSAL_IDS.includes(id);
 
 function deriveAnalysisFromDrive(drive, rawAudio = null) {
     if (rawAudio?.samples && rawAudio?.rate) {
@@ -409,7 +411,8 @@ export class Maker {
         const key = JSON.stringify(plate);
         const r = this.source === drive && this.key === key ? this.r : response(plate, drive);
         let model, views, svg, v2Revision = null, v2Model = null, v2Tess = null, v2Recipe = null, analysis = null;
-        if (isV2Proposal(design.id)) {
+        if (restoredV2 || isCoreV2Proposal(design.id)) {
+            const v2Pid = normalizeProposalId(restoredV2?.recipe?.proposalId || design.id);
             analysis =
                 restoredV2?.analysis ||
                 (this.source === drive && this.rawAudio === rawAudio && this.analysis
@@ -417,7 +420,7 @@ export class Maker {
                     : deriveAnalysisFromDrive(drive, rawAudio));
             v2Recipe =
                 restoredV2?.recipe ||
-                defaultRecipe(design.id, {
+                defaultRecipe(v2Pid, {
                     rules: {
                         ...(this.v2Recipe?.rules || {}),
                         plateInfluence: design.strength,
@@ -431,7 +434,7 @@ export class Maker {
                     curatorOverrides: this.v2Recipe?.curatorOverrides || [],
                     sectionEdits: this.v2Recipe?.sectionEdits || [],
                 });
-            v2Model = restoredV2?.model || generateBuildingModel(analysis, v2Recipe, plate);
+            v2Model = restoredV2?.model || generateBuildingModel(analysis, v2Recipe, { ...plate, response: r });
             v2Tess = tessellateBuildingModel(v2Model);
             const cleanV2Model = { ...v2Model };
             delete cleanV2Model.buffers;
@@ -611,19 +614,33 @@ export class Maker {
             let rev = this.v2Revision;
             let tess = this.v2Tess;
             if (!rev) {
+                const pid = normalizeProposalId(this.design.id);
+                const targetPid = V2_PROPOSAL_IDS.includes(pid) ? pid : 'returning-court';
                 const analysis = this.analysis || deriveAnalysisFromDrive(this.drive, this.rawAudio);
-                const recipe = defaultRecipe('returning-court', {
+                const recipe = defaultRecipe(targetPid, {
                     rules: { plateInfluence: this.design.strength },
                     parameters: {
-                        span: Math.max(24, this.design.span),
+                        span: this.design.span,
                         bays: this.design.bays,
                         target: this.design.target,
                         eyeHeight: 1.6,
                     },
                 });
-                const v2Model = generateBuildingModel(analysis, recipe, this.plate);
+                const v2Model = generateBuildingModel(analysis, recipe, {
+                    ...this.plate,
+                    response: this.r,
+                });
                 tess = tessellateBuildingModel(v2Model);
-                rev = createDesignRevision({ analysis, recipe, plate: this.plate, model: v2Model });
+                const cleanV2Model = { ...v2Model };
+                delete cleanV2Model.buffers;
+                delete cleanV2Model.normals;
+                delete cleanV2Model.uvs;
+                rev = createDesignRevision({
+                    analysis,
+                    recipe,
+                    plate: this.plate,
+                    model: cleanV2Model,
+                });
             }
             this.box.close();
             this.onEnterWorld(rev, tess, this.label, this.rawAudio, this.drive);

@@ -217,6 +217,22 @@ export const MATERIAL_ALIASES = Object.freeze({
     slate: 'court_gravel',
     roman: 'limestone_ashlar',
     brick: 'limestone_ashlar',
+    sand: 'court_gravel',
+    clay: 'court_gravel',
+    rock: 'limestone_ashlar',
+    andstone: 'limestone_ashlar',
+    andvault: 'limestone_ashlar',
+    arteson: 'timber_soffit',
+    mosaic: 'bronze_patinated',
+    paving: 'limestone_honed',
+    tierFace: 'limestone_ashlar',
+    tierTop: 'limestone_honed',
+    floorRome: 'limestone_honed',
+    drumRome: 'limestone_ashlar',
+    recessRome: 'limestone_ashlar',
+    shaftRome: 'limestone_ashlar',
+    vaultLower: 'limestone_ashlar',
+    vaultUpper: 'limestone_ashlar',
 });
 
 export function resolveMaterialKey(key, options = {}) {
@@ -496,6 +512,84 @@ class MeshBuilder {
             uv2: opts.uv3,
         });
         return a || b;
+    }
+
+    addMesh(materialKey, solid) {
+        const b = this._bucket(materialKey);
+        if (!b || !solid) return 0;
+        const pos = solid.positions;
+        if (!pos || pos.length < 9 || pos.length % 3 !== 0) return 0;
+        const norIn = solid.normals && solid.normals.length === pos.length ? solid.normals : null;
+        const indices = solid.indices && solid.indices.length >= 3 ? solid.indices : null;
+        const vertCount = Math.floor(pos.length / 3);
+        const triCount = indices ? Math.floor(indices.length / 3) : Math.floor(pos.length / 9);
+        const outPos = b.positions;
+        const outNor = b.normals;
+        const outUv = b.uvs;
+        const groupActive = Boolean(this.currentGroup && this.currentGroup.material === b.material);
+        const mn = groupActive ? this.currentGroup.min : null;
+        const mx = groupActive ? this.currentGroup.max : null;
+
+        let emitted = 0;
+        for (let t = 0; t < triCount; t++) {
+            const i0 = indices ? indices[t * 3] : t * 3;
+            const i1 = indices ? indices[t * 3 + 1] : t * 3 + 1;
+            const i2 = indices ? indices[t * 3 + 2] : t * 3 + 2;
+            if (
+                i0 < 0 || i0 >= vertCount ||
+                i1 < 0 || i1 >= vertCount ||
+                i2 < 0 || i2 >= vertCount
+            ) {
+                continue;
+            }
+            const o0 = i0 * 3, o1 = i1 * 3, o2 = i2 * 3;
+            const p0 = [pos[o0], pos[o0 + 1], pos[o0 + 2]];
+            const p1 = [pos[o1], pos[o1 + 1], pos[o1 + 2]];
+            const p2 = [pos[o2], pos[o2 + 1], pos[o2 + 2]];
+            if (!isFiniteVec3(p0) || !isFiniteVec3(p1) || !isFiniteVec3(p2)) continue;
+
+            const e1 = vecSub(p1, p0);
+            const e2 = vecSub(p2, p0);
+            const cr = vecCross(e1, e2);
+            const len = vecLen(cr);
+            if (!Number.isFinite(len) || len * 0.5 <= MIN_TRI_AREA) continue;
+            const gN = [cr[0] / len, cr[1] / len, cr[2] / len];
+
+            const resolveNormal = (off) => {
+                if (!norIn) return gN;
+                const raw = [norIn[off], norIn[off + 1], norIn[off + 2]];
+                if (!isFiniteVec3(raw)) return gN;
+                const nl = vecLen(raw);
+                if (!Number.isFinite(nl) || nl < 1e-8) return gN;
+                const unit = [raw[0] / nl, raw[1] / nl, raw[2] / nl];
+                // Preserve smooth shading while guaranteeing normals never oppose triangle winding
+                return vecDot(gN, unit) < 0.05 ? gN : unit;
+            };
+
+            const n0 = resolveNormal(o0);
+            const n1 = resolveNormal(o1);
+            const n2 = resolveNormal(o2);
+            const uv0 = computePlanarUV(p0, n0);
+            const uv1 = computePlanarUV(p1, n1);
+            const uv2 = computePlanarUV(p2, n2);
+
+            outPos.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2]);
+            outNor.push(n0[0], n0[1], n0[2], n1[0], n1[1], n1[2], n2[0], n2[1], n2[2]);
+            outUv.push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1]);
+
+            if (mn && mx) {
+                for (const v of [p0, p1, p2]) {
+                    if (v[0] < mn[0]) mn[0] = v[0];
+                    if (v[1] < mn[1]) mn[1] = v[1];
+                    if (v[2] < mn[2]) mn[2] = v[2];
+                    if (v[0] > mx[0]) mx[0] = v[0];
+                    if (v[1] > mx[1]) mx[1] = v[1];
+                    if (v[2] > mx[2]) mx[2] = v[2];
+                }
+            }
+            emitted++;
+        }
+        return emitted;
     }
 
     // Closed axis-aligned or Y-rotated box, with optional chamfered vertical edges.
@@ -2196,6 +2290,7 @@ export function tessellateBuildingModel(model, options = {}) {
         // Acoustic timber slat screen wall
         if (
             box &&
+            s.shape !== 'mesh' &&
             (el.kind === 'screen' || mat === 'timber_endgrain') &&
             Number.isFinite(el.openFraction) &&
             el.openFraction > 0.05 &&
@@ -2214,7 +2309,9 @@ export function tessellateBuildingModel(model, options = {}) {
         });
 
         const shape = s.shape || 'box';
-        if (shape === 'extruded-poly' || shape === 'prism') {
+        if (shape === 'mesh') {
+            mb.addMesh(mat, s);
+        } else if (shape === 'extruded-poly' || shape === 'prism') {
             const pts = Array.isArray(s.points) ? s.points : null;
             const h = Number.isFinite(s.thickness)
                 ? s.thickness
@@ -2262,7 +2359,7 @@ export function tessellateBuildingModel(model, options = {}) {
         mb.endGroup();
 
         // Add coffered timber soffit ribs beneath timber roof/ceiling assemblies
-        if (box && (el.kind === 'roof' || el.kind === 'slab') && resolveMaterialKey(mat) === 'timber_soffit') {
+        if (box && shape !== 'mesh' && (el.kind === 'roof' || el.kind === 'slab') && resolveMaterialKey(mat) === 'timber_soffit') {
             emitTimberSoffitAssembly(mb, el, box);
         }
     }

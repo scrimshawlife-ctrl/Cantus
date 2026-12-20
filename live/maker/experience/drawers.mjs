@@ -79,7 +79,7 @@ export function renderNewcomerEntryHTML(state) {
     <article class="cx-entry-card cx-entry-library" data-priority="secondary">
       <span class="cx-kicker">03 · Library</span>
       <h2>Explore buildings</h2>
-      <p>Compare Returning Court, Branching Hall, Excavated Terrace, legacy Cymatic Hall, and 12 historical precedents.</p>
+      <p>Compare Returning Court, Branching Hall, Excavated Terrace, Cymatic Hall, and 12 adapted historical precedents.</p>
       <div class="cx-entry-actions">
         <button type="button" class="cx-btn-secondary" data-cx="explore-buildings">Explore buildings</button>
       </div>
@@ -91,9 +91,8 @@ export function renderNewcomerEntryHTML(state) {
 export function renderHudHTML(state, stops = []) {
     const proposalGroups = [
         { label: 'Architectural Proposals', items: PROPOSAL_CATALOG.filter((p) => p.group === 'proposals') },
-        { label: 'Legacy', items: PROPOSAL_CATALOG.filter((p) => p.group === 'legacy') },
-        { label: 'Historical Precedents', items: PROPOSAL_CATALOG.filter((p) => p.group === 'precedents') },
-    ];
+        { label: 'Adapted Precedents', items: PROPOSAL_CATALOG.filter((p) => p.group === 'precedents') },
+    ].filter((g) => g.items.length > 0);
 
     const proposalOptions = proposalGroups
         .map(
