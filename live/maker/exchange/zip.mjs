@@ -3,6 +3,7 @@
 
 import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
 import { SCHEMA_V2, createDesignRevision, defaultRecipe } from '../schema.mjs';
+import { computeDaylightAudit, summarizeDaylightAudit } from '../daylight-audit.mjs';
 import { ensureTessellation } from './shared.mjs';
 import { buildModelGLB } from './glb.mjs';
 import { buildModelDrawings, buildSharePlateSVG } from './svg.mjs';
@@ -74,6 +75,19 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
         tess: t,
     });
 
+    // Compute CIE Standard Overcast Sky Daylight Audit summary without mutating
+    // recipe/model/analysis so legacy revisionId remains strictly bit-identical.
+    const daylightAuditSummary =
+        options.includeDaylightAudit === false
+            ? null
+            : summarizeDaylightAudit(
+                  options.daylightAudit || computeDaylightAudit(rawModel, t),
+              );
+
+    const designJsonPayload = daylightAuditSummary
+        ? { ...canonicalRevision, daylightAudit: daylightAuditSummary }
+        : canonicalRevision;
+
     const provenanceJson = JSON.stringify(
         {
             schema: SCHEMA_V2,
@@ -83,6 +97,7 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
             curatorOverrides: recipe.curatorOverrides || [],
             sectionEdits: recipe.sectionEdits || [],
             modelProvenance: rawModel.provenance || [],
+            ...(daylightAuditSummary ? { daylightAudit: daylightAuditSummary } : {}),
         },
         null,
         2,
@@ -131,7 +146,7 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
 
     /** @type {Record<string, Uint8Array>} */
     const files = {
-        'Design.json': strToU8(JSON.stringify(canonicalRevision, null, 2)),
+        'Design.json': strToU8(JSON.stringify(designJsonPayload, null, 2)),
         'Building.glb': glbBytes,
         'Blueprint.svg': strToU8(drawings.blueprintSvg),
         'Plan.dxf': strToU8(drawings.planDxf),
@@ -174,6 +189,7 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
         zipBytes,
         files,
         revision: canonicalRevision,
+        daylightAudit: daylightAuditSummary,
         drawingsMeta: drawings.meta,
         studyModelStats,
         manifest: Object.entries(files).map(([name, bytes]) => ({

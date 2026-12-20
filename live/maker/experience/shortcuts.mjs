@@ -15,6 +15,8 @@ import {
     ACOUSTIC_SOURCES,
     SPATIAL_AUDIO_MODES,
     CUSTOM_T30_BOUNDS,
+    DEFAULT_SOLAR_CLOCK,
+    SOLAR_CLOCK_BOUNDS,
     PROPOSAL_CATALOG,
     MISSING_ITEM_LABELS,
     clamp,
@@ -62,17 +64,29 @@ export function createExperienceState(initial = {}) {
         },
         view: {
             lighting: 'morning-sun',
+            overlay: 'none',
             diagnostic: initial.materialMode === 'plain-plaster' ? 'plain-plaster' : 'architectural',
             quality: 'default',
             eyeHeight: 1.6,
             levelVerticals: true,
             reducedMotion: Boolean(initial.reducedMotion ?? false),
             ariaNarrationMuted: Boolean(initial.ariaNarrationMuted ?? false),
+            solarClock: { ...DEFAULT_SOLAR_CLOCK },
+            solarClockExpanded: false,
+            daylightAuditExpanded: false,
+            daylightAudit: null,
         },
         exportOpts: {
             includeIfc: Boolean(initial.exportOpts?.includeIfc ?? false),
             includeStudyModel: Boolean(initial.exportOpts?.includeStudyModel ?? false),
             studyModelScale: initial.exportOpts?.studyModelScale === 200 ? 200 : 100,
+        },
+        stillCapture: {
+            active: false,
+            mode: 'raster',
+            sample: 0,
+            maxSamples: 128,
+            canSaveNow: false,
         },
         acoustics: {
             dryWet: 'room',
@@ -164,6 +178,7 @@ export function reduceExperienceState(state, action, context = {}) {
                 poseHistory: [],
                 pinnedCamera: null,
                 acoustics: { ...state.acoustics, poseA: null, poseB: null, poseSlot: 'A', clapMetrics: null, auditionBay: null, targetPreset: null, tuningResult: null },
+                view: { ...state.view, daylightAudit: null },
                 ghostCompare: { ...state.ghostCompare, mode: 'none' },
                 ruleComparison: { ruleKey: null, delta: null },
             };
@@ -312,10 +327,34 @@ export function reduceExperienceState(state, action, context = {}) {
             };
         }
         case 'SET_VIEW': {
-            const nextView = { ...state.view, ...action.patch };
+            const patch = action.patch || {};
+            const nextView = { ...state.view, ...patch };
             if (!LIGHTING_MODES.some((m) => m.id === nextView.lighting)) nextView.lighting = state.view.lighting;
             if (!DIAGNOSTIC_MODES.some((m) => m.id === nextView.diagnostic)) nextView.diagnostic = state.view.diagnostic;
             if (!QUALITY_PRESETS.some((q) => q.id === nextView.quality)) nextView.quality = state.view.quality;
+            if (patch.solarClock) {
+                const sc = { ...(state.view.solarClock || DEFAULT_SOLAR_CLOCK), ...patch.solarClock };
+                sc.enabled = Boolean(sc.enabled);
+                sc.latitudeDeg = clamp(
+                    Number.isFinite(Number(sc.latitudeDeg)) ? Number(sc.latitudeDeg) : DEFAULT_SOLAR_CLOCK.latitudeDeg,
+                    SOLAR_CLOCK_BOUNDS.latitudeMin,
+                    SOLAR_CLOCK_BOUNDS.latitudeMax,
+                );
+                sc.dayOfYear = Math.round(clamp(
+                    Number.isFinite(Number(sc.dayOfYear)) ? Number(sc.dayOfYear) : DEFAULT_SOLAR_CLOCK.dayOfYear,
+                    SOLAR_CLOCK_BOUNDS.dayMin,
+                    SOLAR_CLOCK_BOUNDS.dayMax,
+                ));
+                sc.solarHour = clamp(
+                    Number.isFinite(Number(sc.solarHour)) ? Number(sc.solarHour) : DEFAULT_SOLAR_CLOCK.solarHour,
+                    SOLAR_CLOCK_BOUNDS.hourMin,
+                    SOLAR_CLOCK_BOUNDS.hourMax,
+                );
+                nextView.solarClock = sc;
+            } else if (patch.lighting) {
+                // Clicking canonical Morning Sun / Overcast Sky returns cleanly to preset lighting
+                nextView.solarClock = { ...(state.view.solarClock || DEFAULT_SOLAR_CLOCK), enabled: false };
+            }
             return { ...state, view: nextView };
         }
         case 'SET_EXPORT_OPTS': {
@@ -325,6 +364,38 @@ export function reduceExperienceState(state, action, context = {}) {
             nextOpts.studyModelScale = nextOpts.studyModelScale === 200 ? 200 : 100;
             return { ...state, exportOpts: nextOpts };
         }
+        case 'SET_DAYLIGHT_AUDIT':
+            return {
+                ...state,
+                view: {
+                    ...state.view,
+                    daylightAudit: action.audit ?? null,
+                    daylightAuditExpanded:
+                        action.expanded !== undefined ? Boolean(action.expanded) : state.view.daylightAuditExpanded,
+                },
+            };
+        case 'SET_STILL_CAPTURE': {
+            const p = action.patch || {};
+            return {
+                ...state,
+                stillCapture: {
+                    ...state.stillCapture,
+                    ...p,
+                    active: p.active !== undefined ? Boolean(p.active) : state.stillCapture.active,
+                },
+            };
+        }
+        case 'CLEAR_STILL_CAPTURE':
+            return {
+                ...state,
+                stillCapture: {
+                    active: false,
+                    mode: 'raster',
+                    sample: 0,
+                    maxSamples: 128,
+                    canSaveNow: false,
+                },
+            };
         case 'SET_PLAYBACK': {
             const patch = { ...action.patch };
             // Enforce never-autoplay invariant
@@ -389,6 +460,10 @@ export function handleKeyCommand(state, key, opts = {}) {
         return { state, command: { type: 'audition-bay' }, handled: true };
     }
     if (key === 'Escape') {
+        if (state.stillCapture?.active) {
+            const next = reduceExperienceState(state, { type: 'CLEAR_STILL_CAPTURE' });
+            return { state: next, command: { type: 'cancel-still' }, handled: true };
+        }
         if (state.quietView) {
             const next = reduceExperienceState(state, { type: 'TOGGLE_QUIET_VIEW', value: false });
             return { state: next, command: { type: 'quiet-view', enabled: false }, handled: true };

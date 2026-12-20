@@ -2,8 +2,17 @@
 import { WebGPURenderer } from 'three/webgpu';
 import { createSurfaceFields } from './surface-fields.mjs';
 import { solveAcousticRadiance } from './art-solver.mjs';
-import { daylight, clerestoryVolume } from './daylight.mjs';
+import {
+    daylight,
+    clerestoryVolume,
+    DEFAULT_SOLAR_CLOCK,
+    computeSolarPosition,
+    computeNishitaSunLight,
+} from './daylight.mjs';
 import { lightPipeline, progressiveStill } from './studio-light.mjs';
+import { buildSahBvh, createPathTracerSession, PATH_TRACER_MAX_SAMPLES } from './path-tracer.mjs';
+import { computeDaylightAudit } from './daylight-audit.mjs';
+import { encodeCanvasBlob } from './canvas-encode.mjs';
 import * as T from 'three';
 import { graphicsContext, usableContext } from '../webgl.mjs';
 import { tessellateBuildingModel, resolveMaterialKey } from './craft.mjs';
@@ -258,6 +267,12 @@ export class WorldView {
         };
 
         // Sky dome (sun vector synced strictly with directional light)
+        this._solarClock = { ...DEFAULT_SOLAR_CLOCK };
+        this._nishitaPreset = null;
+        this._bvh = null;
+        this._bvhClayMode = null;
+        this._daylightAudit = null;
+        this._stillControl = null;
         this._sunInfo = { azimuthDeg: 102, altitudeDeg: 32, direction: computeSunVector(102, 32) };
         this._skyUniforms = {
             uSunDir: { value: new T.Vector3(...this._sunInfo.direction) },
@@ -516,12 +531,16 @@ export class WorldView {
 
     _draw(now) {
         const renderer = this.renderer;
+        const activePreset = this._activeLightingPreset();
         // Apple's CPU renderer can stall on the first environment prefilter
         // and volume pass. Keep the geometry, directional lighting and shadows.
         if (this._appleCPU) {
-            this.scene.background ??= new T.Color(LIGHTING_PRESETS[this.lightingMode].hemiSkyColor);
+            this.scene.background ??= new T.Color(activePreset.hemiSkyColor);
         } else if (!this._daylight) {
-            this._daylight = daylight(renderer, LIGHTING_PRESETS[this.lightingMode], this._skyUniforms.uSunDir.value.toArray());
+            this._daylight = daylight(renderer, activePreset, this._skyUniforms.uSunDir.value.toArray(), {
+                nishita: Boolean(activePreset.nishita),
+                overcast: this.lightingMode === 'overcast',
+            });
             this.scene.background = this._daylight.sky;
             this.scene.environment = this._daylight.environment;
         }
@@ -553,25 +572,30 @@ export class WorldView {
                 ssgi: enhanced && Boolean(preset.ssgi),
                 godrays: enhanced && Boolean(preset.godrays) && this.lightingMode === 'morning' && !this._appleCPU,
                 caustics: enhanced && !this.clayMode && this._hybrid.basins.length > 0,
-                causticsSunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
+                causticsSunColor: activePreset.sunColor,
                 causticsSunDir: this._sunInfo.direction,
                 clayMode: this.clayMode,
                 light: this.sunLight,
                 quality: this.quality,
-                shaftTint: this._hybrid.palette?.shaft || [1, 0.9, 0.72],
+                shaftTint: activePreset.nishita ? activePreset.sunRgb : (this._hybrid.palette?.shaft || [1, 0.9, 0.72]),
                 spill: 0.28 + (this._fields.playbackLevel?.() ?? 0) * 0.55,
             });
             this._pipeline.render();
         } else renderer.render(this.scene, this.camera);
-        const image = renderer.domElement;
-        if (this.canvas.width !== image.width) this.canvas.width = image.width;
-        if (this.canvas.height !== image.height) this.canvas.height = image.height;
-        this._display.drawImage(image, 0, 0);
+        if (this._display && this.canvas) {
+            const image = renderer.domElement;
+            if (this.canvas.width !== image.width) this.canvas.width = image.width;
+            if (this.canvas.height !== image.height) this.canvas.height = image.height;
+            this._display.drawImage(image, 0, 0);
+        }
     }
 
     setOverlay(mode) {
-        if (!['none', 'radiance', 'clarity', 'chladni'].includes(mode)) throw Error('Unknown surface overlay');
+        if (!['none', 'radiance', 'clarity', 'chladni', 'daylight'].includes(mode)) throw Error('Unknown surface overlay');
         this.overlay = mode;
+        if (mode === 'daylight' && this.model && !this._daylightAudit) {
+            this.computeDaylightAudit();
+        }
         this._fields.overlay(mode);
     }
 
@@ -580,7 +604,67 @@ export class WorldView {
         if (!this._capturing) this._fields.playback(timeSec, rms, hz);
     }
 
-    async studioStill() {
+    _getOrBuildBvh(clayMode = false) {
+        const wantClay = Boolean(clayMode);
+        if (this._bvh && this._bvhClayMode === wantClay) return this._bvh;
+        if (!this.tess) return null;
+        this._bvh = buildSahBvh(this.tess, { clayMode: wantClay, includeGlass: true });
+        this._bvhClayMode = wantClay;
+        return this._bvh;
+    }
+
+    computeDaylightAudit(options = {}) {
+        if (!this.model) return null;
+        const bvh = this._getOrBuildBvh(false);
+        const audit = computeDaylightAudit(this.model, bvh || this.tess, options);
+        this._daylightAudit = audit;
+        if (this._hybrid?.charts?.length) {
+            this._fields.setDaylightField(audit, this._hybrid.charts, 256);
+        }
+        return audit;
+    }
+
+    getDaylightAudit() {
+        return this._daylightAudit;
+    }
+
+    supportsPathTracedStill() {
+        return Boolean(this._isNativeWebGPU() && this.renderer?.backend?.device);
+    }
+
+    isCapturingStill() {
+        return Boolean(this._capturing);
+    }
+
+    saveNowStudioStill() {
+        this._stillControl?.saveNow?.();
+    }
+
+    cancelStudioStill() {
+        this._stillControl?.cancel?.();
+    }
+
+    _extractCameraBasis(width, height) {
+        this.camera.updateMatrixWorld();
+        const e = this.camera.matrixWorld.elements;
+        const right = [e[0], e[1], e[2]];
+        const up = [e[4], e[5], e[6]];
+        const forward = [-e[8], -e[9], -e[10]];
+        const norm = (v) => {
+            const l = Math.hypot(v[0], v[1], v[2]) || 1;
+            return [v[0] / l, v[1] / l, v[2] / l];
+        };
+        return {
+            position: [this.camera.position.x, this.camera.position.y, this.camera.position.z],
+            right: norm(right),
+            up: norm(up),
+            forward: norm(forward),
+            fovDeg: this.camera.fov,
+            aspect: width / Math.max(1, height),
+        };
+    }
+
+    async studioStill(options = {}) {
         await this.ready;
         const renderer = this.renderer;
         if (!renderer || this._capturing || !this.model) throw Error('Studio Still requires an active view.');
@@ -589,13 +673,105 @@ export class WorldView {
         const style = () => [this.overlay, this.clayMode, this.quality, this._highlightState.elementId].join('/');
         const initialStyle = style();
         const { width, height } = renderer.domElement;
+        const isValid = () =>
+            initialStyle === style() &&
+            renderer === this.renderer &&
+            model === this.model &&
+            generation === this._daylight &&
+            width === renderer.domElement.width &&
+            height === renderer.domElement.height;
         this._capturing = true;
         try {
-            return await progressiveStill(renderer, this.scene, this.camera, () =>
-                initialStyle === style() && renderer === this.renderer && model === this.model && generation === this._daylight &&
-                width === renderer.domElement.width && height === renderer.domElement.height);
+            // Strictly gate WebGPU Compute BVH Path Tracer to native non-constrained WebGPU.
+            // WebGL2, software GL, and constrained/paravirtual WebGPU keep crisp raster export.
+            if (this.supportsPathTracedStill() && !options.forceRaster) {
+                const maxSamples = Math.max(1, Math.min(256, Math.floor(options.maxSamples ?? PATH_TRACER_MAX_SAMPLES)));
+                const samplesPerStep = Math.max(1, Math.min(8, Math.floor(options.samplesPerStep ?? 2)));
+                const bvh = this._getOrBuildBvh(this.clayMode);
+                const activePreset = this._activeLightingPreset();
+                const sunRgb = activePreset.sunRgb || this._hexRgb(activePreset.sunColor);
+                const session = createPathTracerSession(
+                    renderer.backend.device,
+                    bvh,
+                    this._extractCameraBasis(width, height),
+                    {
+                        width,
+                        height,
+                        maxSamples,
+                        sunDir: this._sunInfo.direction,
+                        sunColor: sunRgb,
+                        sunIntensity: activePreset.sunIntensity,
+                        overcast: this.lightingMode === 'overcast',
+                        exposure: activePreset.exposure,
+                        clayMode: this.clayMode,
+                    },
+                );
+                let saveNow = false;
+                let cancelled = false;
+                this._stillControl = {
+                    saveNow: () => { saveNow = true; },
+                    cancel: () => { cancelled = true; },
+                    session,
+                };
+                const nextFrame = () =>
+                    typeof requestAnimationFrame === 'function'
+                        ? new Promise((resolve) => requestAnimationFrame(resolve))
+                        : Promise.resolve();
+                const buffer = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+                const ctx = buffer ? buffer.getContext('2d', { alpha: false }) : null;
+                if (buffer) {
+                    buffer.width = width;
+                    buffer.height = height;
+                }
+                let lastPixels = null;
+                try {
+                    options.onProgress?.({ sample: 0, maxSamples, progress: 0, mode: 'path-tracer' });
+                    while (!session.done && !cancelled && !saveNow) {
+                        await nextFrame();
+                        if (cancelled || saveNow) break;
+                        if (!isValid()) throw Error('The view changed during Studio Still.');
+                        session.step(samplesPerStep);
+                        if (ctx || options.previewEveryStep) {
+                            lastPixels = await session.readPixels();
+                            if (ctx && typeof ImageData !== 'undefined') {
+                                const imgData = new ImageData(lastPixels, width, height);
+                                ctx.putImageData(imgData, 0, 0);
+                                if (this._display && this.canvas) {
+                                    if (this.canvas.width !== width) this.canvas.width = width;
+                                    if (this.canvas.height !== height) this.canvas.height = height;
+                                    this._display.drawImage(buffer, 0, 0);
+                                }
+                            }
+                        }
+                        options.onProgress?.({
+                            sample: session.sampleCount,
+                            maxSamples,
+                            progress: session.progress,
+                            mode: 'path-tracer',
+                        });
+                    }
+                    if (cancelled) {
+                        session.cancel();
+                        return null;
+                    }
+                    if (!lastPixels || session.sampleCount === 0) {
+                        if (session.sampleCount === 0) session.step(1);
+                        lastPixels = await session.readPixels();
+                    }
+                    if (buffer && ctx && typeof ImageData !== 'undefined') {
+                        ctx.putImageData(new ImageData(lastPixels, width, height), 0, 0);
+                        return await encodeCanvasBlob(buffer);
+                    }
+                    return lastPixels;
+                } finally {
+                    session.dispose();
+                    this._stillControl = null;
+                }
+            }
+            return await progressiveStill(renderer, this.scene, this.camera, isValid);
         } finally {
             this._capturing = false;
+            this._stillControl = null;
             this._lastFrame = 0;
             if (this._playback) this._fields.playback(...this._playback);
             this.renderFrame();
@@ -615,6 +791,9 @@ export class WorldView {
     setModel(model, options = {}) {
         if (this._disposed) return this;
         this.model = model || null;
+        this._bvh = null;
+        this._bvhClayMode = null;
+        this._daylightAudit = null;
         this._clearVolume();
         this._fields.source(model?.acoustics?.sourceDefault);
         this._clearBuildingMeshes();
@@ -643,7 +822,18 @@ export class WorldView {
         this.tess = tess;
         this.bounds = normalizeBounds(this.model, tess);
         this.shadowBounds = computeBuildingShadowBounds(this.model, this.bounds);
-        this._sunInfo = resolveModelSun(this.model);
+        if (this._solarClock?.enabled) {
+            const pos = computeSolarPosition(
+                this._solarClock.latitudeDeg,
+                this._solarClock.dayOfYear,
+                this._solarClock.solarHour,
+            );
+            this._sunInfo = { azimuthDeg: pos.azimuthDeg, altitudeDeg: pos.altitudeDeg, direction: pos.direction };
+            this._nishitaPreset = computeNishitaSunLight(pos.direction, { overcast: this.lightingMode === 'overcast' });
+        } else {
+            this._sunInfo = resolveModelSun(this.model);
+            this._nishitaPreset = null;
+        }
         this._hybrid.palette = harmonicPalette(this.model);
         this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
         this.scene.add(this.sunVolume);
@@ -1053,8 +1243,15 @@ export class WorldView {
         this._skyUniforms.uSunDir.value.set(sx, sy, sz).normalize();
     }
 
+    _activeLightingPreset() {
+        if (this._solarClock?.enabled && this._nishitaPreset) {
+            return this._nishitaPreset;
+        }
+        return LIGHTING_PRESETS[this.lightingMode];
+    }
+
     _applyLightingPreset() {
-        const preset = LIGHTING_PRESETS[this.lightingMode];
+        const preset = this._activeLightingPreset();
         this.sunLight.color.setHex(preset.sunColor);
         this.sunLight.intensity = preset.sunIntensity;
         this.sunLight.castShadow = preset.castShadow;
@@ -1070,7 +1267,7 @@ export class WorldView {
         this._syncCaustics();
 
         this.sunVolume.visible = !this._appleCPU && this.lightingMode === 'morning';
-        const key = [this.lightingMode, ...this._sunInfo.direction].join('/');
+        const key = [this.lightingMode, Boolean(preset.nishita), ...this._sunInfo.direction].join('/');
         if (this._skyKey !== key) {
             this._skyKey = key;
             this._daylight?.dispose();
@@ -1085,6 +1282,63 @@ export class WorldView {
             this.renderer.toneMapping = T.ACESFilmicToneMapping;
             this.renderer.toneMappingExposure = preset.exposure;
         }
+    }
+
+    setSolarClock(clockPatch = {}) {
+        const next = {
+            ...this._solarClock,
+            ...(clockPatch || {}),
+        };
+        next.enabled = Boolean(next.enabled);
+        next.latitudeDeg = Number.isFinite(Number(next.latitudeDeg))
+            ? clamp(Number(next.latitudeDeg), -60, 60)
+            : DEFAULT_SOLAR_CLOCK.latitudeDeg;
+        next.dayOfYear = Number.isFinite(Number(next.dayOfYear))
+            ? clamp(Math.round(Number(next.dayOfYear)), 1, 365)
+            : DEFAULT_SOLAR_CLOCK.dayOfYear;
+        next.solarHour = Number.isFinite(Number(next.solarHour))
+            ? clamp(Number(next.solarHour), 5, 20)
+            : DEFAULT_SOLAR_CLOCK.solarHour;
+        this._solarClock = next;
+
+        if (next.enabled) {
+            const pos = computeSolarPosition(next.latitudeDeg, next.dayOfYear, next.solarHour);
+            this._sunInfo = { azimuthDeg: pos.azimuthDeg, altitudeDeg: pos.altitudeDeg, direction: pos.direction };
+            this._nishitaPreset = computeNishitaSunLight(pos.direction, { overcast: this.lightingMode === 'overcast' });
+        } else {
+            this._nishitaPreset = null;
+            this._sunInfo = resolveModelSun(this.model);
+        }
+
+        if (this.model) {
+            this._clearVolume();
+            this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
+            this.scene.add(this.sunVolume);
+            this._rebuildHybridLight();
+            this._updateSunAndShadowFrustum();
+        } else {
+            this._skyUniforms.uSunDir.value.set(...this._sunInfo.direction).normalize();
+        }
+        this._applyLightingPreset();
+        this._pipeline?.dispose();
+        this._pipeline = null;
+        return this.getSolarClock();
+    }
+
+    getSolarClock() {
+        const pos = computeSolarPosition(
+            this._solarClock.latitudeDeg,
+            this._solarClock.dayOfYear,
+            this._solarClock.solarHour,
+        );
+        return {
+            ...this._solarClock,
+            azimuthDeg: pos.azimuthDeg,
+            altitudeDeg: pos.altitudeDeg,
+            sunriseHour: pos.sunriseHour,
+            sunsetHour: pos.sunsetHour,
+            sunKelvin: this._nishitaPreset?.sunKelvin ?? null,
+        };
     }
 
     // --- Diagnostic & Inspection Modes ---
@@ -1113,6 +1367,9 @@ export class WorldView {
         }
         if (mode === this.lightingMode) return mode;
         this.lightingMode = mode;
+        if (this._solarClock?.enabled) {
+            this._nishitaPreset = computeNishitaSunLight(this._sunInfo.direction, { overcast: mode === 'overcast' });
+        }
         if (this.model) this._rebuildHybridLight();
         this._applyLightingPreset();
         this._pipeline?.dispose();
@@ -1883,6 +2140,9 @@ export class WorldView {
             radiosityMode: this._hybrid.gpu?.mode || 'cpu',
             radiosityBounces: this._hybrid.gpu?.pass ?? 0,
             causticsActive: Boolean(this._hybrid.caustics?.active && !this.clayMode && this._hybrid.basins.length > 0 && this._isNativeWebGPU()),
+            pathTracerReady: this.supportsPathTracedStill(),
+            solarClockEnabled: Boolean(this._solarClock?.enabled),
+            daylightMeanDfPct: this._daylightAudit?.meanDfPct ?? null,
         };
     }
 
@@ -1903,6 +2163,11 @@ export class WorldView {
     dispose() {
         if (this._disposed) return;
         this._disposed = true;
+        this._stillControl?.cancel?.();
+        this._stillControl = null;
+        this._bvh = null;
+        this._bvhClayMode = null;
+        this._daylightAudit = null;
         this.stop();
         this._unbindInputListeners();
         this._clearBuildingMeshes();

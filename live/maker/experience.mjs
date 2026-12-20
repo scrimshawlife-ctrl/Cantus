@@ -15,6 +15,11 @@ import {
     SPATIAL_AUDIO_MODES,
     ACOUSTIC_TARGET_PRESETS,
     CUSTOM_T30_BOUNDS,
+    DEFAULT_SOLAR_CLOCK,
+    SOLAR_CLOCK_BOUNDS,
+    formatSolarHour,
+    formatDayOfYear,
+    computeSolarPosition,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -59,6 +64,7 @@ import {
     renderHudHTML,
     renderInspectorPanelHTML,
     renderViewLightingPanelHTML,
+    renderStillCaptureOverlayHTML,
     renderAcousticsDrawerHTML,
     renderSectionEditorHTML,
 } from './experience/drawers.mjs';
@@ -74,6 +80,11 @@ export {
     SPATIAL_AUDIO_MODES,
     ACOUSTIC_TARGET_PRESETS,
     CUSTOM_T30_BOUNDS,
+    DEFAULT_SOLAR_CLOCK,
+    SOLAR_CLOCK_BOUNDS,
+    formatSolarHour,
+    formatDayOfYear,
+    computeSolarPosition,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -110,6 +121,7 @@ export {
     renderHudHTML,
     renderInspectorPanelHTML,
     renderViewLightingPanelHTML,
+    renderStillCaptureOverlayHTML,
     renderAcousticsDrawerHTML,
     renderSectionEditorHTML,
     formatRoomNarration,
@@ -151,6 +163,32 @@ export class ExperienceShell {
                     this.state = reduceExperienceState(this.state, { type: 'SET_ACOUSTICS', patch: { customT30Sec: val } }, { model: this.model });
                     const label = e.target.closest('label')?.querySelector('span');
                     if (label) label.textContent = `Custom T30 (${this.state.acoustics.customT30Sec.toFixed(2)} s)`;
+                }
+            } else if (e.target.dataset?.cxSolar) {
+                const field = e.target.dataset.cxSolar;
+                const val = Number(e.target.value);
+                if (Number.isFinite(val)) {
+                    const nextSc = { ...(this.state.view.solarClock || DEFAULT_SOLAR_CLOCK), [field]: val, enabled: true };
+                    this.state = reduceExperienceState(
+                        this.state,
+                        { type: 'SET_VIEW', patch: { solarClock: nextSc, solarClockExpanded: true } },
+                        { model: this.model },
+                    );
+                    const sc = this.state.view.solarClock;
+                    const label = e.target.closest('label')?.querySelector('span');
+                    if (label) {
+                        if (field === 'latitudeDeg') label.textContent = `Latitude (${sc.latitudeDeg >= 0 ? '+' : ''}${Math.round(sc.latitudeDeg)}°)`;
+                        else if (field === 'dayOfYear') label.textContent = `Day (${Math.round(sc.dayOfYear)} · ${formatDayOfYear(sc.dayOfYear)})`;
+                        else if (field === 'solarHour') label.textContent = `Solar Hour (${formatSolarHour(sc.solarHour)})`;
+                    }
+                    const toggleEl = this.container?.querySelector('[data-cx-solar-toggle]');
+                    if (toggleEl) /** @type {HTMLInputElement} */ (toggleEl).checked = true;
+                    const readout = this.container?.querySelector('[data-cx-solar-readout]');
+                    if (readout) {
+                        const pos = computeSolarPosition(sc.latitudeDeg, sc.dayOfYear, sc.solarHour);
+                        readout.textContent = `Azimuth ${pos.azimuthDeg.toFixed(1)}° · Altitude ${pos.altitudeDeg.toFixed(1)}° · Sunrise ${formatSolarHour(pos.sunriseHour)} · Sunset ${formatSolarHour(pos.sunsetHour)}`;
+                    }
+                    this.callbacks.onViewChange?.(this.state.view);
                 }
             }
         };
@@ -306,6 +344,41 @@ export class ExperienceShell {
         }
     }
 
+    updateStillProgress(progress = {}) {
+        const wasActive = Boolean(this.state.stillCapture?.active);
+        const nextActive = progress.active !== undefined ? Boolean(progress.active) : true;
+        this.state = reduceExperienceState(
+            this.state,
+            {
+                type: 'SET_STILL_CAPTURE',
+                patch: {
+                    active: nextActive,
+                    mode: progress.mode || this.state.stillCapture?.mode || 'path-tracer',
+                    sample: Number.isFinite(progress.sample) ? progress.sample : this.state.stillCapture?.sample ?? 0,
+                    maxSamples: Number.isFinite(progress.maxSamples) ? progress.maxSamples : this.state.stillCapture?.maxSamples ?? 128,
+                    canSaveNow: progress.canSaveNow !== undefined ? Boolean(progress.canSaveNow) : progress.mode === 'path-tracer',
+                },
+            },
+            { model: this.model },
+        );
+        if (!this.container) return;
+        const overlay = this.container.querySelector('[data-cx-still-overlay]');
+        if (!wasActive || !nextActive || !overlay) {
+            this.render();
+            return;
+        }
+        const sc = this.state.stillCapture;
+        const label = overlay.querySelector('[data-cx-still-label]');
+        if (label) {
+            label.textContent = sc.mode === 'path-tracer' ? `Sample ${sc.sample} / ${sc.maxSamples}` : 'Rendering Studio Still…';
+        }
+        const prog = /** @type {HTMLProgressElement | null} */ (overlay.querySelector('[data-cx-still-progress]'));
+        if (prog) {
+            prog.max = Math.max(1, sc.maxSamples);
+            prog.value = Math.max(0, sc.sample);
+        }
+    }
+
     render() {
         if (!this.container) return;
         const explanation = this.state.selectedEntity
@@ -357,7 +430,7 @@ export class ExperienceShell {
             : null;
         const prior = this.container.querySelector('.cx-drawer');
         const scroll = prior?.scrollTop ?? 0;
-        this.container.innerHTML = `${renderNewcomerEntryHTML(this.state)}${renderHudHTML(this.state, this.stops)}${mapHtml}${drawerHtml}`;
+        this.container.innerHTML = `${renderNewcomerEntryHTML(this.state)}${renderHudHTML(this.state, this.stops)}${mapHtml}${drawerHtml}${renderStillCaptureOverlayHTML(this.state.stillCapture)}`;
         const drawer = this.container.querySelector('.cx-drawer');
         if (drawer && prior?.className === drawer.className) drawer.scrollTop = scroll;
         const device = this.container.querySelector('[data-cx-renderer]');
@@ -408,6 +481,7 @@ export class ExperienceShell {
         if (command?.type === 'quiet-view') this.callbacks.onQuietView?.(command.enabled);
         if (command?.type === 'clap-here') this.callbacks.onClapHere?.();
         if (command?.type === 'audition-bay') this.callbacks.onAuditionBay?.(null);
+        if (command?.type === 'cancel-still') this.callbacks.onStillCancel?.();
     }
 
     _onClick(e) {
@@ -450,8 +524,31 @@ export class ExperienceShell {
         } else if (cmd === 'studio-still') {
             btn.disabled = true;
             btn.textContent = 'Rendering still…';
-            this.callbacks.onStill?.().catch(error => this.dispatch({ type: 'REPORT_SAFE_ERROR', error }))
-                .finally(() => { btn.disabled = false; btn.textContent = 'Save Studio Still'; });
+            this.callbacks.onStill?.({
+                onProgress: (p) => this.updateStillProgress(p),
+            })
+                ?.catch((error) => this.dispatch({ type: 'REPORT_SAFE_ERROR', error }))
+                .finally(() => {
+                    this.dispatch({ type: 'CLEAR_STILL_CAPTURE' });
+                    btn.disabled = false;
+                    btn.textContent = 'Save Studio Still';
+                });
+        } else if (cmd === 'still-save-now') {
+            this.callbacks.onStillSaveNow?.();
+        } else if (cmd === 'still-cancel') {
+            this.dispatch({ type: 'CLEAR_STILL_CAPTURE' });
+            this.callbacks.onStillCancel?.();
+        } else if (cmd === 'solar-clock:reset') {
+            this.dispatch({
+                type: 'SET_VIEW',
+                patch: { solarClock: { ...DEFAULT_SOLAR_CLOCK, enabled: false }, solarClockExpanded: true },
+            });
+            this.callbacks.onViewChange?.(this.state.view);
+        } else if (cmd === 'daylight-audit:run') {
+            const audit = this.callbacks.onDaylightAudit?.();
+            if (audit) {
+                this.dispatch({ type: 'SET_DAYLIGHT_AUDIT', audit, expanded: true });
+            }
         } else if (cmd.startsWith('overlay:')) {
             this.dispatch({ type: 'SET_VIEW', patch: { overlay: cmd.slice(8) } });
             this.callbacks.onViewChange?.(this.state.view);
@@ -613,6 +710,18 @@ export class ExperienceShell {
                     ? { studyModelScale: Number(t.value) === 200 ? 200 : 100 }
                     : { [key]: Boolean(t.checked) };
             this.dispatch({ type: 'SET_EXPORT_OPTS', patch });
+        } else if (t.dataset?.cxSolarToggle) {
+            const nextSc = { ...(this.state.view.solarClock || DEFAULT_SOLAR_CLOCK), enabled: Boolean(t.checked) };
+            this.dispatch({ type: 'SET_VIEW', patch: { solarClock: nextSc, solarClockExpanded: true } });
+            this.callbacks.onViewChange?.(this.state.view);
+        } else if (t.dataset?.cxSolar) {
+            const field = t.dataset.cxSolar;
+            const val = Number(t.value);
+            if (Number.isFinite(val)) {
+                const nextSc = { ...(this.state.view.solarClock || DEFAULT_SOLAR_CLOCK), [field]: val, enabled: true };
+                this.dispatch({ type: 'SET_VIEW', patch: { solarClock: nextSc, solarClockExpanded: true } });
+                this.callbacks.onViewChange?.(this.state.view);
+            }
         } else if (t.hasAttribute('data-cx-section')) {
             const sec = this.analysis.sections.find(s => s.id === t.value);
             if (sec) {
