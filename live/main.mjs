@@ -1008,6 +1008,9 @@ function createWorldController() {
     let reverseRoute = null;
     let transport = null;
     let recording = null;
+    let currentDrive = null;
+    const revisionHistory = [];
+    let activeGhostModel = null;
 
     function stripModelBuffers(m) {
         if (!m || typeof m !== 'object') return m;
@@ -1144,6 +1147,9 @@ function createWorldController() {
                     if (cmd === 'toggle-return-cut') updateAcousticsAtPose(worldView.getCameraPose());
                     transport.change(cmd);
                 },
+                onClapHere: () => transport?.clapHere?.(),
+                onAuditionBay: (roomId) => transport?.auditionBay?.(roomId),
+                onGhostCompare: (mode) => applyGhostCompareMode(mode),
                 onFileLoad: files => enterFiles(files),
             });
             transport = worldTransport(worldView, shell, acoustics);
@@ -1195,7 +1201,63 @@ function createWorldController() {
         return enriched;
     }
 
-    function openRevision(rev, preTess = null, title = null, rawAudio = null) {
+    function pushRevisionHistory(rev) {
+        if (!rev?.revisionId || !rev?.model) return;
+        const last = revisionHistory[revisionHistory.length - 1];
+        if (last && last.revisionId === rev.revisionId) return;
+        revisionHistory.push({
+            revisionId: rev.revisionId,
+            proposalId: rev.recipe?.proposalId || rev.model.proposalId,
+            model: stripModelBuffers(rev.model),
+        });
+        if (revisionHistory.length > 24) revisionHistory.shift();
+    }
+
+    function applyGhostCompareMode(mode = shell?.state?.ghostCompare?.mode || 'none') {
+        if (!worldView || !revision?.model) return null;
+        if (mode === 'neutral') {
+            const neutralRecipe = defaultRecipe(recipe?.proposalId || revision.model.proposalId, {
+                parameters: { ...(recipe?.parameters || {}) },
+                rules: {
+                    motifs: false,
+                    register: false,
+                    rhythm: false,
+                    tonal: false,
+                    energy: false,
+                    timbre: false,
+                    plateInfluence: 0,
+                    sourceInfluence: 0,
+                },
+            });
+            activeGhostModel = stripModelBuffers(generateBuildingModel(analysis || bwvAnalysis(), neutralRecipe, plate));
+            const st = worldView.setGhostModel(activeGhostModel, { mode: 'neutral' });
+            shell?.setGhostModel(activeGhostModel);
+            worldView.renderFrame();
+            return st;
+        }
+        if (mode === 'previous') {
+            const prevEntry = revisionHistory.length >= 2 ? revisionHistory[revisionHistory.length - 2] : null;
+            if (!prevEntry?.model) {
+                activeGhostModel = null;
+                const st = worldView.clearGhostTrace();
+                shell?.setGhostModel(null);
+                worldView.renderFrame();
+                return st;
+            }
+            activeGhostModel = prevEntry.model;
+            const st = worldView.setGhostModel(activeGhostModel, { mode: 'previous' });
+            shell?.setGhostModel(activeGhostModel);
+            worldView.renderFrame();
+            return st;
+        }
+        activeGhostModel = null;
+        const st = worldView.clearGhostTrace();
+        shell?.setGhostModel(null);
+        worldView.renderFrame();
+        return st;
+    }
+
+    function openRevision(rev, preTess = null, title = null, rawAudio = null, drive = null) {
         stop();
         ensureMounted();
         guideTour = null;
@@ -1204,6 +1266,8 @@ function createWorldController() {
         analysis = rev.analysis || analysis || bwvAnalysis();
         recipe = rev.recipe;
         plate = rev.plate || plate;
+        if (drive || rev.sourceDrive || rev.legacyDrive) currentDrive = drive || rev.sourceDrive || rev.legacyDrive;
+        else if (analysis?.source?.kind === 'BWV 846') currentDrive = null;
         sourceTitle = title || analysis?.source?.info || rev.model?.title || recipe.proposalId;
         const model = rev.model || generateBuildingModel(analysis, recipe, plate);
         tess = preTess || tessellateBuildingModel(model);
@@ -1217,6 +1281,8 @@ function createWorldController() {
                 provenance: rev.provenance,
             });
         }
+        pushRevisionHistory(revision);
+        const prevEntry = revisionHistory.length >= 2 ? revisionHistory[revisionHistory.length - 2] : null;
         root.hidden = false;
         keys.clear();
         document.querySelector('main').inert = true;
@@ -1231,6 +1297,7 @@ function createWorldController() {
         acoustics.setDesignRevision(revision.revisionId, revision.model);
         shell.sync({
             model: revision.model,
+            ghostModel: activeGhostModel,
             analysis,
             recipe,
             plate,
@@ -1238,9 +1305,12 @@ function createWorldController() {
             revisionId: revision.revisionId,
             provenance: revision.provenance,
             project: revision,
+            hasPreviousRevision: Boolean(prevEntry),
+            previousRevisionId: prevEntry?.revisionId ?? null,
         });
-        transport.load(revision.model, analysis, rawAudio);
+        transport.load(revision.model, analysis, rawAudio, currentDrive);
         shell.dispatch({ type: 'ENTER_EXPERIENCE', workspace: 'explore' });
+        applyGhostCompareMode(shell.state.ghostCompare?.mode || 'none');
         worldCanvas.focus({ preventScroll: true });
         worldView.resize();
         syncPoseToShell(worldView.getCameraPose());
@@ -1281,7 +1351,7 @@ function createWorldController() {
             model: stripModelBuffers(m),
             parentRevisionId: revision?.revisionId ?? null,
         });
-        return openRevision(rev, t, sourceTitle, recording);
+        return openRevision(rev, t, sourceTitle, recording, currentDrive);
     }
 
     function openMigrated(migrated, filename = '') {
@@ -1383,6 +1453,12 @@ function createWorldController() {
         rebuild,
         exportCurrentZip,
         updateAcousticsAtPose,
+        clapHere: () => transport?.clapHere?.(),
+        auditionBay: (roomId = null) => transport?.auditionBay?.(roomId),
+        setGhostCompare: (mode) => {
+            if (shell) shell.dispatch({ type: 'SET_GHOST_COMPARE', mode });
+            return applyGhostCompareMode(mode);
+        },
         close,
         destroy,
         setRule(ruleKey, value) {
@@ -1524,7 +1600,7 @@ function createWorldController() {
 async function init() {
     worldCtrl = createWorldController();
     Maker.hooks = {
-        onEnterWorld: (rev, preTess, label, rawAudio) => worldCtrl.openRevision(rev, preTess, label, rawAudio),
+        onEnterWorld: (rev, preTess, label, rawAudio, drive) => worldCtrl.openRevision(rev, preTess, label, rawAudio, drive),
         onExternalProject: (migrated) => worldCtrl.openMigrated(migrated),
     };
     if (
@@ -1691,6 +1767,10 @@ async function init() {
             },
             getListenerStats: () => worldCtrl.listenerStats,
             getAudioMetrics: () => worldCtrl.acoustics.activeResponse?.metrics || null,
+            clapHere: () => worldCtrl.clapHere(),
+            auditionBay: (roomId = null) => worldCtrl.auditionBay(roomId),
+            setGhostCompare: (mode) => worldCtrl.setGhostCompare(mode),
+            getGhostState: () => worldCtrl.worldView?.getGhostState() || null,
             exportCurrentZip: () => worldCtrl.exportCurrentZip(false),
             loadDesignJson: (data, name) => worldCtrl.loadDesignJson(data, name),
             loadAudioSamples: (samples, rate, label) =>

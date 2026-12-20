@@ -74,6 +74,13 @@ export function createExperienceState(initial = {}) {
             poseB: null,
             returnCutSealed: false,
             metrics: initial.acousticMetrics ?? null,
+            clapMetrics: null,
+            auditionBay: null,
+        },
+        ghostCompare: {
+            mode: 'none',
+            hasPrevious: Boolean(initial.hasPreviousRevision ?? false),
+            previousRevisionId: initial.previousRevisionId ?? null,
         },
         ruleComparison: {
             ruleKey: null,
@@ -144,7 +151,8 @@ export function reduceExperienceState(state, action, context = {}) {
                 highlightedFamily: null,
                 poseHistory: [],
                 pinnedCamera: null,
-                acoustics: { ...state.acoustics, poseA:null, poseB:null, poseSlot:'A' },
+                acoustics: { ...state.acoustics, poseA:null, poseB:null, poseSlot:'A', clapMetrics:null, auditionBay:null },
+                ghostCompare: { ...state.ghostCompare, mode: 'none' },
                 ruleComparison: { ruleKey: null, delta: null },
             };
         }
@@ -167,6 +175,15 @@ export function reduceExperienceState(state, action, context = {}) {
                 pose: nextPose,
                 retainedProject: action.project ?? state.retainedProject,
                 canResume: Boolean(action.project ?? state.retainedProject),
+                ghostCompare: {
+                    ...state.ghostCompare,
+                    hasPrevious: action.hasPreviousRevision !== undefined
+                        ? Boolean(action.hasPreviousRevision)
+                        : state.ghostCompare.hasPrevious,
+                    previousRevisionId: action.previousRevisionId !== undefined
+                        ? action.previousRevisionId
+                        : state.ghostCompare.previousRevisionId,
+                },
                 playback: {
                     ...state.playback,
                     durationSec: Number(action.analysis?.source?.duration) || state.playback.durationSec,
@@ -270,6 +287,18 @@ export function reduceExperienceState(state, action, context = {}) {
                     delta: action.delta ?? null,
                 },
             };
+        case 'SET_GHOST_COMPARE': {
+            const nextMode = action.mode ?? action.patch?.mode ?? state.ghostCompare.mode;
+            const validMode = nextMode === 'neutral' || nextMode === 'previous' ? nextMode : 'none';
+            return {
+                ...state,
+                ghostCompare: {
+                    ...state.ghostCompare,
+                    ...(action.patch || {}),
+                    mode: validMode,
+                },
+            };
+        }
         case 'SET_VIEW': {
             const nextView = { ...state.view, ...action.patch };
             if (!LIGHTING_MODES.some((m) => m.id === nextView.lighting)) nextView.lighting = state.view.lighting;
@@ -323,6 +352,12 @@ export function handleKeyCommand(state, key, opts = {}) {
     if (key === 'h' || key === 'H') {
         const next = reduceExperienceState(state, { type: 'TOGGLE_QUIET_VIEW' });
         return { state: next, command: { type: 'quiet-view', enabled: next.quietView }, handled: true };
+    }
+    if (key === 'c' || key === 'C') {
+        return { state, command: { type: 'clap-here' }, handled: true };
+    }
+    if (key === 'b' || key === 'B') {
+        return { state, command: { type: 'audition-bay' }, handled: true };
     }
     if (key === 'Escape') {
         if (state.quietView) {

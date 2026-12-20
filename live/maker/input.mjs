@@ -1,8 +1,13 @@
+// @ts-check
 import { checkMetadata, demonstrationForces } from '../audio.mjs';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { spectrum, slots, limit } from './plate.mjs';
 import { checkSamples, pcm, pcmLayout } from './pcm.mjs';
 import { localBytes, localText } from './local-file.mjs';
+import { midiDrive, parseMidi, isMidiBytes } from './midi.mjs';
+import { abcDrive, parseAbc, isAbcText } from './abc.mjs';
+
+export { midiDrive, parseMidi, isMidiBytes, abcDrive, parseAbc, isAbcText };
 
 const list = (el, name) => Array.from(el?.children ?? []).filter((c) => c.localName === name);
 const child = (el, name) => list(el, name)[0];
@@ -135,7 +140,8 @@ export function musicXML(text) {
     });
     const map = new Map([[0, 120]]);
     for (const t of tempi) map.set(Math.max(0, starts[t.index] + t.beat), t.bpm);
-    const changes = [...map].sort((a, b) => a[0] - b[0]);
+    /** @type {Array<[number, number, number]>} */
+    const changes = [...map].sort((a, b) => a[0] - b[0]).map(([beat, bpm]) => [beat, bpm, 0]);
     for (const [i, c] of changes.entries()) {
         const p = changes[i - 1];
         c[2] = p ? p[2] + ((c[0] - p[0]) * 60) / p[1] : 0;
@@ -221,7 +227,7 @@ function fft(a, b) {
         }
     }
 }
-export async function audioSpectrum(channels, rate, progress = () => {}) {
+export async function audioSpectrum(channels, rate, progress = (_f) => {}) {
     const len = channels[0].length;
     if (!len || channels.some((v) => v.length !== len)) throw Error('Invalid channels.');
     const N = 2 ** Math.round(Math.log2(rate * 0.34));
@@ -281,15 +287,31 @@ export async function readDrive(file, progress, onRecording) {
             ? compressedScore(new Uint8Array(await localBytes(file)))
             : musicXML(await localText(file));
     }
-    if (/\.(mid|midi)$/i.test(file.name))
-        throw Error('MIDI input is unsupported. Choose a printed score, MusicXML or audio.');
+    if (/\.(mid|midi)$/i.test(file.name)) {
+        if (file.size > 16e6) throw Error('Choose a smaller MIDI score.');
+        return midiDrive(new Uint8Array(await localBytes(file)), { fileName: file.name });
+    }
+    if (/\.abc$/i.test(file.name)) {
+        if (file.size > 16e6) throw Error('Choose a smaller ABC score.');
+        return abcDrive(await localText(file));
+    }
     if (file.size === 0) throw Error('This recording is empty. Choose a recording with sound.');
+    const bytes = await localBytes(file);
+    const u8 = new Uint8Array(bytes);
+    if (isMidiBytes(u8)) {
+        return midiDrive(u8, { fileName: file.name });
+    }
+    if (!/\.(wav|wave|flac|mp3|m4a|aac|ogg|opus)$/i.test(file.name) && bytes.byteLength <= 16e6) {
+        const preview = new TextDecoder().decode(u8.subarray(0, 4096));
+        if (isAbcText(preview)) {
+            return abcDrive(new TextDecoder().decode(u8));
+        }
+    }
     if (typeof OfflineAudioContext === 'undefined') {
-        const { channels, rate } = pcm(await localBytes(file));
+        const { channels, rate } = pcm(bytes);
         onRecording?.(channels, rate);
         return audioSpectrum(channels, rate, progress);
     }
-    const bytes = await localBytes(file);
     const decodeRate = 24000;
     const layout = pcmLayout(bytes);
     if (layout) {
@@ -304,7 +326,7 @@ export async function readDrive(file, progress, onRecording) {
     try {
         wave = await ctx.decodeAudioData(bytes);
     } catch {
-        throw Error('Cannot decode this file. Try PCM WAV or MusicXML.');
+        throw Error('Cannot decode this file. Try PCM WAV, MIDI, ABC, or MusicXML.');
     }
     checkSamples(wave.numberOfChannels, wave.length);
     const channels = Array.from({ length: wave.numberOfChannels }, (_, i) => wave.getChannelData(i));

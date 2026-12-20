@@ -223,13 +223,24 @@ export class WorldView {
         // Scene hierarchy
         this.buildingGroup = new T.Group();
         this.buildingGroup.name = 'cantus-building';
+        this.ghostGroup = new T.Group();
+        this.ghostGroup.name = 'cantus-ghost-trace';
         this.highlightGroup = new T.Group();
         this.highlightGroup.name = 'cantus-highlight';
+        this.rippleGroup = new T.Group();
+        this.rippleGroup.name = 'cantus-clap-ripples';
         this.bounceGroup = new T.Group();
         this.bounceGroup.name = 'cantus-bounce-probes';
         this.waterGroup = new T.Group();
         this.waterGroup.name = 'cantus-water';
-        this.scene.add(this.buildingGroup, this.highlightGroup, this.bounceGroup, this.waterGroup);
+        this.scene.add(
+            this.buildingGroup,
+            this.ghostGroup,
+            this.highlightGroup,
+            this.rippleGroup,
+            this.bounceGroup,
+            this.waterGroup,
+        );
         this._hybrid = {
             baked: false,
             inventory: null,
@@ -316,6 +327,16 @@ export class WorldView {
         this._buildingMeshes = [];
         this._buildingTriangles = 0;
         this._highlightState = { elementId: null, relatedIds: [] };
+        this._ghostState = {
+            mode: 'none',
+            active: false,
+            triangleCount: 0,
+            meshCount: 0,
+            disposalCount: 0,
+            revisionId: null,
+        };
+        this._clapRipples = [];
+        this._clapDisposals = 0;
         this._raycaster = new T.Raycaster();
 
         // Metrics tracking
@@ -590,8 +611,10 @@ export class WorldView {
         this._clearBuildingMeshes();
         this._clearHighlights();
         this._clearBounceProbes();
+        this.clearClapRipples();
 
         if (!this.model) {
+            this.clearGhostTrace();
             this.tess = null;
             this._metrics.triangles = 0;
             this._metrics.drawCalls = 0;
@@ -1127,6 +1150,234 @@ export class WorldView {
         };
     }
 
+    // --- Single-Viewport Translucent Ghost Trace ---
+
+    clearGhostTrace() {
+        const children = [...this.ghostGroup.children];
+        for (const child of children) {
+            if (child.geometry) {
+                child.geometry.dispose();
+                this._ghostState.disposalCount++;
+            }
+            if (Array.isArray(child.material)) {
+                for (const m of child.material) {
+                    if (m) {
+                        m.dispose();
+                        this._ghostState.disposalCount++;
+                    }
+                }
+            } else if (child.material) {
+                child.material.dispose();
+                this._ghostState.disposalCount++;
+            }
+        }
+        this.ghostGroup.clear();
+        this._ghostState = {
+            mode: 'none',
+            active: false,
+            triangleCount: 0,
+            meshCount: 0,
+            disposalCount: this._ghostState.disposalCount,
+            revisionId: null,
+        };
+        return this.getGhostState();
+    }
+
+    setGhostModel(ghostModel, options = {}) {
+        if (this._disposed) return this.getGhostState();
+        this.clearGhostTrace();
+        const mode = options.mode && options.mode !== 'none' ? options.mode : 'neutral';
+        if (!ghostModel || options.mode === 'none') {
+            return this.getGhostState();
+        }
+        const tess =
+            options.tess && options.tess.buffers
+                ? options.tess
+                : tessellateBuildingModel(ghostModel, {
+                      quality: 'default',
+                      clayMode: false,
+                  });
+
+        let triangleCount = 0;
+        let meshCount = 0;
+        for (const [rawKey, pos] of Object.entries(tess.buffers || {})) {
+            if (!pos || pos.length === 0) continue;
+            const geo = new T.BufferGeometry();
+            geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+            const nor = tess.normals?.[rawKey];
+            if (nor && nor.length === pos.length) {
+                geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
+            } else {
+                geo.computeVertexNormals();
+            }
+            geo.computeBoundingSphere();
+            geo.computeBoundingBox();
+
+            const shellMat = new T.MeshBasicMaterial({
+                color: 0x8ea4b8,
+                transparent: true,
+                opacity: 0.22,
+                depthWrite: false,
+                side: T.DoubleSide,
+            });
+            const shellMesh = new T.Mesh(geo, shellMat);
+            shellMesh.name = `ghost-shell:${rawKey}`;
+            shellMesh.castShadow = false;
+            shellMesh.receiveShadow = false;
+            shellMesh.renderOrder = 3;
+            this.ghostGroup.add(shellMesh);
+
+            const edgesGeo = new T.EdgesGeometry(geo, 24);
+            const lineMat = new T.LineBasicMaterial({
+                color: 0xb7cde0,
+                transparent: true,
+                opacity: 0.42,
+                depthWrite: false,
+            });
+            const wire = new T.LineSegments(edgesGeo, lineMat);
+            wire.name = `ghost-wire:${rawKey}`;
+            wire.renderOrder = 4;
+            this.ghostGroup.add(wire);
+
+            triangleCount += pos.length / 9;
+            meshCount += 2;
+        }
+
+        this._ghostState = {
+            mode,
+            active: meshCount > 0,
+            triangleCount: Math.round(triangleCount),
+            meshCount,
+            disposalCount: this._ghostState.disposalCount,
+            revisionId: ghostModel.revisionId || null,
+        };
+        return this.getGhostState();
+    }
+
+    getGhostState() {
+        return { ...this._ghostState };
+    }
+
+    // --- Interactive Acoustic Clap Floor Ripple (1.8 s self-disposing) ---
+
+    triggerClapRipple(pointOrPose = {}, options = {}) {
+        if (this._disposed) return null;
+        const x = Number.isFinite(pointOrPose?.x)
+            ? pointOrPose.x
+            : Array.isArray(pointOrPose?.position)
+              ? pointOrPose.position[0]
+              : this.camera.position.x;
+        const z = Number.isFinite(pointOrPose?.z)
+            ? pointOrPose.z
+            : Array.isArray(pointOrPose?.position)
+              ? pointOrPose.position[2]
+              : this.camera.position.z;
+        const rooms = Array.isArray(this.model?.rooms) ? this.model.rooms : [];
+        let floorY = 0;
+        if (Number.isFinite(pointOrPose?.floorY)) {
+            floorY = pointOrPose.floorY;
+        } else {
+            const match = rooms.find((r) => {
+                const poly = r.polygonXZ;
+                if (!Array.isArray(poly) || poly.length < 3) return false;
+                let inside = false;
+                for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                    const xi = poly[i][0];
+                    const zi = poly[i][1];
+                    const xj = poly[j][0];
+                    const zj = poly[j][1];
+                    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) {
+                        inside = !inside;
+                    }
+                }
+                return inside;
+            });
+            if (match && Number.isFinite(match.floorY)) {
+                floorY = match.floorY;
+            } else {
+                const yVal = Number.isFinite(pointOrPose?.y)
+                    ? pointOrPose.y
+                    : Array.isArray(pointOrPose?.position)
+                      ? pointOrPose.position[1]
+                      : 1.6;
+                floorY = Math.max(0, yVal - 1.6);
+            }
+        }
+
+        const geometry = new T.RingGeometry(0.24, 0.34, 48);
+        geometry.rotateX(-Math.PI / 2);
+        const baseOpacity = 0.78;
+        const material = new T.MeshBasicMaterial({
+            color: 0xe8c786,
+            transparent: true,
+            opacity: baseOpacity,
+            side: T.DoubleSide,
+            depthWrite: false,
+        });
+        const mesh = new T.Mesh(geometry, material);
+        mesh.name = 'cantus-clap-ripple';
+        mesh.position.set(x, floorY + 0.04, z);
+        mesh.renderOrder = 6;
+        this.rippleGroup.add(mesh);
+
+        const ripple = {
+            mesh,
+            geometry,
+            material,
+            elapsedSec: 0,
+            durationSec: Number.isFinite(options.durationSec) ? Math.max(0.1, options.durationSec) : 1.8,
+            baseOpacity,
+            maxScale: Number.isFinite(options.maxScale) ? options.maxScale : 11.5,
+        };
+        this._clapRipples.push(ripple);
+        return this.getClapRippleState();
+    }
+
+    _tickClapRipples(dtSec) {
+        if (!this._clapRipples.length) return;
+        const dt = Math.max(0, Number(dtSec) || 0);
+        for (let i = this._clapRipples.length - 1; i >= 0; i--) {
+            const r = this._clapRipples[i];
+            r.elapsedSec += dt;
+            if (r.elapsedSec >= r.durationSec) {
+                this.rippleGroup.remove(r.mesh);
+                r.geometry.dispose();
+                r.material.dispose();
+                this._clapDisposals++;
+                this._clapRipples.splice(i, 1);
+            } else {
+                const t = r.elapsedSec / r.durationSec;
+                const ease = 1 - (1 - t) * (1 - t);
+                const scale = 1 + (r.maxScale - 1) * ease;
+                r.mesh.scale.set(scale, 1, scale);
+                r.material.opacity = r.baseOpacity * Math.pow(1 - t, 1.4);
+            }
+        }
+    }
+
+    clearClapRipples() {
+        for (const r of this._clapRipples) {
+            this.rippleGroup.remove(r.mesh);
+            r.geometry.dispose();
+            r.material.dispose();
+            this._clapDisposals++;
+        }
+        this._clapRipples = [];
+    }
+
+    getClapRippleState() {
+        return {
+            activeCount: this._clapRipples.length,
+            disposalCount: this._clapDisposals,
+            ripples: this._clapRipples.map((r) => ({
+                elapsedSec: r.elapsedSec,
+                durationSec: r.durationSec,
+                scale: r.mesh.scale.x,
+                opacity: r.material.opacity,
+            })),
+        };
+    }
+
     // --- Walker Binding & Camera Poses ---
 
     bindWalker(walker) {
@@ -1426,6 +1677,7 @@ export class WorldView {
 
     tick(dtSec, extraInput = {}) {
         if (this._disposed) return null;
+        this._tickClapRipples(dtSec);
         if (this.walker) {
             const kb = this._readKeyboardInput();
             const res = this.walker.step(dtSec, {
@@ -1545,7 +1797,9 @@ export class WorldView {
         this.stop();
         this._unbindInputListeners();
         this._clearBuildingMeshes();
+        this.clearGhostTrace();
         this._clearHighlights();
+        this.clearClapRipples();
         this._clearBounceProbes();
         this._clearHybridLight();
 

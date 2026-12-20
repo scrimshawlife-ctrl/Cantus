@@ -96,8 +96,8 @@ function html() {
     return `<header><div><span class="cm-mark">C A N T U S</span><h2 id="cm-title">Form from sound</h2></div><div><button data-cm="walk" class="cm-primary">Walk</button><button data-cm="all">Download project ↓</button><button data-cm="close" aria-label="Close designer">Close ×</button></div></header>
     <div class="cm-body"><aside>
         <h3><span>01</span> Score or recording</h3>
-        <label class="cm-open">Open score or recording<input id="cm-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp,.avif,application/pdf,image/png,image/jpeg,image/webp,.xml,.musicxml,.mxl,.json,.zip,application/zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg"></label>
-        <p>Choose a file here to review it first. Drop a score or recording on the hall to walk straight in. Files stay on this device.</p>
+        <label class="cm-open">Open score or recording<input id="cm-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.jfif,.png,.webp,.bmp,.avif,application/pdf,image/png,image/jpeg,image/webp,.xml,.musicxml,.mxl,.mid,.midi,.abc,audio/midi,audio/x-midi,.json,.zip,application/zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg"></label>
+        <p>Choose a recording, MIDI, ABC, MusicXML, or printed score to review it first. Drop a file on the hall to walk straight in. Files stay on this device.</p>
         <div class="cm-signal"><strong id="cm-label"></strong><span id="cm-info"></span><button data-cm="demo">Bach example</button> <button data-cm="lab">Use a test frequency</button></div>
         <button data-cm="review" hidden>Review detected notes</button>
         <button data-cm="manual" hidden>Mark the new score manually</button>
@@ -255,6 +255,8 @@ export class Maker {
                             ![
                                 'Recording',
                                 'MusicXML',
+                                'MIDI',
+                                'ABC',
                                 'Laboratory force',
                                 'BWV 846',
                                 'Printed score',
@@ -624,7 +626,7 @@ export class Maker {
                 rev = createDesignRevision({ analysis, recipe, plate: this.plate, model: v2Model });
             }
             this.box.close();
-            this.onEnterWorld(rev, tess, this.label, this.rawAudio);
+            this.onEnterWorld(rev, tess, this.label, this.rawAudio, this.drive);
             return;
         }
         if (key === 'zoom') {

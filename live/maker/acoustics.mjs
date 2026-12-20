@@ -1780,3 +1780,320 @@ export function createSpatialAudioController(options = {}) {
         },
     };
 }
+
+// --- 9. Interactive Clap Transient, Bay-Section Resolver & Excerpt Synthesizer ---
+
+function pointInPolygonXZ(x, z, poly) {
+    if (!Array.isArray(poly) || poly.length < 3) return false;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i][0];
+        const zi = poly[i][1];
+        const xj = poly[j][0];
+        const zj = poly[j][1];
+        const hit = zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+        if (hit) inside = !inside;
+    }
+    return inside;
+}
+
+function polygonCentroidXZ(poly) {
+    if (!Array.isArray(poly) || !poly.length) return [0, 0];
+    let sx = 0;
+    let sz = 0;
+    for (const p of poly) {
+        sx += Number(p[0]) || 0;
+        sz += Number(p[1]) || 0;
+    }
+    return [sx / poly.length, sz / poly.length];
+}
+
+/**
+ * Synthesize a crisp physical handclap transient (~45 ms double-slap burst + air-gap crack)
+ * suitable for exciting the live room ISM + GFDN network.
+ */
+export function createClapTransientBuffer(sampleRate = 48000) {
+    const rate = clamp(Math.round(Number(sampleRate) || 48000), 16000, 96000);
+    const len = Math.max(256, Math.round(rate * 0.055));
+    const samples = new Float32Array(len);
+    let seed = 0x5c2f91ab;
+    const nextNoise = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 2147483647.5 - 1;
+    };
+    let lp = 0;
+    let hp = 0;
+    let prev = 0;
+    const taps = [0, 0.0085, 0.0175];
+    for (let i = 0; i < len; i++) {
+        const t = i / rate;
+        let env = 0;
+        for (let k = 0; k < taps.length; k++) {
+            const dt = t - taps[k];
+            if (dt >= 0) {
+                const weight = k === 0 ? 1.0 : k === 1 ? 0.56 : 0.32;
+                const attack = Math.min(1, dt / 0.00045);
+                env += weight * attack * Math.exp(-dt / 0.0068);
+            }
+        }
+        const n = nextNoise();
+        // Band-focus around 900 Hz - 4.2 kHz for realistic palm-cavity slap snap
+        hp = 0.84 * (hp + n - prev);
+        prev = n;
+        lp = lp + 0.42 * (hp - lp);
+        const snap = Math.sin(2 * Math.PI * 1180 * t) * Math.exp(-t / 0.0032) * 0.25;
+        samples[i] = (lp * 0.9 + snap) * env;
+    }
+    let peak = 0;
+    for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    if (peak > 1e-6) {
+        const g = 0.92 / peak;
+        for (let i = 0; i < len; i++) samples[i] *= g;
+    }
+    return { samples, rate, durationSec: len / rate };
+}
+
+/**
+ * Evaluate local ISM early reflections, GFDN late field, and binaural IR for an interactive
+ * handclap triggered at the listener's current `(x, y, z)` pose.
+ */
+export function evaluateClapAtPose(model, pose = {}, options = {}) {
+    if (!model || !model.acoustics) {
+        throw Error('evaluateClapAtPose requires a BuildingModel with acoustics.');
+    }
+    const L = toVec3(pose ?? model.acoustics.listenerDefault ?? [0, 1.6, 4]);
+    const yaw = Number.isFinite(pose?.yaw) ? pose.yaw : 0;
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    const lstLoc = locateAcousticCell(model, L);
+    let clapSrc = options.sourcePos ? toVec3(options.sourcePos) : null;
+    if (!clapSrc) {
+        // Place local ISO-3382 source separation (~2.0 m inside the same cell toward cell center or gaze)
+        // so direct path does not collapse the 0..-10 dB EDT integration window.
+        const center = lstLoc.cell?.center;
+        if (Array.isArray(center) && Math.hypot(center[0] - L[0], center[2] - L[2]) >= 1.5) {
+            const dx = center[0] - L[0];
+            const dz = center[2] - L[2];
+            const d = Math.hypot(dx, dz);
+            const step = Math.min(2.4, Math.max(1.5, d));
+            clapSrc = [L[0] + (dx / d) * step, Math.max(0.5, L[1] - 0.1), L[2] + (dz / d) * step];
+        } else {
+            clapSrc = [L[0] + 2.0 * fx, Math.max(0.5, L[1] - 0.1), L[2] + 2.0 * fz];
+        }
+    }
+    const sampleRate = clamp(Math.round(Number(options.sampleRate) || 48000), 16000, 96000);
+    let response = evaluateRoomAcoustics(model, {
+        ...options,
+        pose: { x: L[0], y: L[1], z: L[2], yaw, pitch: pose?.pitch ?? 0 },
+        sourcePos: clapSrc,
+    });
+    if (response.metrics.edtSec === null && !options.sourcePos) {
+        response = evaluateRoomAcoustics(model, {
+            ...options,
+            pose: { x: L[0], y: L[1], z: L[2], yaw, pitch: pose?.pitch ?? 0 },
+        });
+    }
+    const ir = synthesizeRoomIR(response, sampleRate, {
+        yaw,
+        mode: options.mode || 'level-matched',
+    });
+    const transient = createClapTransientBuffer(sampleRate);
+    return {
+        response,
+        ir,
+        transient,
+        pose: { x: L[0], y: L[1], z: L[2], yaw },
+        clapSource: response.source?.position || clapSrc,
+        metrics: {
+            edtSec: response.metrics.edtSec,
+            t30Sec: response.metrics.t30Sec,
+            c80Db: response.metrics.earlyToLateDb,
+            earlyToLateDb: response.metrics.earlyToLateDb,
+            earlyArrivalMs: response.metrics.earlyArrivalMs,
+            directVisible: response.metrics.directVisible,
+            cellId: response.metrics.cellId,
+            cellName: response.listener?.cellName || null,
+            reflectionCount: response.metrics.reflectionCount,
+        },
+    };
+}
+
+/**
+ * Resolve which musical section generated the listener's current bay/room (or a clicked roomId)
+ * and compute an audition pose + local room acoustics evaluation for that bay.
+ */
+export function resolveBayAuditionTarget(model, analysis, pose = {}, roomId = null) {
+    const rooms = Array.isArray(model?.rooms) ? model.rooms : [];
+    const sections = (Array.isArray(analysis?.sections) ? analysis.sections : []).filter((s) => !s.rejected);
+    const allSections = Array.isArray(analysis?.sections) ? analysis.sections : [];
+    const activeSections = sections.length ? sections : allSections;
+
+    let room = roomId ? rooms.find((r) => r.id === roomId) || null : null;
+    if (!room && Number.isFinite(pose?.x) && Number.isFinite(pose?.z)) {
+        const y = Number.isFinite(pose?.y) ? pose.y : 1.6;
+        room =
+            rooms.find(
+                (r) =>
+                    pointInPolygonXZ(pose.x, pose.z, r.polygonXZ) &&
+                    y >= (r.floorY ?? -1) - 0.5 &&
+                    y <= (r.ceilingY ?? 40) + 1,
+            ) ||
+            rooms.find((r) => pointInPolygonXZ(pose.x, pose.z, r.polygonXZ)) ||
+            null;
+    }
+    if (!room && model?.acoustics && Number.isFinite(pose?.x) && Number.isFinite(pose?.z)) {
+        const loc = locateAcousticCell(model, [pose.x, pose.y ?? 1.6, pose.z]);
+        if (loc.cell?.roomId) room = rooms.find((r) => r.id === loc.cell.roomId) || null;
+    }
+    if (!room) room = rooms[0] || null;
+
+    const sectionById = new Map(allSections.map((s) => [s.id, s]));
+    let section = null;
+
+    // 1. Direct room.sectionIds binding
+    if (room && Array.isArray(room.sectionIds) && room.sectionIds.length) {
+        for (const sid of room.sectionIds) {
+            const match = sectionById.get(sid);
+            if (match && !match.rejected) {
+                section = match;
+                break;
+            }
+        }
+        if (!section) section = sectionById.get(room.sectionIds[0]) || null;
+    }
+
+    // 2. Provenance binding for this room or its architectural elements
+    if (!section && room && Array.isArray(model?.provenance) && activeSections.length) {
+        const roomElementIds = new Set(
+            (model.elements || []).filter((e) => e.roomId === room.id).map((e) => e.id),
+        );
+        for (const p of model.provenance) {
+            const matchesRoom =
+                p.entityId === room.id ||
+                p.roomId === room.id ||
+                roomElementIds.has(p.entityId);
+            if (!matchesRoom || !Array.isArray(p.timeIntervalSec)) continue;
+            const mid = 0.5 * ((Number(p.timeIntervalSec[0]) || 0) + (Number(p.timeIntervalSec[1]) || 0));
+            const found =
+                activeSections.find((s) => mid >= s.start && mid <= s.end) ||
+                activeSections[0];
+            if (found) {
+                section = found;
+                break;
+            }
+        }
+    }
+
+    // 3. Deterministic proportional mapping across ordered rooms/bays of any proposal
+    if (!section && room && activeSections.length) {
+        const ordered = rooms
+            .slice()
+            .sort((a, b) => String(a.beat || '').localeCompare(String(b.beat || '')) || String(a.id).localeCompare(String(b.id)));
+        const idx = Math.max(0, ordered.findIndex((r) => r.id === room.id));
+        const frac = ordered.length > 1 ? idx / (ordered.length - 1) : 0;
+        const secIdx = Math.min(activeSections.length - 1, Math.floor(frac * activeSections.length));
+        section = activeSections[secIdx] || activeSections[0];
+    }
+
+    const totalDur = Math.max(0.5, Number(analysis?.source?.duration) || 12);
+    const startSec = Number.isFinite(section?.start) ? Math.max(0, section.start) : 0;
+    const rawEnd = Number.isFinite(section?.end) ? section.end : Math.min(totalDur, startSec + 6);
+    const endSec = Math.max(startSec + 0.5, Math.min(totalDur, rawEnd));
+
+    const centroid = room ? polygonCentroidXZ(room.polygonXZ) : [pose?.x ?? 0, pose?.z ?? 0];
+    const auditionPose = {
+        x: roomId || !Number.isFinite(pose?.x) ? centroid[0] : pose.x,
+        y: (room?.floorY ?? 0) + 1.6,
+        z: roomId || !Number.isFinite(pose?.z) ? centroid[1] : pose.z,
+        yaw: Number.isFinite(pose?.yaw) ? pose.yaw : 0,
+    };
+
+    let response = null;
+    let ir = null;
+    if (model?.acoustics) {
+        response = evaluateRoomAcoustics(model, { pose: auditionPose });
+        ir = synthesizeRoomIR(response, 48000, { yaw: auditionPose.yaw, mode: 'level-matched' });
+    }
+
+    return {
+        roomId: room?.id || null,
+        roomName: room?.name || 'Active Bay',
+        beat: room?.beat || '01-entry',
+        sectionId: section?.id || null,
+        sectionLabel: section?.label || 'Musical Excerpt',
+        role: section?.role || 'bay',
+        startSec,
+        endSec,
+        durationSec: Math.min(6.5, Math.max(0.5, endSec - startSec)),
+        pose: auditionPose,
+        response,
+        ir,
+    };
+}
+
+/**
+ * Pure-JS fallback synthesizer for auditioning a musical excerpt `[startSec, endSec]`
+ * directly from canonical score events (MIDI, ABC, MusicXML, or BWV 846) when no audio file is attached.
+ */
+export function synthesizeScoreExcerptBuffer(events, startSec = 0, endSec = 6, sampleRate = 24000) {
+    const rate = clamp(Math.round(Number(sampleRate) || 24000), 12000, 48000);
+    const span = clamp((Number(endSec) || 6) - (Number(startSec) || 0), 0.5, 8.0);
+    const frames = Math.max(1, Math.round(span * rate));
+    const samples = new Float32Array(frames);
+
+    const active = Array.isArray(events)
+        ? events
+              .filter(
+                  (e) =>
+                      Number.isFinite(e?.hz) &&
+                      e.hz >= 25 &&
+                      e.hz <= 8000 &&
+                      e.end > startSec &&
+                      e.start < startSec + span,
+              )
+              .slice(0, 96)
+        : [];
+
+    if (!active.length) {
+        // Gentle resonant A3-E4-C#5 acoustic chord fallback when no note events fall in range
+        const chordHz = [220, 329.63, 554.37];
+        for (let i = 0; i < frames; i++) {
+            const t = i / rate;
+            const env = Math.min(1, t / 0.03) * Math.exp(-t / Math.max(0.6, span * 0.45));
+            let s = 0;
+            for (const hz of chordHz) {
+                s += Math.sin(2 * Math.PI * hz * t) + 0.3 * Math.sin(4 * Math.PI * hz * t);
+            }
+            samples[i] = (s / chordHz.length) * env * 0.35;
+        }
+        return { samples, rate, durationSec: span };
+    }
+
+    for (const ev of active) {
+        const relStart = Math.max(0, ev.start - startSec);
+        const relEnd = Math.min(span, Math.max(relStart + 0.06, ev.end - startSec));
+        const i0 = Math.max(0, Math.floor(relStart * rate));
+        const i1 = Math.min(frames, Math.ceil(relEnd * rate));
+        const amp = Math.sqrt(Math.max(0.05, Math.min(1, ev.power || 0.5))) * 0.28;
+        const w = 2 * Math.PI * ev.hz;
+        const dur = Math.max(0.04, relEnd - relStart);
+        for (let i = i0; i < i1; i++) {
+            const dt = (i - i0) / rate;
+            const attack = Math.min(1, dt / 0.012);
+            const tail = dt > dur - 0.025 ? Math.max(0, (dur - dt) / 0.025) : Math.exp(-dt * 1.15);
+            const tone =
+                Math.sin(w * dt) +
+                0.35 * Math.sin(2 * w * dt) +
+                0.12 * Math.sin(3 * w * dt);
+            samples[i] += tone * amp * attack * tail;
+        }
+    }
+
+    let peak = 0;
+    for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    if (peak > 0.85) {
+        const g = 0.85 / peak;
+        for (let i = 0; i < frames; i++) samples[i] *= g;
+    }
+    return { samples, rate, durationSec: span };
+}

@@ -1,4 +1,5 @@
 import { createListener } from './listener.mjs';
+import { evaluateClapAtPose, resolveBayAuditionTarget, synthesizeScoreExcerptBuffer } from './acoustics.mjs';
 import { pcmChannels } from './pcm.mjs';
 import { nearestStop, routeProgress, scoreStops } from './score-route.mjs';
 import { SCORE_DURATION } from '../audio.mjs';
@@ -6,7 +7,7 @@ import { SCORE_DURATION } from '../audio.mjs';
 // Navigation and audio share a normalized clock. The authored tours keep their
 // own easing and dwell times, even for a recording shorter than the walk.
 export function worldTransport(view, shell, acoustics) {
-    let context, listener, recording, tour, stops = [], pending = false, ticket = 0;
+    let context, listener, recording, currentAnalysis = null, currentDrive = null, tour, stops = [], pending = false, ticket = 0;
     let previewAt = null;
     let scoreDuration = 0, lastFrame = 0, lastMeter = 0, lastPose = 0;
     let levels = { rms: 0, hz: 0 };
@@ -28,9 +29,11 @@ export function worldTransport(view, shell, acoustics) {
         listener?.pause();
         levels = { rms: 0, hz: 0 };
     }
-    function load(model, analysis, rawAudio) {
+    function load(model, analysis, rawAudio, drive = null) {
         halt();
         recording = rawAudio;
+        currentAnalysis = analysis || null;
+        currentDrive = drive || null;
         listener?.setModel(model);
         // Short sources must not leave the listener parked for most of the
         // score just because the default walking speed implies a longer trip.
@@ -159,7 +162,113 @@ export function worldTransport(view, shell, acoustics) {
         }
         return following ? tour.durationSec * p.timeSec / p.durationSec : undefined;
     }
-    return { load, frame, change, preview, seek, selectMode, halt, setPose,
+    async function clapHere(pose = view.getCameraPose()) {
+        if (!view?.model) return null;
+        const ac = shell?.state?.acoustics || {};
+        const sealed = ac.returnCutSealed ? ['op-return-cut'] : [];
+        const clap = evaluateClapAtPose(view.model, pose, {
+            sealedOpeningIds: sealed,
+            sampleRate: context?.sampleRate || 48000,
+        });
+        view.triggerClapRipple?.(clap.pose);
+        view.renderFrame?.();
+        shell?.dispatch({
+            type: 'SET_ACOUSTICS',
+            patch: {
+                metrics: clap.response.metrics,
+                clapMetrics: {
+                    ...clap.metrics,
+                    timestamp: Date.now(),
+                    roomName: shell?.state?.currentRoomName || clap.metrics.cellName || 'Active Bay',
+                },
+            },
+        });
+        try {
+            if (typeof AudioContext !== 'undefined') {
+                if (!context) {
+                    context = new AudioContext();
+                    listener = createListener(context);
+                    listener.setModel(view.model);
+                }
+                await listener.playClap(clap.transient, clap.pose, clap.response, {
+                    dry: ac.dryWet === 'dry',
+                    sealed,
+                });
+            }
+        } catch (err) {
+            report(err);
+        }
+        return clap;
+    }
+
+    async function auditionBay(roomId = null, pose = view.getCameraPose()) {
+        if (!view?.model) return null;
+        const target = resolveBayAuditionTarget(view.model, currentAnalysis, pose, roomId);
+        const ac = shell?.state?.acoustics || {};
+        const sealed = ac.returnCutSealed ? ['op-return-cut'] : [];
+        const active = ++ticket;
+        pending = true;
+        shell?.dispatch({
+            type: 'SET_ACOUSTICS',
+            patch: {
+                auditionBay: {
+                    roomId: target.roomId,
+                    roomName: target.roomName,
+                    sectionId: target.sectionId,
+                    sectionLabel: target.sectionLabel,
+                    startSec: target.startSec,
+                    endSec: target.endSec,
+                },
+                ...(target.response?.metrics ? { metrics: target.response.metrics } : {}),
+            },
+        });
+        try {
+            if (typeof AudioContext !== 'undefined' && shell?.state?.playback?.source !== 'silence') {
+                if (!context) {
+                    context = new AudioContext();
+                    listener = createListener(context);
+                    listener.setModel(view.model);
+                }
+                let srcObj;
+                let offset = 0;
+                const events = currentDrive?.events || currentAnalysis?.events || null;
+                if (recording) {
+                    srcObj = recording;
+                    offset = target.startSec;
+                } else if (currentAnalysis?.source?.kind === 'BWV 846') {
+                    srcObj = 'bwv-846';
+                    offset = target.startSec;
+                } else {
+                    srcObj = synthesizeScoreExcerptBuffer(
+                        events,
+                        target.startSec,
+                        target.endSec,
+                        Math.min(48000, context.sampleRate || 24000),
+                    );
+                    offset = 0;
+                }
+                await listener.playExcerpt(
+                    srcObj,
+                    offset,
+                    target.durationSec,
+                    target.pose,
+                    target.response,
+                    { dry: ac.dryWet === 'dry', sealed },
+                );
+                if (active === ticket && listener.stats().playing) patch({ playing: true });
+            }
+        } catch (err) {
+            if (active === ticket) {
+                patch({ playing: false });
+                report(err);
+            }
+        } finally {
+            if (active === ticket) pending = false;
+        }
+        return target;
+    }
+
+    return { load, frame, change, preview, seek, selectMode, halt, setPose, clapHere, auditionBay,
         stats: () => listener?.stats() ?? { playing: false, rms: 0, backend: 'idle' },
         dispose() { halt(); listener?.dispose(); context?.close().catch(() => {}); },
     };

@@ -195,6 +195,17 @@ export function renderMiniPlanSVG(model, pose = { x: 0, y: 1.6, z: 0, yaw: 0 }, 
     const selectedId = options.selectedEntityId ?? null;
     const highlighted = new Set(options.highlightedIds || []);
 
+    // Ghost overlay rooms (drawn behind active rooms when Compare vs. Neutral / Previous is active)
+    const ghostMarkup = (options.ghostModel?.rooms || [])
+        .filter((r) => Array.isArray(r.polygonXZ) && r.polygonXZ.length >= 3)
+        .map((r) => {
+            const pts = r.polygonXZ
+                .map(([x, z]) => proj.toSvg(x, z).map((n) => n.toFixed(1)).join(','))
+                .join(' ');
+            return `<polygon class="cx-plan-ghost" points="${pts}" data-ghost-room-id="${escapeHtml(r.id)}" />`;
+        })
+        .join('\n');
+
     // Rooms
     const roomsMarkup = (model?.rooms || [])
         .filter((r) => Array.isArray(r.polygonXZ) && r.polygonXZ.length >= 3)
@@ -270,6 +281,7 @@ export function renderMiniPlanSVG(model, pose = { x: 0, y: 1.6, z: 0, yaw: 0 }, 
     const label = `Interactive floor plan of ${model?.title || 'building'}. Click a floor area to walk there. North is up.`;
     return `<svg class="cx-mini-plan" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${escapeHtml(label)}" data-plan-width="${width}" data-plan-height="${height}">
   <rect class="cx-plan-bg" x="0" y="0" width="${width}" height="${height}" rx="8" />
+  ${ghostMarkup}
   ${roomsMarkup}
   ${routeMarkup}
   ${openingsMarkup}

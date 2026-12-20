@@ -37,6 +37,8 @@ export const SECTION_EDIT_OPS = Object.freeze(['split', 'join', 'rename', 'lock'
 export const LEGACY_DRIVE_KINDS = Object.freeze([
     'Recording',
     'MusicXML',
+    'MIDI',
+    'ABC',
     'Laboratory force',
     'BWV 846',
     'Printed score',

@@ -934,3 +934,63 @@
 
 .cx-section-jump { display: flex; align-items: center; gap: .75rem; font-size: .875rem; }
 .cx-section-jump select { flex: 1; min-width: 0; color: var(--paper); background: var(--surface-elevated); padding: .5rem; border: 1px solid var(--line); min-height: 44px; }
+
+.cx-plan-ghost {
+    fill: none;
+    stroke: rgba(167, 191, 212, 0.72);
+    stroke-width: 1.25;
+    stroke-dasharray: 4 3;
+}
+
+.cx-clap-readout {
+    font: 500 0.74rem/1 var(--cx-mono);
+    color: var(--cx-accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.cx-minimap-svgs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.cx-minimap-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    font-size: 0.75rem;
+}
+
+.cx-audition-btn {
+    min-height: 30px;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.76rem;
+}
+
+.cx-audition-status {
+    font: 500 0.72rem/1.2 var(--cx-sans);
+    color: var(--cx-teal-hi);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 9.5rem;
+}
+
+.cx-compare-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.6rem;
+    background: rgba(167, 191, 212, 0.08);
+    border: 1px solid rgba(167, 191, 212, 0.28);
+}
+
+.cx-compare-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cx-muted);
+}

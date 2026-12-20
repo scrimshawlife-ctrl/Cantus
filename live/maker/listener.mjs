@@ -1,5 +1,5 @@
 import { renderDemonstration } from '../audio.mjs';
-import { createTestImpulseBuffer, liveCellLosses, locateAcousticCell } from './acoustics.mjs';
+import { createClapTransientBuffer, createTestImpulseBuffer, liveCellLosses, locateAcousticCell } from './acoustics.mjs';
 import { createGroupedFDN, workletSource } from './grouped-fdn.mjs';
 import { pcmChannels } from './pcm.mjs';
 
@@ -155,7 +155,7 @@ function meter(ctx, bus) {
 
 const guard = Float32Array.from({ length: 2049 }, (_, i) => 0.94 * Math.tanh((i - 1024) / 960));
 
-function audition(ctx, config, pose, worklet, buffer, offset, ended) {
+function audition(ctx, config, pose, worklet, buffer, offset, ended, durationSec = null) {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const field = fieldNode(ctx, config, pose, worklet);
@@ -205,7 +205,8 @@ function audition(ctx, config, pose, worklet, buffer, offset, ended) {
     const start = ctx.currentTime;
     out.gain.setValueAtTime(0, start);
     out.gain.linearRampToValueAtTime(1, start + 0.006);
-    src.start(start, offset);
+    if (Number.isFinite(durationSec) && durationSec > 0) src.start(start, offset, durationSec);
+    else src.start(start, offset);
     const timer = setInterval(balance, 32);
     let tail;
     src.onended = () => {
@@ -295,10 +296,16 @@ export function pointSourceBuffer(ctx, samples, rate) {
 
 export function createListener(ctx) {
     let model = null, config = roomNetwork(null), pose = listenerPose(null, config);
-    let graph = null, cached = null, buffer = null, generation = 0, disposed = false;
+    let graph = null, clapGraph = null, cached = null, buffer = null, generation = 0, disposed = false;
     let timeSec = 0, backend = 'idle';
+    function stopClap() {
+        if (!clapGraph) return;
+        clapGraph.stop();
+        clapGraph = null;
+    }
     function pause() {
         generation++;
+        stopClap();
         if (!graph) return;
         timeSec = graph.time();
         graph.stop();
@@ -344,6 +351,39 @@ export function createListener(ctx) {
             if (timeSec === audio.duration) timeSec = 0;
             graph = audition(ctx, config, pose, ready, audio, timeSec, pause);
             backend = graph.backend;
+        },
+        async playExcerpt(source, offsetSec = 0, durationSec = 4.5, customPose = null, response = null, options = {}) {
+            pause();
+            const ticket = generation;
+            if (disposed || source === 'silence') {
+                return;
+            }
+            let pcm = source;
+            if (source === 'bwv-846') pcm = renderDemonstration();
+            if (source === 'test-impulse') pcm = createTestImpulseBuffer(ctx.sampleRate);
+            const rate = pcm?.rate ?? pcm?.sampleRate;
+            const audio = pointSourceBuffer(ctx, pcm?.samples, rate);
+            await ctx.resume();
+            const ready = await register(ctx);
+            if (ticket !== generation) return;
+            const clampedOffset = clip(offsetSec, 0, Math.max(0, audio.duration - 0.1));
+            const maxDur = Math.max(0.25, Math.min(durationSec, audio.duration - clampedOffset));
+            const bayPose = customPose ? listenerPose(model, config, customPose, response, options) : pose;
+            graph = audition(ctx, config, bayPose, ready, audio, clampedOffset, pause, maxDur);
+            backend = graph.backend;
+        },
+        async playClap(transientPcm = null, customPose = null, response = null, options = {}) {
+            if (disposed) return;
+            stopClap();
+            const ticket = generation;
+            const pcm = transientPcm?.samples ? transientPcm : createClapTransientBuffer(ctx.sampleRate);
+            const audio = pointSourceBuffer(ctx, pcm.samples, pcm.rate || ctx.sampleRate);
+            await ctx.resume();
+            const ready = await register(ctx);
+            if (ticket !== generation || disposed) return;
+            const clapPose = customPose ? listenerPose(model, config, customPose, response, options) : pose;
+            clapGraph = audition(ctx, config, clapPose, ready, audio, 0, stopClap);
+            backend = clapGraph.backend;
         },
         pause,
         dispose() { pause(); disposed = true; cached = buffer = model = null; },

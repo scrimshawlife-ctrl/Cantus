@@ -116,6 +116,7 @@ export class ExperienceShell {
         this.container = container;
         this.callbacks = callbacks;
         this.model = null;
+        this.ghostModel = null;
         this.analysis = null;
         this.recipe = null;
         this.plate = null;
@@ -154,8 +155,9 @@ export class ExperienceShell {
         }
     }
 
-    sync({ model, analysis, recipe, plate, sourceTitle, revisionId, provenance, project }) {
+    sync({ model, ghostModel, analysis, recipe, plate, sourceTitle, revisionId, provenance, project, hasPreviousRevision, previousRevisionId }) {
         this.model = model ?? this.model;
+        if (ghostModel !== undefined) this.ghostModel = ghostModel;
         this.analysis = analysis ?? this.analysis;
         this.recipe = recipe ?? this.recipe;
         this.plate = plate ?? this.plate;
@@ -167,7 +169,25 @@ export class ExperienceShell {
             revisionId,
             provenance,
             project,
+            hasPreviousRevision,
+            previousRevisionId,
         });
+    }
+
+    setGhostModel(ghostModel) {
+        this.ghostModel = ghostModel || null;
+        if (!this.container) return;
+        const svgs = this.container.querySelector('.cx-minimap-svgs');
+        if (svgs && this.model) {
+            svgs.innerHTML =
+                renderMiniPlanSVG(this.model, this.state.pose, {
+                    selectedEntityId: this.state.selectedEntity?.id,
+                    highlightedIds: this.state.highlightedFamily?.familyIds,
+                    walkTarget: this.state.walkTarget,
+                    ghostModel: this.ghostModel,
+                    ghostMode: this.state.ghostCompare?.mode,
+                }) + renderDevelopedSectionSVG(this.model, this.state.pose);
+        }
     }
 
     dispatch(action) {
@@ -180,20 +200,44 @@ export class ExperienceShell {
             const p = old.pose, q = this.state.pose;
             const room = this.container.querySelector('[data-cx-field="room-name"]');
             if (room && room.textContent !== this.state.currentRoomName) room.title = room.textContent = this.state.currentRoomName;
-            const dock = this.container.querySelector('.cx-minimap-dock');
-            if (dock && [p.x-q.x,p.y-q.y,p.z-q.z,p.yaw-q.yaw].some(d => Math.abs(d) > 0.00001)) {
-                dock.innerHTML = renderMiniPlanSVG(this.model, q, {
+            const svgs = this.container.querySelector('.cx-minimap-svgs');
+            if (svgs && [p.x-q.x,p.y-q.y,p.z-q.z,p.yaw-q.yaw].some(d => Math.abs(d) > 0.00001)) {
+                svgs.innerHTML = renderMiniPlanSVG(this.model, q, {
                     selectedEntityId: this.state.selectedEntity?.id,
                     highlightedIds: this.state.highlightedFamily?.familyIds,
                     walkTarget: this.state.walkTarget,
+                    ghostModel: this.ghostModel,
+                    ghostMode: this.state.ghostCompare?.mode,
                 }) + renderDevelopedSectionSVG(this.model, q);
             }
-        } else if (action.type === 'SET_ACOUSTICS' && action.patch?.metrics) {
+        } else if (action.type === 'SET_ACOUSTICS' && (action.patch?.metrics || action.patch?.clapMetrics || action.patch?.auditionBay)) {
             const metrics = this.container.querySelector('.cx-metrics-grid');
-            if (metrics && old.acoustics.metrics !== action.patch.metrics) {
+            if (metrics && action.patch?.metrics && old.acoustics.metrics !== action.patch.metrics) {
                 const copy = document.createElement('template');
                 copy.innerHTML = renderAcousticsDrawerHTML(this.state);
                 metrics.replaceChildren(...copy.content.querySelector('.cx-metrics-grid').children);
+            }
+            const clapEl = this.container.querySelector('[data-cx-clap-readout]');
+            const clap = this.state.acoustics?.clapMetrics;
+            if (clapEl) {
+                if (clap) {
+                    clapEl.hidden = false;
+                    clapEl.textContent = `Clap EDT ${Number.isFinite(clap.edtSec) ? clap.edtSec.toFixed(2) + ' s' : '—'} · T30 ${Number.isFinite(clap.t30Sec) ? clap.t30Sec.toFixed(2) + ' s' : '—'} · C80 ${Number.isFinite(clap.c80Db) ? clap.c80Db.toFixed(1) + ' dB' : '—'}`;
+                } else {
+                    clapEl.hidden = true;
+                    clapEl.textContent = '';
+                }
+            }
+            const audEl = this.container.querySelector('[data-cx-audition-status]');
+            const aud = this.state.acoustics?.auditionBay;
+            if (audEl) {
+                if (aud) {
+                    audEl.hidden = false;
+                    audEl.textContent = `${aud.roomName} · ${aud.sectionLabel}`;
+                } else {
+                    audEl.hidden = true;
+                    audEl.textContent = '';
+                }
             }
         } else this.render();
         return this.state;
@@ -244,15 +288,25 @@ export class ExperienceShell {
                 });
             }
         }
+        const aud = this.state.acoustics?.auditionBay;
+        const audLabel = aud ? `${aud.roomName} · ${aud.sectionLabel}` : '';
         const mapHtml =
             !this.state.quietView && !this.state.entryVisible && this.model
                 ? `<aside class="cx-minimap-dock" aria-label="Live Plan and Section">
+  <div class="cx-minimap-svgs">
   ${renderMiniPlanSVG(this.model, this.state.pose, {
       selectedEntityId: this.state.selectedEntity?.id,
       highlightedIds: this.state.highlightedFamily?.familyIds,
       walkTarget: this.state.walkTarget,
+      ghostModel: this.ghostModel,
+      ghostMode: this.state.ghostCompare?.mode,
   })}
   ${renderDevelopedSectionSVG(this.model, this.state.pose)}
+  </div>
+  <div class="cx-minimap-actions">
+    <button type="button" class="cx-btn-ghost cx-audition-btn" data-cx="audition-bay" title="Audition This Bay (B)">Audition This Bay</button>
+    <span class="cx-audition-status" data-cx-audition-status ${aud ? '' : 'hidden'}>${escapeHtml(audLabel)}</span>
+  </div>
 </aside>`
                 : '';
 
@@ -310,6 +364,8 @@ export class ExperienceShell {
         this.render();
         if (command?.type === 'jump-beat') this.callbacks.onJumpBeat?.(command.beatIndex);
         if (command?.type === 'quiet-view') this.callbacks.onQuietView?.(command.enabled);
+        if (command?.type === 'clap-here') this.callbacks.onClapHere?.();
+        if (command?.type === 'audition-bay') this.callbacks.onAuditionBay?.(null);
     }
 
     _onClick(e) {
@@ -359,6 +415,15 @@ export class ExperienceShell {
             this.callbacks.onViewChange?.(this.state.view);
         } else if (cmd === 'here') {
             this.callbacks.onAcousticsChange?.({cmd, acoustics: this.state.acoustics});
+        } else if (cmd === 'clap-here') {
+            this.callbacks.onClapHere?.();
+        } else if (cmd === 'audition-bay') {
+            this.callbacks.onAuditionBay?.(btn.dataset.auditionRoom || null);
+        } else if (cmd.startsWith('ghost-compare:')) {
+            const requested = cmd.slice(14);
+            const nextMode = this.state.ghostCompare?.mode === requested ? 'none' : requested;
+            this.dispatch({ type: 'SET_GHOST_COMPARE', mode: nextMode });
+            this.callbacks.onGhostCompare?.(this.state.ghostCompare.mode);
         } else if (cmd.startsWith('section-op:')) {
             const sections = this.analysis.sections;
             const sectionId = this.state.selectedSectionId;
