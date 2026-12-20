@@ -197,3 +197,80 @@ test('lightPipeline normalizes array shaftTint into a TSL-compatible Vector3 uni
         pipe.dispose();
     }
 });
+
+test('createGpuBakeSession chunks both direct and indirect bounce passes to avoid frame stalls', async () => {
+    const T = await import('three');
+    const { createGpuBakeSession } = await import('../maker/hybrid-light.mjs');
+    const geo = new T.BoxGeometry(2, 2, 2);
+    geo.setAttribute('uv1', geo.getAttribute('uv').clone());
+    const mesh = new T.Mesh(geo, new T.MeshStandardMaterial());
+    const scene = new T.Scene();
+    scene.add(mesh);
+    const fakeRenderer = { backend: { isWebGPUBackend: true } };
+    const session = createGpuBakeSession(fakeRenderer, scene, [mesh], {
+        bounds: { size: [12, 8, 12], center: [0, 4, 0], radius: 10 },
+        quality: 'default',
+        atlasSize: 128,
+    });
+    assert.ok(session && !session.failed, 'session must initialize');
+    const calls = [];
+    session.grid.bake = (_renderer, _scene, opts) => {
+        calls.push({ ...opts });
+    };
+    session.mapper.update = (n) => {
+        session.mapper.samples = (session.mapper.samples || 0) + n;
+    };
+    try {
+        let guard = 0;
+        while (!session.done && guard++ < 200) session.tick();
+        assert.equal(session.done, true);
+        assert.equal(session.failed, false);
+        assert.ok(calls.length > 10, 'must chunk probes across many ticks');
+        const seenPasses = new Set();
+        for (const call of calls) {
+            assert.ok(call.count > 0 && call.count <= 2, `default quality must chunk <=2 probes per tick (got ${call.count})`);
+            assert.equal(call.bounces, 0);
+            if (!seenPasses.has(call.pass)) {
+                assert.equal(call.start, 0, `indirect pass ${call.pass} must start at probe 0`);
+                seenPasses.add(call.pass);
+            }
+        }
+        assert.deepEqual([...seenPasses].sort(), [0, 1, 2]);
+    } finally {
+        session.dispose();
+        geo.dispose();
+        mesh.material.dispose();
+    }
+});
+
+test('WorldView detects paravirtual and fallback WebGPU adapters without disabling hardware GPUs', () => {
+    const view = createWorldView(null, { quality: 'default', useTextures: false });
+    try {
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { device: { adapterInfo: { vendor: 'apple', description: 'Apple Paravirtual device' } } },
+            }),
+            true,
+        );
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { adapter: { isFallbackAdapter: true, info: {} } },
+            }),
+            true,
+        );
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { device: { adapterInfo: { vendor: 'apple', architecture: 'metal-3', device: 'Apple M3 Pro' } } },
+            }),
+            false,
+        );
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { device: { adapterInfo: { vendor: 'nvidia', description: 'NVIDIA GeForce RTX 4080' } } },
+            }),
+            false,
+        );
+    } finally {
+        view.dispose();
+    }
+});

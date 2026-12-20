@@ -1039,6 +1039,7 @@ export function validateBuildingModel(model) {
 
 // --- Immutable Revision & Request Tracker ---
 
+/** @param {any} [opts] */
 export function createDesignRevision({
     analysis = null,
     recipe,

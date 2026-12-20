@@ -1,0 +1,369 @@
+// @ts-check
+// HTML renderers for banners, newcomer entry, walk HUD, inspector, view/light, acoustics, and section editor drawers.
+
+import { strataPlate } from '../../strata.mjs';
+import { BOOLEAN_RULE_KEYS, SCALAR_RULE_KEYS } from '../schema.mjs';
+import { renderTimeRulerSVG } from './mini-plan.mjs';
+import {
+    EXPERIENCE_MODES,
+    LIGHTING_MODES,
+    DIAGNOSTIC_MODES,
+    QUALITY_PRESETS,
+    EYE_HEIGHT_PRESETS,
+    ACOUSTIC_SOURCES,
+    ACOUSTIC_DISCLAIMER,
+    PROPOSAL_CATALOG,
+    RULE_META,
+    KEYBOARD_SHORTCUTS,
+    clamp,
+    escapeHtml,
+    shortRevisionId,
+    formatTimeSec,
+    formatIntervalSec,
+    formatConfidence,
+    formatCoords,
+} from './shared.mjs';
+
+// ============================================================================
+// HTML COMPONENT RENDERERS (WCAG AA / AXE-CORE LABEL-IN-NAME CLEAN)
+// ============================================================================
+
+export function renderBannerHTML(banner) {
+    if (!banner || banner.dismissed) return '';
+    const role = banner.kind === 'error' ? 'alert' : 'status';
+    const missingList = banner.missing?.length
+        ? `<ul class="cx-banner-missing">${banner.missing
+              .map((m) => `<li data-missing-key="${escapeHtml(m.key)}">${escapeHtml(m.text)}</li>`)
+              .join('')}</ul>`
+        : '';
+    return `<div class="cx-banner cx-banner-${escapeHtml(banner.kind)}" role="${role}" aria-live="${banner.kind === 'error' ? 'assertive' : 'polite'}">
+  <div class="cx-banner-copy">
+    <strong>${escapeHtml(banner.title)}</strong>
+    <p>${escapeHtml(banner.message)}</p>
+    ${missingList}
+  </div>
+  <button type="button" class="cx-btn-ghost" data-cx="dismiss-banner">Dismiss</button>
+</div>`;
+}
+
+export function renderNewcomerEntryHTML(state) {
+    const resumeBtn = state.canResume
+        ? `<button type="button" class="cx-btn-secondary" data-cx="resume-project">Resume current building</button>`
+        : '';
+    const reviewBtn = state.hasReviewableScore
+        ? `<button type="button" class="cx-btn-secondary" data-cx="review-score">Review detected notes</button>`
+        : '';
+    return `<section class="cx-entry" aria-label="Start with Cantus" ${state.entryVisible ? '' : 'hidden'}>
+  ${renderBannerHTML(state.banner)}
+  <div class="cx-entry-grid">
+    <article class="cx-entry-card cx-entry-primary" data-priority="top">
+      <span class="cx-kicker">01 · Your Source</span>
+      <h2>Create from sound</h2>
+      <p>Open a recording, MusicXML, printed score, or saved Cantus project. Files stay on this device.</p>
+      <div class="cx-entry-actions">
+        <label class="cx-file-label" for="cx-entry-file">Choose score, audio, or project
+          <input id="cx-entry-file" type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.musicxml,.mxl,.json,.zip,audio/*,.wav,.flac,.mp3,.m4a,.ogg" data-cx-file="true" />
+        </label>
+        ${reviewBtn}
+        ${resumeBtn}
+      </div>
+    </article>
+    <article class="cx-entry-card cx-entry-example" data-priority="secondary">
+      <span class="cx-kicker">02 · Guided Study</span>
+      <h2>Try the example</h2>
+      <p>Walk the Returning Court built directly from Bach’s BWV 846, with live explanation and room acoustics.</p>
+      <div class="cx-entry-actions">
+        <button type="button" class="cx-btn-primary" data-cx="try-example">Try the example</button>
+      </div>
+    </article>
+    <article class="cx-entry-card cx-entry-library" data-priority="secondary">
+      <span class="cx-kicker">03 · Library</span>
+      <h2>Explore buildings</h2>
+      <p>Compare Returning Court, Branching Hall, Excavated Terrace, legacy Cymatic Hall, and 12 historical precedents.</p>
+      <div class="cx-entry-actions">
+        <button type="button" class="cx-btn-secondary" data-cx="explore-buildings">Explore buildings</button>
+      </div>
+    </article>
+  </div>
+</section>`;
+}
+
+export function renderHudHTML(state, stops = []) {
+    const proposalGroups = [
+        { label: 'Architectural Proposals', items: PROPOSAL_CATALOG.filter((p) => p.group === 'proposals') },
+        { label: 'Legacy', items: PROPOSAL_CATALOG.filter((p) => p.group === 'legacy') },
+        { label: 'Historical Precedents', items: PROPOSAL_CATALOG.filter((p) => p.group === 'precedents') },
+    ];
+
+    const proposalOptions = proposalGroups
+        .map(
+            (g) =>
+                `<optgroup label="${escapeHtml(g.label)}">${g.items
+                    .map(
+                        (p) =>
+                            `<option value="${escapeHtml(p.id)}" ${p.id === state.proposalId ? 'selected' : ''}>${escapeHtml(p.title)}</option>`,
+                    )
+                    .join('')}</optgroup>`,
+        )
+        .join('');
+
+    const modeButtons = EXPERIENCE_MODES.map(
+        (m) =>
+            `<button type="button" class="cx-mode-btn" data-cx="mode:${m.id}" aria-pressed="${state.visitMode === m.id}">${escapeHtml(m.label)}</button>`,
+    ).join('');
+
+    return `<div class="cx-hud" data-quiet-view="${state.quietView ? 'true' : 'false'}">
+  <div class="cx-hud-top" role="region" aria-label="Architecture controls" ${state.quietView ? 'hidden' : ''}>
+    <div class="cx-hud-meta">
+      <button type="button" data-cx="explore-buildings" class="cx-btn-ghost cx-home">Library</button>
+      <button type="button" data-cx="create" class="cx-btn-ghost">Create</button>
+      <span class="cx-source-title" data-cx-field="source-title">${escapeHtml(state.sourceTitle)}</span>
+      <span class="cx-sep" aria-hidden="true">·</span>
+      <span class="cx-room-name" data-cx-field="room-name" title="${escapeHtml(state.currentRoomName)}">${escapeHtml(state.currentRoomName)}</span>
+      <span class="cx-rev-badge" data-cx-field="revision-id" title="Revision ${escapeHtml(state.revisionId)}">rev ${escapeHtml(state.shortRevisionId)}</span>
+    </div>
+    <div class="cx-hud-controls">
+      <label class="cx-select-wrap">
+        <span class="cx-sr-only">Architectural proposal</span>
+        <select class="cx-proposal-select" data-cx-select="proposal" aria-label="Architectural proposal">${proposalOptions}</select>
+      </label>
+      <div class="cx-mode-group" role="group" aria-label="Visit mode">${modeButtons}</div>
+      <button type="button" class="cx-btn-ghost" data-cx="toggle-quiet" aria-pressed="${state.quietView}" title="Quiet View (H)">Quiet</button>
+    </div>
+  </div>
+  ${state.quietView ? '' : renderBannerHTML(state.banner)}
+  <nav class="cx-hud-bottom" aria-label="Spatial navigation and tools" ${state.quietView ? 'hidden' : ''}>
+    <div class="cx-score">
+      <button type="button" class="cx-btn-primary" data-cx="audio-toggle" title="Play or pause the selected source">${state.playback.playing ? 'Pause' : state.playback.source === 'test-impulse' ? 'Test sound' : state.playback.source === 'silence' ? 'Silent' : 'Play'}</button>
+      <select data-cx-stop aria-label="Jump to a bay or listening position">${stops.map((stop,i) => `<option value="${i}">${escapeHtml(stop.name)}</option>`).join('')}</select>
+      <input type="range" data-cx-seek="true" aria-label="Score position in seconds" min="0" step="0.01" max="${state.playback.durationSec}" value="${state.playback.timeSec}">
+      <span class="cx-time-readout">${formatTimeSec(state.playback.timeSec)} / ${formatTimeSec(state.playback.durationSec)}</span>
+      <button type="button" class="cx-btn-ghost" data-cx="here" title="Seek the score to your nearest position on the route">Sync here</button>
+    </div>
+    <details class="cx-move-menu"><summary>Move</summary><div class="cx-nav-actions">
+      <button type="button" class="cx-btn-ghost" data-cx="return-entrance">Return to entrance</button>
+      <button type="button" class="cx-btn-ghost" data-cx="undo-move" ${state.poseHistory.length ? '' : 'disabled'}>Undo move</button>
+      <button type="button" class="cx-btn-ghost" data-cx="pin-camera" aria-pressed="${Boolean(state.pinnedCamera)}">Pin camera</button>
+    </div></details>
+    <div class="cx-drawer-triggers">
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:inspect" aria-expanded="${state.activeDrawer === 'inspect'}">Inspect</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Score</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Light</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Sound</button>
+      <button type="button" class="cx-btn-ghost" data-cx="save-project">Save ZIP</button>
+    </div>
+  </nav>
+  <button type="button" class="cx-quiet-restore" data-cx="restore-ui" ${state.quietView ? '' : 'hidden'}>Show controls (Esc)</button>
+</div>`;
+}
+
+export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state) {
+    const technicalRules = [...BOOLEAN_RULE_KEYS, ...SCALAR_RULE_KEYS]
+        .map((key) => {
+            const meta = RULE_META[key];
+            const val = recipe?.rules?.[key];
+            if (typeof val === 'boolean') {
+                return `<label class="cx-tech-row"><span>${escapeHtml(meta.label)}</span><input type="checkbox" data-cx-rule="${key}" ${val ? 'checked' : ''} /></label>`;
+            }
+            const pct = Math.round(clamp(Number(val) || 0, 0, 1) * 100);
+            return `<label class="cx-tech-row"><span>${escapeHtml(meta.label)} (${pct}%)</span><input type="range" min="0" max="1" step="0.05" value="${Number(val) || 0}" data-cx-rule="${key}" /></label>`;
+        })
+        .join('');
+
+    const overridesList = (recipe?.curatorOverrides || []).length
+        ? `<div class="cx-overrides">
+  <h4>Active Curator Overrides</h4>
+  <ul>${recipe.curatorOverrides
+      .map(
+          (ov) =>
+              `<li><span>${escapeHtml(ov.targetId)} · ${escapeHtml(ov.reason)}</span><button type="button" class="cx-btn-ghost" data-cx="remove-override:${escapeHtml(ov.id)}">Remove override</button></li>`,
+      )
+      .join('')}</ul>
+</div>`
+        : '';
+
+    const body = explanation
+        ? `<div class="cx-explain-card">
+    <div class="cx-explain-head">
+      <h3>${escapeHtml(explanation.entity.name)}</h3>
+      <span class="cx-confidence-badge" data-tier="${explanation.confidence.tier.toLowerCase()}">${escapeHtml(explanation.confidence.label)} confidence</span>
+    </div>
+    <dl class="cx-why-list">
+      <div><dt>Why here?</dt><dd>${escapeHtml(explanation.whyHere)}</dd></div>
+      <div><dt>Room &amp; Material</dt><dd>${escapeHtml(explanation.entity.roomName)}${explanation.entity.raw?.material ? ` · ${escapeHtml(String(explanation.entity.raw.material).replace(/_/g, ' '))}` : ''}</dd></div>
+      <div><dt>Musical rule</dt><dd>${escapeHtml(explanation.ruleMeta.label)} (${escapeHtml(explanation.musicalInterval)})</dd></div>
+      <div><dt>Structural role</dt><dd>${escapeHtml(explanation.structuralRole)}</dd></div>
+      <div><dt>Acoustic role</dt><dd>${escapeHtml(explanation.acousticRole)}</dd></div>
+      <div><dt>Coordinates</dt><dd>${escapeHtml(explanation.coordinatesText)}</dd></div>
+      <div><dt>Dimensions</dt><dd>${escapeHtml(explanation.dimensions)}</dd></div>
+    </dl>
+    <div class="cx-explain-actions">
+      <button type="button" class="cx-btn-secondary" data-cx="show-earlier" ${explanation.earlier?.available ? '' : 'disabled'}>Show the earlier occurrence</button>
+      <button type="button" class="cx-btn-secondary" data-cx="compare-without:${escapeHtml(explanation.ruleKey)}" aria-pressed="${state?.ruleComparison?.ruleKey === explanation.ruleKey}">Compare without this influence</button>
+      <button type="button" class="cx-btn-secondary" data-cx="keep-override:${escapeHtml(explanation.entity.id)}" aria-pressed="${explanation.curatorPin.pinned}">${explanation.curatorPin.pinned ? 'Remove curator override' : 'Keep this while regenerating'}</button>
+    </div>
+    ${explanation.earlier?.available ? `<p class="cx-earlier-note">${escapeHtml(explanation.earlier.summary)}</p>` : ''}
+    ${
+        deltaResult
+            ? `<div class="cx-delta-box" role="status">
+      <strong>${escapeHtml(deltaResult.summary)}</strong>
+      <div class="cx-delta-grid">
+        <span>Height: ${deltaResult.heightDeltaM >= 0 ? '+' : ''}${deltaResult.heightDeltaM.toFixed(2)} m</span>
+        <span>Openings: ${deltaResult.openingCountDelta >= 0 ? '+' : ''}${deltaResult.openingCountDelta}</span>
+        <span>Route: ${deltaResult.routeLengthDeltaM >= 0 ? '+' : ''}${deltaResult.routeLengthDeltaM.toFixed(2)} m</span>
+      </div>
+    </div>`
+            : ''
+    }
+  </div>`
+        : `<p class="cx-empty-note">Select any room, wall, pier, opening, or joint in the building or mini-plan to see why it is there.</p>`;
+
+    return `<aside class="cx-drawer cx-inspector" aria-label="Inspect and Understand">
+  <div class="cx-drawer-head">
+    <h2>Inspect &amp; Understand</h2>
+    <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
+  </div>
+  <figure class="cx-register"><figcaption>Voices in section · Concept study</figcaption>${strataPlate}</figure>
+  ${body}
+  ${overridesList}
+  <details class="cx-technical" ${state?.technicalExpanded ? 'open' : ''}>
+    <summary>Technical &amp; Plate Controls</summary>
+    <p class="cx-tech-note">Rule channels and optional vibrating-plate modulation. Plain-language spatial choices stay primary above.</p>
+    <div class="cx-tech-grid">${technicalRules}</div>
+  </details>
+</aside>`;
+}
+
+export function renderViewLightingPanelHTML(state) {
+    const v = state.view;
+    const lightingBtns = LIGHTING_MODES.map(
+        (m) => `<button type="button" class="cx-chip" data-cx="lighting:${m.id}" aria-pressed="${v.lighting === m.id}">${escapeHtml(m.label)}</button>`,
+    ).join('');
+    const diagBtns = DIAGNOSTIC_MODES.map(
+        (m) => `<button type="button" class="cx-chip" data-cx="diagnostic:${m.id}" aria-pressed="${v.diagnostic === m.id}">${escapeHtml(m.label)}</button>`,
+    ).join('');
+    const qualBtns = QUALITY_PRESETS.map(
+        (q) => `<button type="button" class="cx-chip" data-cx="quality:${q.id}" aria-pressed="${v.quality === q.id}">${escapeHtml(q.label)}</button>`,
+    ).join('');
+    const eyeBtns = EYE_HEIGHT_PRESETS.map(
+        (e) => `<button type="button" class="cx-chip" data-cx="eye:${e.value}" aria-pressed="${Math.abs(v.eyeHeight - e.value) < 0.05}">${escapeHtml(e.label)}</button>`,
+    ).join('');
+
+    return `<aside class="cx-drawer cx-view-panel" aria-label="Lighting and View">
+  <div class="cx-drawer-head">
+    <h2>Lighting &amp; View</h2>
+    <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
+  </div>
+  <p class="cx-panel-note" data-cx-renderer>Checking the graphics device…</p>
+  <fieldset><legend>Lighting</legend><div class="cx-chip-row">${lightingBtns}</div></fieldset>
+  <fieldset><legend>Playback overlays</legend>
+    <div class="cx-chip-row">${[['none','Off'],['radiance','Acoustic Radiance'],['chladni','Chladni Eigenmode']].map(([id,label]) =>
+        `<button type="button" class="cx-chip" data-cx="overlay:${id}" aria-pressed="${(v.overlay || 'none') === id}">${label}</button>`).join('')}</div>
+    <p class="cx-panel-note">Surface energy and stone relief illustrate the playing sound. These are visual estimates.</p>
+  </fieldset>
+  <button type="button" class="cx-btn-primary" data-cx="studio-still">Save Studio Still</button>
+  <fieldset><legend>Diagnostic Finish</legend><div class="cx-chip-row">${diagBtns}</div></fieldset>
+  <fieldset><legend>Quality</legend><div class="cx-chip-row">${qualBtns}</div></fieldset>
+  <fieldset><legend>Camera &amp; Comfort</legend>
+    <div class="cx-chip-row">${eyeBtns}</div>
+    <label class="cx-check-row"><input type="checkbox" data-cx-check="level-verticals" ${v.levelVerticals ? 'checked' : ''} /><span>Level Verticals</span></label>
+    <label class="cx-check-row"><input type="checkbox" data-cx-check="reduced-motion" ${v.reducedMotion ? 'checked' : ''} /><span>Reduced Motion</span></label>
+  </fieldset>
+</aside>`;
+}
+
+export function renderAcousticsDrawerHTML(state) {
+    const p = state.playback;
+    const ac = state.acoustics;
+    const m = ac.metrics || {};
+    const edt = Number.isFinite(m.edt) ? m.edt : m.edtSec;
+    const t30 = Number.isFinite(m.t30) ? m.t30 : m.t30Sec;
+    const c80 = Number.isFinite(m.c80) ? m.c80 : m.earlyToLateDb;
+    const earlyMs = Number.isFinite(m.earlyArrivalMs) ? m.earlyArrivalMs : null;
+    const cellLabel = m.cellName || m.cellId || state.currentRoomName || '—';
+    const fmt = (v, unit = '') => (Number.isFinite(v) ? `${v.toFixed(2)}${unit}` : '—');
+    const sourceBtns = ACOUSTIC_SOURCES.map(
+        (s) => `<button type="button" class="cx-chip" data-cx="audio-source:${s.id}" aria-pressed="${p.source === s.id}">${escapeHtml(s.label)}</button>`,
+    ).join('');
+
+    return `<aside class="cx-drawer cx-acoustics-panel" aria-label="Acoustics Audition">
+  <div class="cx-drawer-head">
+    <h2>Acoustics</h2>
+    <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
+  </div>
+  <div class="cx-transport-row">
+    <button type="button" class="cx-btn-primary" data-cx="audio-toggle" aria-pressed="${p.playing}">${p.playing ? 'Pause' : 'Play'}</button>
+    <label class="cx-seek-wrap">
+      <span class="cx-sr-only">Playback position in seconds</span>
+      <input type="range" min="0" max="${Math.max(1, p.durationSec)}" step="0.1" value="${p.timeSec}" data-cx-seek="true" />
+    </label>
+    <span class="cx-time-readout">${formatTimeSec(p.timeSec)} / ${formatTimeSec(p.durationSec)}</span>
+  </div>
+  <p class="cx-panel-note" data-cx-backend>Select a source and press Play. Score imports shape the hall. The Bach reference is a separate audition.</p>
+  <fieldset><legend>Audition Source (manual start only)</legend><div class="cx-chip-row">${sourceBtns}</div></fieldset>
+  <fieldset><legend>Level-Matched Comparison</legend>
+    <p class="cx-panel-note">Dry and room levels track average power within ±12 dB. Short sounds can differ.</p>
+    <div class="cx-chip-row">
+      <button type="button" class="cx-chip" data-cx="dry-wet:dry" aria-pressed="${ac.dryWet === 'dry'}">Dry (Level-Matched)</button>
+      <button type="button" class="cx-chip" data-cx="dry-wet:room" aria-pressed="${ac.dryWet === 'room'}">Room (Level-Matched)</button>
+    </div>
+    <div class="cx-chip-row">
+      <button type="button" class="cx-chip" data-cx="pose-slot:A" aria-pressed="${ac.poseSlot === 'A'}">Pose A${ac.poseA ? ` (${escapeHtml(ac.poseA.roomName)})` : ''}</button>
+      <button type="button" class="cx-chip" data-cx="pose-slot:B" aria-pressed="${ac.poseSlot === 'B'}">Pose B${ac.poseB ? ` (${escapeHtml(ac.poseB.roomName)})` : ''}</button>
+      <button type="button" class="cx-btn-ghost" data-cx="capture-pose">Store current pose</button>
+    </div>
+    <div class="cx-chip-row">
+      <button type="button" class="cx-chip" data-cx="toggle-return-cut" aria-pressed="${ac.returnCutSealed}">${ac.returnCutSealed ? 'Open Return Cut' : 'Seal Return Cut'}</button>
+    </div>
+  </fieldset>
+  <dl class="cx-metrics-grid">
+    <div><dt>Acoustic Cell</dt><dd>${escapeHtml(cellLabel)}</dd></div>
+    <div><dt>EDT</dt><dd>${fmt(edt, ' s')}</dd></div>
+    <div><dt>T30</dt><dd>${fmt(t30, ' s')}</dd></div>
+    <div><dt>C80</dt><dd>${fmt(c80, ' dB')}</dd></div>
+    <div><dt>Early Arrival</dt><dd>${fmt(earlyMs, ' ms')}</dd></div>
+    <div><dt>Direct Visibility</dt><dd>${m.directVisible === true ? 'Clear' : m.directVisible === false ? 'Occluded' : '—'}</dd></div>
+  </dl>
+  <p class="cx-disclaimer">${escapeHtml(ACOUSTIC_DISCLAIMER)}</p>
+</aside>`;
+}
+
+export function renderSectionEditorHTML(analysis, selectedSectionId, options = {}) {
+    const sections = Array.isArray(analysis?.sections) ? analysis.sections : [];
+    const current = sections.find((s) => s.id === selectedSectionId) || sections[0] || null;
+    const currentIdx = current ? sections.indexOf(current) : -1;
+    const canJoinNext = current && !current.locked && currentIdx >= 0 && currentIdx < sections.length - 1 && !sections[currentIdx + 1]?.locked;
+    const rulerSvg = renderTimeRulerSVG(analysis, {
+        currentTimeSec: options.currentTimeSec ?? 0,
+        selectedSectionId: current?.id ?? null,
+    });
+
+    const controls = current
+        ? `<div class="cx-section-controls" data-active-section="${escapeHtml(current.id)}">
+  <div class="cx-section-summary">
+    <strong>${escapeHtml(current.label)}</strong>
+    <span>${formatIntervalSec([current.start, current.end])} · ${escapeHtml(current.role)}</span>
+  </div>
+  <div class="cx-chip-row">
+    <button type="button" class="cx-chip" data-cx="section-op:split" ${current.locked ? 'disabled' : ''}>Split</button>
+    <button type="button" class="cx-chip" data-cx="section-op:join" ${canJoinNext ? '' : 'disabled'}>Join next</button>
+    <button type="button" class="cx-chip" data-cx="section-op:rename" ${current.locked ? 'disabled' : ''}>Rename</button>
+    <button type="button" class="cx-chip" data-cx="section-op:lock" aria-pressed="${Boolean(current.locked)}">${current.locked ? 'Unlock' : 'Lock'}</button>
+    <button type="button" class="cx-chip" data-cx="section-op:reject" aria-pressed="${Boolean(current.rejected)}" ${current.locked ? 'disabled' : ''}>${current.rejected ? 'Restore' : 'Reject'}</button>
+  </div>
+</div>`
+        : '<p class="cx-empty-note">No musical sections detected for this input.</p>';
+
+    return `<aside class="cx-drawer cx-sections-panel" aria-label="Time Ruler and Sections">
+  <div class="cx-drawer-head">
+    <h2>Time &amp; Sections</h2>
+    <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
+  </div>
+  ${rulerSvg}
+  ${current ? `<label class="cx-section-jump">Jump to a section
+    <select data-cx-section>${sections.map(s =>
+        `<option value="${escapeHtml(s.id)}" ${s === current ? 'selected' : ''}>${escapeHtml(s.label)} · ${formatTimeSec(s.start)}</option>`).join('')}</select>
+  </label>` : ''}
+  ${controls}
+</aside>`;
+}

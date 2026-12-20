@@ -66,14 +66,34 @@ try {
                 });
             }
             await action('audio-toggle');
-            const rms = await p.waitForFunction(() => {
-                const meter = window.outputMeter;
-                if (!meter) return false;
-                const data = new Float32Array(meter.fftSize);
-                meter.getFloatTimeDomainData(data);
-                const level = Math.sqrt(data.reduce((n, v) => n + v * v, 0) / data.length);
-                return Number.isFinite(level) && level > 1e-5 ? level : false;
-            }, null, { timeout: 10000 }).then(handle => handle.jsonValue());
+            let rms;
+            try {
+                rms = await p.waitForFunction(() => {
+                    const meter = window.outputMeter;
+                    if (!meter) return false;
+                    const data = new Float32Array(meter.fftSize);
+                    meter.getFloatTimeDomainData(data);
+                    const level = Math.sqrt(data.reduce((n, v) => n + v * v, 0) / data.length);
+                    return Number.isFinite(level) && level > 1e-5 ? level : false;
+                }, null, { timeout: 10000 }).then(handle => handle.jsonValue());
+            } catch (err) {
+                const diag = await p.evaluate(() => {
+                    const m = window.outputMeter;
+                    const btn = document.querySelector('[data-cx="audio-toggle"]');
+                    return {
+                        hasMeter: !!m,
+                        ctxState: m?.context?.state ?? null,
+                        ctxTime: m?.context?.currentTime ?? null,
+                        btnText: btn?.textContent ?? null,
+                        btnDisabled: btn?.disabled ?? null,
+                        banner: document.querySelector('.cx-banner')?.textContent ?? null,
+                        world: window.__cantusQA?.getMetrics?.() ?? null,
+                        listener: window.__cantusQA?.getListenerStats?.() ?? null,
+                    };
+                }).catch((e) => ({ evalError: e.message }));
+                console.error('recording-browser timeout diag:', JSON.stringify({ name, diag, errors }));
+                throw err;
+            }
             if (rms) await action('audio-toggle');
             const time = Number(await slider.inputValue());
             const download = p.waitForEvent('download');
