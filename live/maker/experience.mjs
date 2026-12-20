@@ -12,6 +12,9 @@ import {
     QUALITY_PRESETS,
     EYE_HEIGHT_PRESETS,
     ACOUSTIC_SOURCES,
+    SPATIAL_AUDIO_MODES,
+    ACOUSTIC_TARGET_PRESETS,
+    CUSTOM_T30_BOUNDS,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -67,6 +70,9 @@ export {
     QUALITY_PRESETS,
     EYE_HEIGHT_PRESETS,
     ACOUSTIC_SOURCES,
+    SPATIAL_AUDIO_MODES,
+    ACOUSTIC_TARGET_PRESETS,
+    CUSTOM_T30_BOUNDS,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -132,6 +138,14 @@ export class ExperienceShell {
         this._boundChange = (e) => this._onChange(e);
         this._boundInput = (e) => {
             if (e.target.dataset?.cxSeek) this.callbacks.onPreview?.(e.target.valueAsNumber / Number(e.target.max));
+            else if (e.target.dataset?.cxAcousticT30) {
+                const val = Number(e.target.value);
+                if (Number.isFinite(val)) {
+                    this.state = reduceExperienceState(this.state, { type: 'SET_ACOUSTICS', patch: { customT30Sec: val } }, { model: this.model });
+                    const label = e.target.closest('label')?.querySelector('span');
+                    if (label) label.textContent = `Custom T30 (${this.state.acoustics.customT30Sec.toFixed(2)} s)`;
+                }
+            }
         };
         this._boundKeyDown = (e) => this._onKeyDown(e);
         if (this.container) {
@@ -494,6 +508,20 @@ export class ExperienceShell {
         } else if (cmd.startsWith('dry-wet:')) {
             this.dispatch({ type: 'SET_ACOUSTICS', patch: { dryWet: cmd.slice(8) } });
             this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
+        } else if (cmd.startsWith('spatial-mode:')) {
+            this.dispatch({ type: 'SET_ACOUSTICS', patch: { spatialMode: cmd.slice(13) } });
+            this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
+        } else if (cmd.startsWith('acoustic-target:')) {
+            const targetId = cmd.slice(16);
+            if (targetId === 'reset') {
+                this.dispatch({ type: 'SET_ACOUSTICS', patch: { targetPreset: null, tuningResult: null } });
+                this.callbacks.onAcousticTarget?.({ reset: true });
+            } else if (targetId === 'custom') {
+                const targetT30Sec = this.state.acoustics.customT30Sec ?? 1.25;
+                this.callbacks.onAcousticTarget?.({ presetId: 'custom', targetT30Sec });
+            } else {
+                this.callbacks.onAcousticTarget?.({ presetId: targetId });
+            }
         } else if (cmd.startsWith('pose-slot:')) {
             this.dispatch({ type: 'SET_ACOUSTICS', patch: { poseSlot: cmd.slice(10) } });
             this.callbacks.onAcousticsChange?.({ cmd, acoustics: this.state.acoustics });
@@ -558,6 +586,9 @@ export class ExperienceShell {
             if (stop) this.callbacks.onSeek?.(stop.progress);
         } else if (t.dataset?.cxSeek) {
             this.callbacks.onSeek?.(t.valueAsNumber / Number(t.max));
+        } else if (t.dataset?.cxAcousticT30) {
+            const val = Number(t.value);
+            if (Number.isFinite(val)) this.dispatch({ type: 'SET_ACOUSTICS', patch: { customT30Sec: val } });
         } else if (t.dataset?.cxRule && this.recipe) {
             const key = t.dataset.cxRule;
             const next = structuredClone(this.recipe);

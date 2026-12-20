@@ -11,6 +11,9 @@ import {
     QUALITY_PRESETS,
     EYE_HEIGHT_PRESETS,
     ACOUSTIC_SOURCES,
+    SPATIAL_AUDIO_MODES,
+    ACOUSTIC_TARGET_PRESETS,
+    CUSTOM_T30_BOUNDS,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -280,9 +283,9 @@ export function renderViewLightingPanelHTML(state) {
   <p class="cx-panel-note" data-cx-renderer>Checking the graphics device…</p>
   <fieldset><legend>Lighting</legend><div class="cx-chip-row">${lightingBtns}</div></fieldset>
   <fieldset><legend>Playback overlays</legend>
-    <div class="cx-chip-row">${[['none','Off'],['radiance','Acoustic Radiance'],['chladni','Chladni Eigenmode']].map(([id,label]) =>
+    <div class="cx-chip-row">${[['none','Off'],['radiance','Acoustic Radiance'],['clarity','Acoustic Clarity (C80)'],['chladni','Chladni Eigenmode']].map(([id,label]) =>
         `<button type="button" class="cx-chip" data-cx="overlay:${id}" aria-pressed="${(v.overlay || 'none') === id}">${label}</button>`).join('')}</div>
-    <p class="cx-panel-note">Surface energy and stone relief illustrate the playing sound. These are visual estimates.</p>
+    <p class="cx-panel-note">Acoustic Radiance (SPL) and Clarity (C80) are driven by the steady-state Acoustic Radiance Transfer (ART) surface patch solver.</p>
   </fieldset>
   <button type="button" class="cx-btn-primary" data-cx="studio-still">Save Studio Still</button>
   <fieldset><legend>Diagnostic Finish</legend><div class="cx-chip-row">${diagBtns}</div></fieldset>
@@ -308,6 +311,26 @@ export function renderAcousticsDrawerHTML(state) {
     const sourceBtns = ACOUSTIC_SOURCES.map(
         (s) => `<button type="button" class="cx-chip" data-cx="audio-source:${s.id}" aria-pressed="${p.source === s.id}">${escapeHtml(s.label)}</button>`,
     ).join('');
+    const spatialMode = ac.spatialMode === 'binaural' ? 'binaural' : 'stereo';
+    const spatialBtns = SPATIAL_AUDIO_MODES.map(
+        (sm) => `<button type="button" class="cx-chip" data-cx="spatial-mode:${sm.id}" aria-pressed="${spatialMode === sm.id}">${escapeHtml(sm.label)}</button>`,
+    ).join('');
+    const customT30 = Number.isFinite(ac.customT30Sec) ? ac.customT30Sec : 1.25;
+    const presetBtns = ACOUSTIC_TARGET_PRESETS.map(
+        (pr) => `<button type="button" class="cx-chip" data-cx="acoustic-target:${pr.id}" aria-pressed="${ac.targetPreset === pr.id}" title="${escapeHtml(pr.description)}">${escapeHtml(pr.label)}</button>`,
+    ).join('');
+    const tr = ac.tuningResult;
+    const tuningSummary = tr
+        ? `<div class="cx-delta-box" role="status">
+      <strong>${escapeHtml(tr.label || 'Acoustic Target')} (${fmt(tr.before?.t30Sec, ' s')} → ${fmt(tr.after?.t30Sec, ' s')})</strong>
+      <div class="cx-delta-grid">
+        <span>Slats: ${fmt(tr.parameters?.timberSlatOpenFraction)}</span>
+        <span>Screens: ${fmt(tr.parameters?.acousticScreenOpenFraction)}</span>
+        <span>Gravel: ${fmt(tr.parameters?.courtGravelRatio)}</span>
+        <span>Lantern: ${Number.isFinite(tr.parameters?.lanternHeightDelta) ? `${tr.parameters.lanternHeightDelta >= 0 ? '+' : ''}${(tr.parameters.lanternHeightDelta * 100).toFixed(1)}%` : '—'}</span>
+      </div>
+    </div>`
+        : '';
 
     return `<aside class="cx-drawer cx-acoustics-panel" aria-label="Acoustics Audition">
   <div class="cx-drawer-head">
@@ -324,6 +347,20 @@ export function renderAcousticsDrawerHTML(state) {
   </div>
   <p class="cx-panel-note" data-cx-backend>Select a source and press Play. Score imports shape the hall. The Bach reference is a separate audition.</p>
   <fieldset><legend>Audition Source (manual start only)</legend><div class="cx-chip-row">${sourceBtns}</div></fieldset>
+  <fieldset><legend>Spatial Output</legend>
+    <div class="cx-chip-row">${spatialBtns}</div>
+    <p class="cx-panel-note">Stereo is the default. Headphones (Binaural) encodes early taps and room returns into 1st-Order Ambisonics (W, Y, Z, X) rotated with your view via Woodworth ITD and Brown-Duda ILD.</p>
+  </fieldset>
+  <fieldset><legend>Acoustic Target</legend>
+    <p class="cx-panel-note">Tunes 4 non-structural acoustic finishes (timber slats, screens, court gravel, ±15% lantern height) while preserving footprints and clearances.</p>
+    <div class="cx-chip-row">${presetBtns}</div>
+    <label class="cx-tech-row"><span>Custom T30 (${customT30.toFixed(2)} s)</span><input type="range" min="${CUSTOM_T30_BOUNDS.min}" max="${CUSTOM_T30_BOUNDS.max}" step="${CUSTOM_T30_BOUNDS.step}" value="${customT30.toFixed(2)}" data-cx-acoustic-t30="true" aria-label="Custom target T30 in seconds" /></label>
+    <div class="cx-chip-row">
+      <button type="button" class="cx-btn-secondary" data-cx="acoustic-target:custom" aria-pressed="${ac.targetPreset === 'custom'}">Apply Custom T30</button>
+      <button type="button" class="cx-btn-ghost" data-cx="acoustic-target:reset" ${ac.targetPreset ? '' : 'disabled'}>Reset Tuning</button>
+    </div>
+    ${tuningSummary}
+  </fieldset>
   <fieldset><legend>Level-Matched Comparison</legend>
     <p class="cx-panel-note">Dry and room levels track average power within ±12 dB. Short sounds can differ.</p>
     <div class="cx-chip-row">

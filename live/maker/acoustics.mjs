@@ -17,6 +17,7 @@
 import { MATERIAL_PALETTE, resolveMaterialKey } from './craft.mjs';
 import { createRevisionTracker } from './schema.mjs';
 import { octave } from '../atlas/octave.mjs';
+import { encodeFoaDirection, decodeFoaBufferToBinaural } from './binaural.mjs';
 
 export const OCTAVE_BANDS = Object.freeze([125, 250, 500, 1000, 2000, 4000]);
 export const DECAY_STEP_SEC = 0.004;
@@ -312,7 +313,8 @@ function getModelIndex(model) {
         }
     }
 
-    const index = { elementsById, blockers, faces, bvh, largeFaces };
+    const staticEdges = extractDiffractingEdges(model, blockers);
+    const index = { elementsById, blockers, faces, bvh, largeFaces, staticEdges };
     MODEL_CACHE.set(model, index);
     return index;
 }
@@ -458,6 +460,292 @@ export function locateAcousticCell(model, point) {
         }
     }
     return { index: nearIdx, cell: cells[nearIdx] };
+}
+
+// --- 3b. UTD / Maekawa Finite-Edge Diffraction ---
+
+/**
+ * Maekawa / Kurze-Anderson finite-barrier diffraction attenuation (dB).
+ * Evaluates Fresnel number N = 2 * delta / lambda and returns:
+ *   A_diff = 5 + 20 * log10(sqrt(2 * pi * N) / tanh(sqrt(2 * pi * N))) dB
+ * Strictly monotonically increasing with frequency for any positive path excess.
+ */
+export function maekawaAttenuationDb(excessM, freqHz, speedOfSound = 343) {
+    const delta = Math.max(0, Number.isFinite(excessM) ? excessM : 0);
+    const freq = Math.max(1, Number.isFinite(freqHz) ? freqHz : 1000);
+    const c = Math.max(200, Number.isFinite(speedOfSound) ? speedOfSound : 343);
+    const lambda = c / freq;
+    const fresnelN = (2 * delta) / lambda;
+    if (fresnelN <= 1e-9) return 5.0;
+    const x = Math.sqrt(2 * PI * fresnelN);
+    const ratio = x < 1e-4 ? 1 + (x * x) / 3 : x / Math.tanh(x);
+    return 5.0 + 20 * Math.log10(Math.max(1, ratio));
+}
+
+/**
+ * Analytical Fermat minimum-path-length point P on finite edge segment [a, b]
+ * minimizing ||S - P|| + ||P - L||.
+ */
+function closestDiffractionPointOnEdge(S, L, a, b) {
+    const ab = vSub(b, a);
+    const edgeLen = vLen(ab);
+    if (edgeLen < 1e-6) return { point: a.slice(), t: 0.5 };
+    const u = [ab[0] / edgeLen, ab[1] / edgeLen, ab[2] / edgeLen];
+    const sRel = vSub(S, a);
+    const lRel = vSub(L, a);
+    const sProj = vDot(sRel, u);
+    const lProj = vDot(lRel, u);
+    const sPerp = vLen(vSub(sRel, vMul(u, sProj)));
+    const lPerp = vLen(vSub(lRel, vMul(u, lProj)));
+    const denom = sPerp + lPerp;
+    const tLen = denom > 1e-9 ? (sProj * lPerp + lProj * sPerp) / denom : 0.5 * (sProj + lProj);
+    const t = clamp(tLen / edgeLen, 0, 1);
+    return { point: vLerp(a, b, t), t };
+}
+
+/**
+ * Extract vertical and horizontal diffracting edges from piers, wall portal jambs/lintels,
+ * and acoustic screen elements/openings.
+ */
+export function extractDiffractingEdges(model, blockersInput = null) {
+    const edges = [];
+    const seen = new Set();
+    const blockers = blockersInput || [];
+
+    const quantPt = (p) => `${Math.round(p[0] * 25)},${Math.round(p[1] * 25)},${Math.round(p[2] * 25)}`;
+    const pushEdge = (edge) => {
+        if (vDist(edge.a, edge.b) < 0.2) return;
+        const ka = quantPt(edge.a);
+        const kb = quantPt(edge.b);
+        const key = ka <= kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        edges.push(edge);
+    };
+
+    // 1. Vertical & top horizontal edges of piers and acoustic screens (plus wall ends when finite)
+    const addBoxEdges = (box, edgeKind) => {
+        const [x0, y0, z0] = box.low;
+        const [x1, y1, z1] = box.high;
+        const h = y1 - y0;
+        const dx = x1 - x0;
+        const dz = z1 - z0;
+        if (h < 0.25 || dx < 0.04 || dz < 0.04) return;
+        const corners = [
+            [x0, z0, [-1, 0, -1]],
+            [x1, z0, [1, 0, -1]],
+            [x1, z1, [1, 0, 1]],
+            [x0, z1, [-1, 0, 1]],
+        ];
+        for (let ci = 0; ci < 4; ci++) {
+            const [cx, cz, outDir] = corners[ci];
+            const outUnit = vUnit(outDir, [1, 0, 0]);
+            pushEdge({
+                id: `${box.id}:v${ci}`,
+                elementId: box.id,
+                openingId: null,
+                kind: edgeKind,
+                orientation: 'vertical',
+                a: [cx, y0, cz],
+                b: [cx, y1, cz],
+                outward: outUnit,
+            });
+        }
+        // Horizontal top diffracting edge for finite-height piers/screens (over-the-top diffraction)
+        if (h <= 3.6) {
+            const alongX = dx >= dz;
+            const a = alongX ? [x0, y1, 0.5 * (z0 + z1)] : [0.5 * (x0 + x1), y1, z0];
+            const b = alongX ? [x1, y1, 0.5 * (z0 + z1)] : [0.5 * (x0 + x1), y1, z1];
+            pushEdge({
+                id: `${box.id}:htop`,
+                elementId: box.id,
+                openingId: null,
+                kind: edgeKind,
+                orientation: 'horizontal',
+                a,
+                b,
+                outward: [0, 1, 0],
+            });
+        }
+    };
+
+    for (const box of blockers) {
+        if (box.isFloorOrRoof) continue;
+        if (box.kind === 'pier' || box.kind === 'column') {
+            addBoxEdges(box, 'pier');
+        } else if (box.kind === 'screen') {
+            addBoxEdges(box, 'screen');
+        }
+    }
+
+    // 2. Vertical jamb and horizontal lintel/sill edges from wall portal openings
+    for (const op of model?.openings || []) {
+        if (!op || op.sealed || op.glazed || !Array.isArray(op.center)) continue;
+        const n = vUnit(Array.isArray(op.normal) ? op.normal : [0, 0, 1], [0, 0, 1]);
+        if (Math.abs(n[1]) > 0.8) continue; // skip horizontal sky cuts
+        const w = Math.max(0.2, Number(op.width) || 1);
+        const h = Math.max(0.3, Number(op.height) || 2);
+        const [cx, cy, cz] = op.center;
+        const y0 = Number.isFinite(op.sillY) ? op.sillY : cy - h * 0.5;
+        const y1 = y0 + h;
+        // Tangent along opening width in XZ plane
+        const tang = vUnit([-n[2], 0, n[0]], [1, 0, 0]);
+        const halfW = 0.5 * w;
+        const jA = [cx - tang[0] * halfW, y0, cz - tang[2] * halfW];
+        const jB = [cx + tang[0] * halfW, y0, cz + tang[2] * halfW];
+
+        pushEdge({
+            id: `${op.id}:jamb-a`,
+            elementId: op.hostElementId || null,
+            openingId: op.id,
+            kind: 'jamb',
+            orientation: 'vertical',
+            a: jA,
+            b: [jA[0], y1, jA[2]],
+            outward: tang, // inward into aperture clear space
+        });
+        pushEdge({
+            id: `${op.id}:jamb-b`,
+            elementId: op.hostElementId || null,
+            openingId: op.id,
+            kind: 'jamb',
+            orientation: 'vertical',
+            a: jB,
+            b: [jB[0], y1, jB[2]],
+            outward: [-tang[0], 0, -tang[2]],
+        });
+        pushEdge({
+            id: `${op.id}:lintel`,
+            elementId: op.hostElementId || null,
+            openingId: op.id,
+            kind: 'lintel',
+            orientation: 'horizontal',
+            a: [jA[0], y1, jA[2]],
+            b: [jB[0], y1, jB[2]],
+            outward: [0, -1, 0],
+        });
+    }
+
+    return edges;
+}
+
+/**
+ * Evaluate UTD / Maekawa finite-edge diffraction paths for an occluded source-receiver pair.
+ * Returns edge-delayed diffracted taps with per-octave-band Fresnel numbers and attenuations.
+ */
+export function computeEdgeDiffraction(model, index, blockers, S, L, directHits, atm, sealedSet = new Set()) {
+    const directDist = vDist(S, L);
+    if (directDist < 0.05) return [];
+    const blockerIds = new Set(directHits.map((h) => h.box?.id).filter(Boolean));
+
+    // Start from cached static edges and add edges of any directly-hit wall blocker not already indexed
+    const candidateEdges = [];
+    for (const e of index.staticEdges || []) {
+        if (e.openingId && sealedSet.has(e.openingId)) continue;
+        candidateEdges.push(e);
+    }
+    for (const h of directHits) {
+        const box = h.box;
+        if (!box || box.isFloorOrRoof || box.kind === 'pier' || box.kind === 'screen') continue;
+        const [x0, y0, z0] = box.low;
+        const [x1, y1, z1] = box.high;
+        if (y1 - y0 < 0.25) continue;
+        const corners = [
+            [x0, z0, [-1, 0, -1]],
+            [x1, z0, [1, 0, -1]],
+            [x1, z1, [1, 0, 1]],
+            [x0, z1, [-1, 0, 1]],
+        ];
+        for (let ci = 0; ci < 4; ci++) {
+            const [cx, cz, outDir] = corners[ci];
+            candidateEdges.push({
+                id: `${box.id}:wv${ci}`,
+                elementId: box.id,
+                openingId: null,
+                kind: 'wall-edge',
+                orientation: 'vertical',
+                a: [cx, y0, cz],
+                b: [cx, y1, cz],
+                outward: vUnit(outDir, [1, 0, 0]),
+            });
+        }
+    }
+
+    const taps = [];
+    const maxExcessM = Math.min(20, atm.speed * 0.14);
+
+    for (const edge of candidateEdges) {
+        // Quick spatial reject before visibility checks
+        const mid = vLerp(edge.a, edge.b, 0.5);
+        const approxLen = vDist(S, mid) + vDist(mid, L);
+        if (approxLen - directDist > maxExcessM + vDist(edge.a, edge.b)) continue;
+
+        const { point: P } = closestDiffractionPointOnEdge(S, L, edge.a, edge.b);
+        const isDirectBlocker = Boolean(edge.elementId && blockerIds.has(edge.elementId));
+        const pads = isDirectBlocker ? [0.06, 0.14] : [0.06];
+        let validVisPoint = null;
+        for (const pad of pads) {
+            const Pvis = vAdd(P, vMul(edge.outward, pad));
+            if (
+                !isSegmentBlocked(S, Pvis, blockers, edge.elementId) &&
+                !isSegmentBlocked(Pvis, L, blockers, edge.elementId)
+            ) {
+                validVisPoint = Pvis;
+                break;
+            }
+        }
+        if (!validVisPoint) continue;
+
+        const rawLen = vDist(S, P) + vDist(P, L);
+        const visLen = vDist(S, validVisPoint) + vDist(validVisPoint, L);
+        const lengthM = rawLen > directDist + 1e-4 ? rawLen : Math.max(visLen, directDist + 0.005);
+        const excessM = Math.max(0.001, lengthM - directDist);
+        if (excessM > maxExcessM) continue;
+
+        const sp = 1 / Math.hypot(0.8, lengthM);
+        const fresnelByBand = [];
+        const attenuationDbByBand = [];
+        const gains = OCTAVE_BANDS.map((hz, k) => {
+            const fresnelN = (2 * excessM * hz) / atm.speed;
+            const attenDb = maekawaAttenuationDb(excessM, hz, atm.speed);
+            fresnelByBand.push(round(fresnelN, 4));
+            attenuationDbByBand.push(round(attenDb, 3));
+            const diffGain = 10 ** (-attenDb / 20);
+            const airAttn = 10 ** ((-atm.dbPerMeter[k] * lengthM) / 20);
+            return diffGain * airAttn * sp;
+        });
+        const energy = gains.reduce((acc, g) => acc + g * g, 0) / OCTAVE_BANDS.length;
+        taps.push({
+            type: 'diffraction',
+            order: 1,
+            delaySec: lengthM / atm.speed,
+            delayMs: (lengthM / atm.speed) * 1000,
+            lengthM,
+            excessM,
+            fresnelByBand,
+            attenuationDbByBand,
+            edgeId: edge.id,
+            edgeKind: edge.kind,
+            orientation: edge.orientation,
+            hit: P,
+            arrivalDir: vUnit(vSub(P, L)),
+            gains,
+            energy,
+            material: null,
+            elementId: edge.elementId || null,
+            openingId: edge.openingId || null,
+            priority: isDirectBlocker ? 0 : 1,
+        });
+    }
+
+    taps.sort((u, v) => u.priority - v.priority || u.lengthM - v.lengthM);
+    const unique = [];
+    for (const t of taps) {
+        const dup = unique.some((u) => vDist(u.hit, t.hit) < 0.16 && Math.abs(u.lengthM - t.lengthM) < 0.08);
+        if (!dup) unique.push(t);
+        if (unique.length >= 6) break;
+    }
+    return unique;
 }
 
 function findDetourPath(model, S, L, directHits, blockers, sealedSet) {
@@ -791,9 +1079,32 @@ function buildCellSurfaceSummary(model, index, options) {
         const openFrac = Number.isFinite(el?.openFraction) ? clamp(el.openFraction, 0, 1) : 0;
         const slatBoost = el?.kind === 'screen' && openFrac > 0 ? 0.35 * openFrac : 0;
 
+        // Optional non-structural acoustic finish overrides from constrained inverse tuning.
+        // Absent on all legacy & default models so baseline physics and revisionIds stay identical.
+        const hasSlatFinish = Number.isFinite(el?.acousticSlatOpenFraction);
+        const hasScreenFinish = Number.isFinite(el?.acousticScreenOpenFraction);
+        const hasGravelRatio = Number.isFinite(el?.acousticGravelRatio);
+        const gravelMat = hasGravelRatio ? getMaterialAcoustics('court_gravel', options) : null;
+        const stoneMat = hasGravelRatio ? getMaterialAcoustics('limestone_honed', options) : null;
+        const slatShape = [0.76, 0.92, 1.0, 1.04, 1.0, 0.92];
+
         cellAreas[ci] += effectiveArea;
         for (let k = 0; k < OCTAVE_BANDS.length; k++) {
-            const a = clamp(mat.alpha[k] + slatBoost, 0.005, 0.96);
+            let a = mat.alpha[k] + slatBoost;
+            if (hasSlatFinish) {
+                // Backed acoustic timber slat soffit/lining: openFraction in [0.10, 0.65]
+                // maps closed solid timber (~0.045) to mineral-wool-backed slatted ceiling (~0.68).
+                const u = clamp((el.acousticSlatOpenFraction - 0.10) / 0.55, 0, 1);
+                a = clamp((0.04 + 0.68 * u) * slatShape[k], 0.015, 0.92);
+            } else if (hasScreenFinish) {
+                const u = clamp((el.acousticScreenOpenFraction - 0.15) / 0.60, 0, 1);
+                a = clamp(0.06 + 0.58 * u * slatShape[k], 0.02, 0.92);
+            } else if (hasGravelRatio && gravelMat && stoneMat) {
+                const r = clamp(el.acousticGravelRatio, 0, 1);
+                const porousAlpha = Math.max(gravelMat.alpha[k], 0.18 + 0.07 * k);
+                a = stoneMat.alpha[k] * (1 - r) + porousAlpha * r;
+            }
+            a = clamp(a, 0.005, 0.96);
             // Modified Eyring/Gül diffuse wall absorption
             const aEff = a / (1 - 0.5 * a);
             cellAbsByBand[ci][k] += effectiveArea * aEff;
@@ -980,6 +1291,307 @@ function solveCoupledLateField(model, index, srcCellIdx, lstCellIdx, directEvent
     return { bands: bandResults, cellAreas, meanAbsorption };
 }
 
+/**
+ * Pre-bucket per-cell surface areas into fixed vs. the 3 non-structural acoustic finish groups
+ * (timber slats/soffits, acoustic screens, court gravel/paving) so inverse optimization evaluates
+ * exact coupled-cell T30 & C80 in O(cells) (~0.08 ms per candidate).
+ */
+export function prepareInverseCoupledBuckets(model, options = {}) {
+    const index = getModelIndex(model);
+    const cells = model.acoustics?.cells || [];
+    const M = cells.length;
+    const cellIdxByRoom = new Map();
+    const cellIdxById = new Map();
+    cells.forEach((c, idx) => {
+        cellIdxById.set(c.id, idx);
+        if (c.roomId && !cellIdxByRoom.has(c.roomId)) cellIdxByRoom.set(c.roomId, idx);
+    });
+    const openCourtRoomIds = new Set(
+        (model.rooms || []).filter((r) => r.kind === 'open-court' || r.kind === 'terrace').map((r) => r.id),
+    );
+    const waterRectsByCell = new Map();
+    const faceRectXZ = (f) => {
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, y = 0;
+        for (const p of f.p) {
+            if (p[0] < minX) minX = p[0];
+            if (p[0] > maxX) maxX = p[0];
+            if (p[2] < minZ) minZ = p[2];
+            if (p[2] > maxZ) maxZ = p[2];
+            y += p[1];
+        }
+        return { minX, maxX, minZ, maxZ, y: y / f.p.length };
+    };
+    const resolveCellIdx = (f, el) => {
+        let ci = el?.roomId && cellIdxByRoom.has(el.roomId) ? cellIdxByRoom.get(el.roomId) : -1;
+        if (ci < 0) ci = locateAcousticCell(model, f.center).index;
+        return ci;
+    };
+    for (const f of index.faces) {
+        const el = index.elementsById.get(f.elementId);
+        if (el?.kind !== 'water-basin' && f.m !== 'water_basin') continue;
+        const ci = resolveCellIdx(f, el);
+        if (ci < 0 || ci >= M) continue;
+        if (!waterRectsByCell.has(ci)) waterRectsByCell.set(ci, []);
+        waterRectsByCell.get(ci).push(faceRectXZ(f));
+    }
+
+    const cellAreas = new Float64Array(M);
+    const fixedAbsMid = Array.from({ length: M }, () => new Float64Array(2)); // bands 2 (500Hz), 3 (1000Hz)
+    const slatArea = new Float64Array(M);
+    const screenArea = new Float64Array(M);
+    const gravelArea = new Float64Array(M);
+
+    for (const f of index.faces) {
+        const el = index.elementsById.get(f.elementId);
+        const ci = resolveCellIdx(f, el);
+        if (ci < 0 || ci >= M) continue;
+        let effectiveArea = f.area;
+        const isWaterFace = el?.kind === 'water-basin' || f.m === 'water_basin';
+        if (!isWaterFace && f.role === 'floor' && waterRectsByCell.has(ci)) {
+            const r = faceRectXZ(f);
+            let covered = 0;
+            for (const w of waterRectsByCell.get(ci)) {
+                if (w.y >= r.y - 0.05 && w.y <= r.y + 0.6) {
+                    const ox = Math.max(0, Math.min(r.maxX, w.maxX) - Math.max(r.minX, w.minX));
+                    const oz = Math.max(0, Math.min(r.maxZ, w.maxZ) - Math.max(r.minZ, w.minZ));
+                    covered += ox * oz;
+                }
+            }
+            effectiveArea = Math.max(0, f.area - covered);
+            if (effectiveArea <= 1e-4) continue;
+        }
+
+        cellAreas[ci] += effectiveArea;
+        if (el && (el.material === 'timber_soffit' || (el.kind === 'screen' && el.material === 'timber_endgrain'))) {
+            slatArea[ci] += effectiveArea;
+        } else if (el && el.kind === 'screen' && el.acousticRole === 'screen') {
+            screenArea[ci] += effectiveArea;
+        } else if (
+            el &&
+            (((el.material === 'court_gravel' || el.material === 'court_earth') && el.acousticRole === 'floor') ||
+                (el.kind === 'slab' && el.acousticRole === 'floor' && openCourtRoomIds.has(el.roomId)))
+        ) {
+            gravelArea[ci] += effectiveArea;
+        } else {
+            const mat = getMaterialAcoustics(f.m, options);
+            const openFrac = Number.isFinite(el?.openFraction) ? clamp(el.openFraction, 0, 1) : 0;
+            const slatBoost = el?.kind === 'screen' && openFrac > 0 ? 0.35 * openFrac : 0;
+            for (let bi = 0; bi < 2; bi++) {
+                const k = bi + 2;
+                const a = clamp(mat.alpha[k] + slatBoost, 0.005, 0.96);
+                fixedAbsMid[ci][bi] += effectiveArea * (a / (1 - 0.5 * a));
+            }
+        }
+    }
+
+    const defaultMat = getMaterialAcoustics('limestone_ashlar', options);
+    const stoneMat = getMaterialAcoustics('limestone_honed', options);
+    const gravelMat = getMaterialAcoustics('court_gravel', options);
+    for (let ci = 0; ci < M; ci++) {
+        const c = cells[ci];
+        const [x0, x1, z0, z1] = c.boundsXZ || [-3, 3, -3, 3];
+        const w = Math.max(1, Math.abs(x1 - x0));
+        const d = Math.max(1, Math.abs(z1 - z0));
+        const h = Math.max(2, (c.ceilingY ?? 3.4) - (c.floorY ?? 0));
+        const minSurface = 2 * (w * d + w * h + d * h) * 0.65;
+        if (cellAreas[ci] < minSurface) {
+            const deficit = minSurface - cellAreas[ci];
+            cellAreas[ci] += deficit;
+            for (let bi = 0; bi < 2; bi++) {
+                const a = defaultMat.alpha[bi + 2];
+                fixedAbsMid[ci][bi] += deficit * (a / (1 - 0.5 * a));
+            }
+        }
+    }
+    return {
+        cellIdxById,
+        cellAreas,
+        fixedAbsMid,
+        slatArea,
+        screenArea,
+        gravelArea,
+        stoneMidAlpha: [stoneMat.alpha[2], stoneMat.alpha[3]],
+        gravelMidAlpha: [Math.max(gravelMat.alpha[2], 0.32), Math.max(gravelMat.alpha[3], 0.39)],
+    };
+}
+
+/**
+ * Fast exact midband (500 Hz + 1 kHz) coupled-cell T30 & C80 evaluator for
+ * constrained inverse acoustic optimization (< 0.15 ms per evaluation).
+ * Reuses the exact surface absorption summary and coupled-cell ODE as evaluateRoomAcoustics().
+ */
+export function evaluateCoupledMidbandFast(model, precomputed, options = {}) {
+    const cells = model.acoustics?.cells || [];
+    const M = cells.length;
+    if (M === 0) return { t30Sec: null, edtSec: null, c80Db: null };
+
+    const atm = precomputed.atm;
+    const srcCellIdx = precomputed.srcCellIdx;
+    const lstCellIdx = precomputed.lstCellIdx;
+    const directEvents = precomputed.events;
+    const directDist = precomputed.directDist;
+    const sealedSet = precomputed.sealedSet;
+
+    let cellIdxById;
+    let cellAreas;
+    let cellAbsMid;
+
+    if (options.buckets && options.params) {
+        const b = options.buckets;
+        const p = options.params;
+        cellIdxById = b.cellIdxById;
+        cellAreas = b.cellAreas;
+        cellAbsMid = Array.from({ length: M }, () => new Float64Array(2));
+        const uSlat = clamp((p.timberSlatOpenFraction - 0.10) / 0.55, 0, 1);
+        const uScreen = clamp((p.acousticScreenOpenFraction - 0.15) / 0.60, 0, 1);
+        const rGravel = clamp(p.courtGravelRatio, 0, 1);
+        const slatShape = [1.0, 1.04];
+        for (let bi = 0; bi < 2; bi++) {
+            const aSlat = clamp((0.04 + 0.68 * uSlat) * slatShape[bi], 0.015, 0.92);
+            const aSlatEff = aSlat / (1 - 0.5 * aSlat);
+            const aScr = clamp(0.06 + 0.58 * uScreen * slatShape[bi], 0.02, 0.92);
+            const aScrEff = aScr / (1 - 0.5 * aScr);
+            const aGrv = clamp(b.stoneMidAlpha[bi] * (1 - rGravel) + b.gravelMidAlpha[bi] * rGravel, 0.005, 0.96);
+            const aGrvEff = aGrv / (1 - 0.5 * aGrv);
+            for (let i = 0; i < M; i++) {
+                cellAbsMid[i][bi] =
+                    b.fixedAbsMid[i][bi] +
+                    b.slatArea[i] * aSlatEff +
+                    b.screenArea[i] * aScrEff +
+                    b.gravelArea[i] * aGrvEff;
+            }
+        }
+    } else {
+        const index = getModelIndex(model);
+        const summary = buildCellSurfaceSummary(model, index, options);
+        cellIdxById = summary.cellIdxById;
+        cellAreas = summary.cellAreas;
+        cellAbsMid = summary.cellAbsByBand.map((arr) => Float64Array.of(arr[2], arr[3]));
+    }
+
+    const V = cells.map((c) => Math.max(8, Number(c.volumeM3) || 120));
+    const escapeArea = cells.map((c, idx) => {
+        const openSky = Math.max(0, Number(c.openSkyAreaM2) || 0);
+        if (c.exterior) return Math.max(openSky, cellAreas[idx] * 0.5);
+        return openSky;
+    });
+
+    const openingsById = precomputed.openingsById || new Map((model.openings || []).map((op) => [op.id, op]));
+    const portals = [];
+    for (const p of model.acoustics?.portals || []) {
+        const a = cellIdxById.get(p.cellA);
+        const b = cellIdxById.get(p.cellB);
+        if (a === undefined || b === undefined || a === b) continue;
+        const op = p.openingId ? openingsById.get(p.openingId) : null;
+        const isSealed = Boolean((p.openingId && sealedSet.has(p.openingId)) || op?.sealed);
+        const trans = isSealed ? 0.01 : clamp(Number(p.transmission) ?? 1, 0, 1);
+        const area = Math.max(0.01, Number(p.areaM2) || 1);
+        const K = (area * trans * atm.speed) / 4;
+        if (K > 0) portals.push({ a, b, K });
+    }
+
+    const dtStep = Number.isFinite(options.dtStep) ? clamp(options.dtStep, 0.002, 0.02) : 0.008;
+    const maxDurationSec = 4.8;
+    const maxBins = Math.ceil(maxDurationSec / dtStep);
+    const startSec = directDist / atm.speed;
+    const meanFreePath = (4 * V[srcCellIdx]) / Math.max(1, cellAreas[srcCellIdx] + escapeArea[srcCellIdx]);
+    const mixingSec = clamp((1.35 * meanFreePath) / atm.speed, 0.012, 0.095);
+    const leadBin = Math.min(maxBins - 24, Math.round((startSec + mixingSec) / dtStep));
+
+    const t30Vals = [];
+    const edtVals = [];
+    const c80Vals = [];
+    const loss = new Float64Array(M);
+    const portRate = new Float64Array(M);
+    const E = new Float64Array(M);
+    const decayed = new Float64Array(M);
+    const H = new Float64Array(maxBins);
+    const runBand = (absForCell, neperAir, eventEnergyForEv) => {
+        loss.fill(0);
+        portRate.fill(0);
+        for (let i = 0; i < M; i++) {
+            const absTotal = absForCell(i) + escapeArea[i];
+            loss[i] = atm.speed * (absTotal / (4 * V[i]) + neperAir);
+        }
+        for (const p of portals) {
+            portRate[p.a] += p.K / V[p.a];
+            portRate[p.b] += p.K / V[p.b];
+        }
+        let maxRate = 0.1;
+        for (let i = 0; i < M; i++) {
+            const r = loss[i] + portRate[i];
+            if (r > maxRate) maxRate = r;
+        }
+        E.fill(0);
+        E[srcCellIdx] = 1.0;
+        let prevTotalE = 1.0;
+        const advance = (dt) => {
+            const n = Math.max(1, Math.ceil((maxRate * dt) / 0.25));
+            const sub = dt / n;
+            for (let step = 0; step < n; step++) {
+                for (let i = 0; i < M; i++) decayed[i] = E[i] * Math.exp(-loss[i] * sub);
+                E.set(decayed);
+                for (const p of portals) {
+                    const flux = sub * p.K * (decayed[p.a] / V[p.a] - decayed[p.b] / V[p.b]);
+                    E[p.a] -= flux;
+                    E[p.b] += flux;
+                }
+                let tot = 0;
+                for (let i = 0; i < M; i++) {
+                    if (E[i] < 0) E[i] = 0;
+                    tot += E[i];
+                }
+                prevTotalE = tot;
+            }
+        };
+
+        H.fill(0);
+        for (const ev of directEvents) {
+            const bin = Math.round(ev.delaySec / dtStep);
+            if (bin >= 0 && bin < maxBins) H[bin] += eventEnergyForEv(ev);
+        }
+        advance(leadBin * dtStep);
+        const lateFactor = (4 * PI * atm.speed * dtStep) / V[lstCellIdx];
+        let lastBin = leadBin;
+        for (let bin = leadBin; bin < maxBins; bin++) {
+            const ramp = Math.min(1, (bin - leadBin + 1) / 2);
+            H[bin] += E[lstCellIdx] * lateFactor * ramp;
+            advance(dtStep);
+            lastBin = bin;
+            if (bin > leadBin + 20 && prevTotalE < 1e-7) break;
+        }
+        const desc = computeDecayDescriptors(H.subarray(0, lastBin + 1), dtStep);
+        if (desc.t30 !== null) t30Vals.push(desc.t30);
+        if (desc.edt !== null) edtVals.push(desc.edt);
+        if (desc.c80 !== null) c80Vals.push(desc.c80);
+    };
+
+    if (options.singleBand) {
+        // Mean of 500 Hz and 1000 Hz bands: half the ODE work with < 0.015 s T30 error
+        runBand(
+            (i) => 0.5 * (cellAbsMid[i][0] + cellAbsMid[i][1]),
+            0.5 * (atm.neperPerMeter[2] + atm.neperPerMeter[3]),
+            (ev) => 0.5 * (ev.gains[2] * ev.gains[2] + ev.gains[3] * ev.gains[3]),
+        );
+    } else {
+        for (let bi = 0; bi < 2; bi++) {
+            const k = bi + 2;
+            runBand(
+                (i) => cellAbsMid[i][bi],
+                atm.neperPerMeter[k],
+                (ev) => ev.gains[k] * ev.gains[k],
+            );
+        }
+    }
+
+    const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
+    return {
+        t30Sec: avg(t30Vals),
+        edtSec: avg(edtVals),
+        c80Db: avg(c80Vals),
+    };
+}
+
 // --- 6. Main Room Acoustics Evaluator ---
 
 export function computePoseKey(pose, sourcePos, options = {}) {
@@ -990,12 +1602,14 @@ export function computePoseKey(pose, sourcePos, options = {}) {
         ? [...new Set(options.sealedOpeningIds)].sort().join(',')
         : '';
     const mode = options.mode || 'level-matched';
+    const spatial = options.binaural ? 'binaural' : 'stereo';
     const absScale = Number.isFinite(options.absorptionScale) ? options.absorptionScale.toFixed(3) : '1.000';
     return [
         `L:${L[0].toFixed(2)},${L[1].toFixed(2)},${L[2].toFixed(2)},${yaw.toFixed(3)}`,
         `S:${S[0].toFixed(2)},${S[1].toFixed(2)},${S[2].toFixed(2)}`,
         `seal:${sealed}`,
         `m:${mode}`,
+        `sp:${spatial}`,
         `a:${absScale}`,
     ].join('|');
 }
@@ -1073,19 +1687,27 @@ export function evaluateRoomAcoustics(model, options = {}) {
         elementId: solidHits[0]?.box.id || screenHits[0]?.box.id || null,
     });
 
-    // Through-aperture / edge detour path when occluded
+    // Through-aperture / UTD-Maekawa finite-edge diffraction when occluded
     let throughAperture = false;
     let apertureOpeningId = null;
     let detourEvent = null;
+    let diffractedTaps = [];
     if (!directVisible) {
+        diffractedTaps = computeEdgeDiffraction(model, index, blockers, S, L, directHits, atm, sealedSet);
         const detour = findDetourPath(model, S, L, directHits, blockers, sealedSet);
         if (detour) {
             throughAperture = detour.kind === 'aperture';
             apertureOpeningId = detour.openingId;
             const detourSpread = 1 / Math.hypot(0.8, detour.length);
+            const excessM = Math.max(0.001, detour.excess);
+            const detourFresnel = [];
+            const detourAttenDb = [];
             const detourGains = OCTAVE_BANDS.map((hz, k) => {
-                // Simplified single-aperture / edge diffraction proxy (Maekawa-style)
-                const diff = 1 / Math.sqrt(2.5 + (32 * detour.excess * hz) / atm.speed);
+                const fresnelN = (2 * excessM * hz) / atm.speed;
+                const attenDb = maekawaAttenuationDb(excessM, hz, atm.speed);
+                detourFresnel.push(round(fresnelN, 4));
+                detourAttenDb.push(round(attenDb, 3));
+                const diff = 10 ** (-attenDb / 20);
                 const airAttn = 10 ** ((-atm.dbPerMeter[k] * detour.length) / 20);
                 return diff * airAttn * detourSpread;
             });
@@ -1096,6 +1718,8 @@ export function evaluateRoomAcoustics(model, options = {}) {
                 delayMs: (detour.length / atm.speed) * 1000,
                 lengthM: detour.length,
                 excessM: detour.excess,
+                fresnelByBand: detourFresnel,
+                attenuationDbByBand: detourAttenDb,
                 hit: detour.point,
                 arrivalDir: vUnit(vSub(detour.point, L)),
                 gains: detourGains,
@@ -1104,6 +1728,14 @@ export function evaluateRoomAcoustics(model, options = {}) {
                 elementId: detour.blockerId || null,
             };
             events.push(detourEvent);
+        }
+        // Insert distinct UTD/Maekawa finite-edge diffracted taps into the early-reflection tap list
+        for (const tap of diffractedTaps) {
+            const dupDetour =
+                detourEvent &&
+                vDist(detourEvent.hit, tap.hit) < 0.25 &&
+                Math.abs(detourEvent.lengthM - tap.lengthM) < 0.12;
+            if (!dupDetour) events.push(tap);
         }
     }
 
@@ -1189,6 +1821,7 @@ export function evaluateRoomAcoustics(model, options = {}) {
         occludedBy: directVisible ? null : solidHits[0]?.box.id || screenHits[0]?.box.id || null,
         sealedOpeningIds: [...sealedSet],
         detour: detourEvent,
+        diffractedTaps,
         earlyReflections,
         events,
         lateBands: late.bands,
@@ -1210,6 +1843,7 @@ export function evaluateRoomAcoustics(model, options = {}) {
             bandC80,
             bandEnergy,
             reflectionCount: earlyReflections.length,
+            diffractionCount: diffractedTaps.length,
             modelDisclaimer: MODEL_DISCLAIMER,
         },
         // Convenience top-level aliases matching spec contract
@@ -1295,6 +1929,8 @@ export function synthesizeRoomIR(response, sampleRate = 48000, options = {}) {
     }
     const rate = clamp(Math.round(Number(sampleRate) || 48000), 16000, 96000);
     const yaw = Number.isFinite(options.yaw) ? options.yaw : response.listener?.yaw ?? 0;
+    const pitch = Number.isFinite(options.pitch) ? options.pitch : response.listener?.pitch ?? 0;
+    const binaural = Boolean(options.binaural);
     const wet = clamp(Number.isFinite(options.wet) ? options.wet : 1.0, 0, 1);
     const mode = options.mode === 'unnormalized' ? 'unnormalized' : 'level-matched';
     const seed = Number.isFinite(options.seed) ? options.seed : 846;
@@ -1307,107 +1943,213 @@ export function synthesizeRoomIR(response, sampleRate = 48000, options = {}) {
     const { n, kernels } = getCrossoverBank(rate);
     const size = Math.ceil(lengthSec * rate) + 2 * n;
 
-    const left = new Float32Array(size);
-    const right = new Float32Array(size);
+    let left;
+    let right;
+    let foaChannels = null;
+
+    if (binaural) {
+        // 1st-Order Ambisonics (SN3D/ACN: W, Y, Z, X) encoding -> yaw/pitch rotation ->
+        // analytical spherical-head Woodworth ITD + Brown-Duda shadow-filter ILD + pinna shelf decode.
+        const foaW = new Float32Array(size);
+        const foaY = new Float32Array(size);
+        const foaZ = new Float32Array(size);
+        const foaX = new Float32Array(size);
+        foaChannels = [foaW, foaY, foaZ, foaX];
+
+        const activeEvents = (response.events || []).slice(0, 84);
+        for (const ev of activeEvents) {
+            const isPrimary =
+                ev.type === 'direct' ||
+                ev.type === 'occluded-direct' ||
+                ev.type === 'aperture' ||
+                ev.type === 'edge-detour' ||
+                ev.type === 'diffraction';
+            const levelScale = isPrimary ? 1.0 : wet;
+            if (levelScale <= 0) continue;
+
+            const foaWeights = encodeFoaDirection(ev.arrivalDir || [0, 0, -1]);
+            const iBase = Math.round(ev.delaySec * rate);
+
+            for (let chIdx = 0; chIdx < 4; chIdx++) {
+                const wCh = foaWeights[chIdx];
+                if (Math.abs(wCh) < 1e-12) continue;
+                const out = foaChannels[chIdx];
+                const g = OCTAVE_BANDS.map((_, k) => levelScale * ev.gains[k] * wCh);
+                const c0 = iBase + n;
+                if (c0 >= 0 && c0 < size) out[c0] += g[5];
+                for (let j = 0; j < 5; j++) {
+                    const delta = g[j] - g[j + 1];
+                    if (Math.abs(delta) < 1e-12) continue;
+                    const kernel = kernels[j];
+                    const startI = Math.max(0, -iBase);
+                    const endI = Math.min(kernel.length, size - iBase);
+                    for (let i = startI; i < endI; i++) {
+                        out[i + iBase] += kernel[i] * delta;
+                    }
+                }
+            }
+        }
+
+        if (wet > 0) {
+            const lr = 16000;
+            const m = Math.ceil(lengthSec * lr);
+            const chScales = [1.0, 0.58, 0.42, 0.58];
+            for (let chIdx = 0; chIdx < 4; chIdx++) {
+                const diffuse = new Float32Array(m);
+                for (let band = 0; band < OCTAVE_BANDS.length; band++) {
+                    const tail = response.lateBands[band]?.tail;
+                    if (!tail || tail.length === 0) continue;
+                    const rng = mulberry32(seed + band * 713 + (chIdx + 3) * 419);
+                    const rawNoise = new Float32Array(m);
+                    for (let i = 0; i < m; i++) rawNoise[i] = rng() - 0.5;
+                    const noise = octave(rawNoise, lr, OCTAVE_BANDS[band]);
+                    let sq = 0;
+                    for (let i = 0; i < m; i++) sq += noise[i] * noise[i];
+                    const bw = OCTAVE_BANDS[band] / Math.SQRT2;
+                    const x = (PI * OCTAVE_BANDS[band]) / lr;
+                    const interp = Math.pow(Math.sin(x) / (x || 1), 2);
+                    const scale =
+                        (wet *
+                            chScales[chIdx] *
+                            Math.SQRT1_2 *
+                            Math.sqrt(
+                                (m / (Math.max(sq, 1e-16) * DECAY_STEP_SEC * lr)) *
+                                    ((2 * bw) / rate) *
+                                    (lr / rate),
+                            )) /
+                        Math.max(0.1, interp);
+
+                    for (let i = 0; i < m; i++) {
+                        const q = i / (DECAY_STEP_SEC * lr);
+                        const j = q | 0;
+                        if (j >= tail.length) break;
+                        const env = (1 - (q - j)) * tail[j] + (q - j) * (tail[j + 1] || 0);
+                        if (env > 0) diffuse[i] += noise[i] * scale * Math.sqrt(env);
+                    }
+                }
+
+                const out = foaChannels[chIdx];
+                for (let i = 0; i < size - n; i++) {
+                    const t = (i * lr) / rate;
+                    const j = Math.floor(t);
+                    const frac = t - j;
+                    out[i + n] += (diffuse[j] || 0) * (1 - frac) + (diffuse[j + 1] || 0) * frac;
+                }
+            }
+        }
+
+        const decoded = decodeFoaBufferToBinaural(foaChannels, rate, { yaw, pitch });
+        left = decoded.left;
+        right = decoded.right;
+    } else {
+        left = new Float32Array(size);
+        right = new Float32Array(size);
+        const stereoChannels = [left, right];
+
+        // Listener horizontal basis (+X East, -Z North; yaw = 0 faces -Z, right = +X)
+        const rx = Math.cos(yaw);
+        const rz = -Math.sin(yaw);
+
+        // 1. Direct, aperture/detour, diffracted, and early reflections with smooth per-band equal-power panning + fractional ITD
+        const activeEvents = (response.events || []).slice(0, 84);
+        for (const ev of activeEvents) {
+            const isPrimary =
+                ev.type === 'direct' ||
+                ev.type === 'occluded-direct' ||
+                ev.type === 'aperture' ||
+                ev.type === 'edge-detour' ||
+                ev.type === 'diffraction';
+            const levelScale = isPrimary ? 1.0 : wet;
+            if (levelScale <= 0) continue;
+
+            const dir = ev.arrivalDir || [0, 0, -1];
+            // Continuous lateral sine in [-1 (left), +1 (right)]
+            const lat = clamp(dir[0] * rx + dir[2] * rz, -1, 1);
+
+            // Smooth Woodworth ITD (~0.32 ms max per ear)
+            const itdSec = 0.00032 * lat;
+
+            for (let earIdx = 0; earIdx < 2; earIdx++) {
+                const out = stereoChannels[earIdx];
+                const earSign = earIdx === 0 ? -1 : 1; // -1 = Left, +1 = Right
+                const iBase = Math.round((ev.delaySec - earSign * itdSec) * rate);
+
+                // Per-band equal-power panning: wL(k)^2 + wR(k)^2 === 1.0 for every band k and every yaw!
+                // Higher bands have stronger head-shadowing contrast (0.48 at 125 Hz -> 0.88 at 4 kHz).
+                const g = OCTAVE_BANDS.map((_, k) => {
+                    const depth = 0.48 + 0.4 * (k / 5);
+                    const theta = (lat * depth + 1) * (PI * 0.25);
+                    const pan = earIdx === 0 ? Math.cos(theta) : Math.sin(theta);
+                    return levelScale * ev.gains[k] * pan;
+                });
+
+                // High-band impulse (exact unit energy at integer sample delay, 20.8 us resolution at 48 kHz)
+                const c0 = iBase + n;
+                if (c0 >= 0 && c0 < size) out[c0] += g[5];
+
+                // Complementary linear-phase octave bank differences
+                for (let j = 0; j < 5; j++) {
+                    const delta = g[j] - g[j + 1];
+                    if (Math.abs(delta) < 1e-12) continue;
+                    const kernel = kernels[j];
+                    const startI = Math.max(0, -iBase);
+                    const endI = Math.min(kernel.length, size - iBase);
+                    for (let i = startI; i < endI; i++) {
+                        out[i + iBase] += kernel[i] * delta;
+                    }
+                }
+            }
+        }
+
+        // 2. Deterministic isotropic band-shaped late diffuse tail
+        if (wet > 0) {
+            const lr = 16000;
+            const m = Math.ceil(lengthSec * lr);
+            for (let earIdx = 0; earIdx < 2; earIdx++) {
+                const earSign = earIdx === 0 ? -1 : 1;
+                const diffuse = new Float32Array(m);
+                for (let band = 0; band < OCTAVE_BANDS.length; band++) {
+                    const tail = response.lateBands[band]?.tail;
+                    if (!tail || tail.length === 0) continue;
+                    const rng = mulberry32(seed + band * 713 + (earSign + 2) * 359);
+                    const rawNoise = new Float32Array(m);
+                    for (let i = 0; i < m; i++) rawNoise[i] = rng() - 0.5;
+                    const noise = octave(rawNoise, lr, OCTAVE_BANDS[band]);
+                    let sq = 0;
+                    for (let i = 0; i < m; i++) sq += noise[i] * noise[i];
+                    const bw = OCTAVE_BANDS[band] / Math.SQRT2;
+                    const x = (PI * OCTAVE_BANDS[band]) / lr;
+                    const interp = Math.pow(Math.sin(x) / (x || 1), 2);
+                    const scale =
+                        (wet *
+                            Math.SQRT1_2 *
+                            Math.sqrt(
+                                (m / (Math.max(sq, 1e-16) * DECAY_STEP_SEC * lr)) *
+                                    ((2 * bw) / rate) *
+                                    (lr / rate),
+                            )) /
+                        Math.max(0.1, interp);
+
+                    for (let i = 0; i < m; i++) {
+                        const q = i / (DECAY_STEP_SEC * lr);
+                        const j = q | 0;
+                        if (j >= tail.length) break;
+                        const env = (1 - (q - j)) * tail[j] + (q - j) * (tail[j + 1] || 0);
+                        if (env > 0) diffuse[i] += noise[i] * scale * Math.sqrt(env);
+                    }
+                }
+
+                const out = stereoChannels[earIdx];
+                for (let i = 0; i < size - n; i++) {
+                    const t = (i * lr) / rate;
+                    const j = Math.floor(t);
+                    const frac = t - j;
+                    out[i + n] += (diffuse[j] || 0) * (1 - frac) + (diffuse[j + 1] || 0) * frac;
+                }
+            }
+        }
+    }
     const channels = [left, right];
-
-    // Listener horizontal basis (+X East, -Z North; yaw = 0 faces -Z, right = +X)
-    const rx = Math.cos(yaw);
-    const rz = -Math.sin(yaw);
-
-    // 1. Direct, aperture/detour, and early reflections with smooth per-band equal-power panning + fractional ITD
-    const activeEvents = (response.events || []).slice(0, 84);
-    for (const ev of activeEvents) {
-        const isPrimary = ev.type === 'direct' || ev.type === 'occluded-direct' || ev.type === 'aperture' || ev.type === 'edge-detour';
-        const levelScale = isPrimary ? 1.0 : wet;
-        if (levelScale <= 0) continue;
-
-        const dir = ev.arrivalDir || [0, 0, -1];
-        // Continuous lateral sine in [-1 (left), +1 (right)]
-        const lat = clamp(dir[0] * rx + dir[2] * rz, -1, 1);
-
-        // Smooth Woodworth ITD (~0.32 ms max per ear)
-        const itdSec = 0.00032 * lat;
-
-        for (let earIdx = 0; earIdx < 2; earIdx++) {
-            const out = channels[earIdx];
-            const earSign = earIdx === 0 ? -1 : 1; // -1 = Left, +1 = Right
-            const iBase = Math.round((ev.delaySec - earSign * itdSec) * rate);
-
-            // Per-band equal-power panning: wL(k)^2 + wR(k)^2 === 1.0 for every band k and every yaw!
-            // Higher bands have stronger head-shadowing contrast (0.48 at 125 Hz -> 0.88 at 4 kHz).
-            const g = OCTAVE_BANDS.map((_, k) => {
-                const depth = 0.48 + 0.4 * (k / 5);
-                const theta = (lat * depth + 1) * (PI * 0.25);
-                const pan = earIdx === 0 ? Math.cos(theta) : Math.sin(theta);
-                return levelScale * ev.gains[k] * pan;
-            });
-
-            // High-band impulse (exact unit energy at integer sample delay, 20.8 us resolution at 48 kHz)
-            const c0 = iBase + n;
-            if (c0 >= 0 && c0 < size) out[c0] += g[5];
-
-            // Complementary linear-phase octave bank differences
-            for (let j = 0; j < 5; j++) {
-                const delta = g[j] - g[j + 1];
-                if (Math.abs(delta) < 1e-12) continue;
-                const kernel = kernels[j];
-                const startI = Math.max(0, -iBase);
-                const endI = Math.min(kernel.length, size - iBase);
-                for (let i = startI; i < endI; i++) {
-                    out[i + iBase] += kernel[i] * delta;
-                }
-            }
-        }
-    }
-
-    // 2. Deterministic isotropic band-shaped late diffuse tail
-    if (wet > 0) {
-        const lr = 16000;
-        const m = Math.ceil(lengthSec * lr);
-        for (let earIdx = 0; earIdx < 2; earIdx++) {
-            const earSign = earIdx === 0 ? -1 : 1;
-            const diffuse = new Float32Array(m);
-            for (let band = 0; band < OCTAVE_BANDS.length; band++) {
-                const tail = response.lateBands[band]?.tail;
-                if (!tail || tail.length === 0) continue;
-                const rng = mulberry32(seed + band * 713 + (earSign + 2) * 359);
-                const rawNoise = new Float32Array(m);
-                for (let i = 0; i < m; i++) rawNoise[i] = rng() - 0.5;
-                const noise = octave(rawNoise, lr, OCTAVE_BANDS[band]);
-                let sq = 0;
-                for (let i = 0; i < m; i++) sq += noise[i] * noise[i];
-                const bw = OCTAVE_BANDS[band] / Math.SQRT2;
-                const x = (PI * OCTAVE_BANDS[band]) / lr;
-                const interp = Math.pow(Math.sin(x) / (x || 1), 2);
-                const scale =
-                    (wet *
-                        Math.SQRT1_2 *
-                        Math.sqrt(
-                            (m / (Math.max(sq, 1e-16) * DECAY_STEP_SEC * lr)) *
-                                ((2 * bw) / rate) *
-                                (lr / rate),
-                        )) /
-                    Math.max(0.1, interp);
-
-                for (let i = 0; i < m; i++) {
-                    const q = i / (DECAY_STEP_SEC * lr);
-                    const j = q | 0;
-                    if (j >= tail.length) break;
-                    const env = (1 - (q - j)) * tail[j] + (q - j) * (tail[j + 1] || 0);
-                    if (env > 0) diffuse[i] += noise[i] * scale * Math.sqrt(env);
-                }
-            }
-
-            const out = channels[earIdx];
-            for (let i = 0; i < size - n; i++) {
-                const t = (i * lr) / rate;
-                const j = Math.floor(t);
-                const frac = t - j;
-                out[i + n] += (diffuse[j] || 0) * (1 - frac) + (diffuse[j + 1] || 0) * frac;
-            }
-        }
-    }
 
     // Smooth tail fade-out (60 ms) to prevent truncation clicks
     const fadeSamples = Math.max(1, Math.round(0.06 * rate));
@@ -1476,6 +2218,9 @@ export function synthesizeRoomIR(response, sampleRate = 48000, options = {}) {
         revisionId: response.revisionId,
         poseKey: response.poseKey,
         yaw,
+        pitch,
+        spatialMode: binaural ? 'binaural' : 'stereo',
+        ...(foaChannels ? { foaChannels } : {}),
     };
 }
 
@@ -1521,6 +2266,7 @@ export function createSpatialAudioController(options = {}) {
     let currentModel = options.model ?? null;
     let sourceMode = 'silence'; // NEVER autoplay; starts strictly silent
     let comparisonMode = 'level-matched'; // 'level-matched' | 'unnormalized'
+    let spatialMode = 'stereo'; // 'stereo' (default) | 'binaural'
     let auditionBus = 'room'; // 'room' | 'dry'
     let sealedOpeningIds = [];
     let activeResponse = null;
@@ -1620,6 +2366,9 @@ export function createSpatialAudioController(options = {}) {
         get comparisonMode() {
             return comparisonMode;
         },
+        get spatialMode() {
+            return spatialMode;
+        },
         get auditionBus() {
             return auditionBus;
         },
@@ -1679,6 +2428,11 @@ export function createSpatialAudioController(options = {}) {
             return comparisonMode;
         },
 
+        setSpatialMode(mode) {
+            spatialMode = mode === 'binaural' ? 'binaural' : 'stereo';
+            return spatialMode;
+        },
+
         setAuditionBus(bus) {
             auditionBus = bus === 'dry' ? 'dry' : 'room';
             if (activeIR) applyEqualPowerCrossfade(activeIR);
@@ -1727,10 +2481,12 @@ export function createSpatialAudioController(options = {}) {
             const srcPos = evalOptions.sourcePos ?? currentModel?.acoustics?.sourceDefault ?? [0, 1.5, 0];
             const sealed = evalOptions.sealedOpeningIds ?? sealedOpeningIds;
             const mode = evalOptions.mode ?? comparisonMode;
+            const binaural = evalOptions.binaural ?? (spatialMode === 'binaural');
             const poseKey = computePoseKey(pose, srcPos, {
                 ...evalOptions,
                 sealedOpeningIds: sealed,
                 mode,
+                binaural,
             });
             const ticket = tracker.begin(tracker.revisionId, 'acoustics');
             return Object.freeze({
@@ -1762,7 +2518,8 @@ export function createSpatialAudioController(options = {}) {
             }
             const sealed = evalOptions.sealedOpeningIds ?? sealedOpeningIds;
             const mode = evalOptions.mode ?? comparisonMode;
-            const ticket = this.beginEvaluation(pose, { ...evalOptions, sealedOpeningIds: sealed, mode });
+            const binaural = evalOptions.binaural ?? (spatialMode === 'binaural');
+            const ticket = this.beginEvaluation(pose, { ...evalOptions, sealedOpeningIds: sealed, mode, binaural });
             const cacheKey = `${ticket.revisionId}|${ticket.poseKey}`;
             const hit = cacheGet(cacheKey);
             if (hit) {
@@ -1785,7 +2542,9 @@ export function createSpatialAudioController(options = {}) {
             const ir = synthesizeRoomIR(response, sampleRate, {
                 ...evalOptions,
                 yaw: Number.isFinite(evalOptions.yaw) ? evalOptions.yaw : response.listener.yaw,
+                pitch: Number.isFinite(evalOptions.pitch) ? evalOptions.pitch : response.listener.pitch,
                 mode,
+                binaural,
             });
             return this.commitEvaluation(ticket, response, ir);
         },

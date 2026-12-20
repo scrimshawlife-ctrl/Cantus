@@ -23,6 +23,7 @@ import { createGuideTour, createReverseWalkRoute, findActiveRoom, lookAtAngles }
 import { createWorldView } from './maker/world-view.mjs';
 import { worldTransport } from './maker/world-transport.mjs';
 import { createSpatialAudioController } from './maker/acoustics.mjs';
+import { optimizeAcousticParameters } from './maker/inverse-acoustics.mjs';
 import { buildModelExportPackage } from './maker/exchange.mjs';
 import { ExperienceShell, explainEntity } from './maker/experience.mjs';
 import {
@@ -1091,7 +1092,8 @@ function createWorldController() {
                 },
                 onAudioInfo: () => {
                     const s = transport.stats();
-                    return s.playing ? s.backend + ' · ' + s.groups + ' acoustic groups · ' + s.portals + ' portals' : '';
+                    const modeLabel = s.spatialMode === 'binaural' ? 'Binaural FOA' : 'Stereo';
+                    return s.playing ? s.backend + ' · ' + modeLabel + ' · ' + s.groups + ' acoustic groups · ' + s.portals + ' portals' : '';
                 },
                 onStill: async () => download(await worldView.studioStill(), 'Cantus Studio Still.png'),
                 onSectionChange: (nextRecipe, edited) => rebuild(nextRecipe, edited),
@@ -1142,12 +1144,69 @@ function createWorldController() {
                 },
                 onAcousticsChange: ({ acoustics: acState, cmd }) => {
                     acoustics.setSealedOpenings(acState.returnCutSealed ? ['op-return-cut'] : []);
-                    if (cmd === 'toggle-return-cut') updateAcousticsAtPose(worldView.getCameraPose());
+                    acoustics.setSpatialMode(acState.spatialMode || 'stereo');
+                    if (cmd === 'toggle-return-cut' || cmd.startsWith('spatial-mode:')) {
+                        updateAcousticsAtPose(worldView.getCameraPose());
+                    }
                     transport.change(cmd);
                 },
                 onClapHere: () => transport?.clapHere?.(),
                 onAuditionBay: (roomId) => transport?.auditionBay?.(roomId),
                 onGhostCompare: (mode) => applyGhostCompareMode(mode),
+                onAcousticTarget: (targetSpec) => {
+                    if (!recipe || !revision?.model) return;
+                    try {
+                        const baseRecipe = structuredClone(recipe);
+                        if (baseRecipe.parameters?.acousticTuning) delete baseRecipe.parameters.acousticTuning;
+                        if (targetSpec?.reset) {
+                            rebuild(baseRecipe, analysis, plate);
+                            shell.dispatch({ type: 'SET_ACOUSTICS', patch: { targetPreset: null, tuningResult: null } });
+                            return;
+                        }
+                        const a = analysis || bwvAnalysis();
+                        const p = plate || { ...plateDefaults };
+                        const baseModel = generateBuildingModel(a, baseRecipe, p);
+                        const res = optimizeAcousticParameters(baseModel, targetSpec.presetId === 'custom' ? { targetT30Sec: targetSpec.targetT30Sec } : targetSpec.presetId, {
+                            pose: worldView?.getCameraPose?.(),
+                        });
+                        if (!res.ok) throw Error('Acoustic target optimization failed building certification.');
+                        const tunedRecipe = structuredClone(baseRecipe);
+                        tunedRecipe.parameters.acousticTuning = {
+                            ...res.parameters,
+                            target: res.target,
+                            before: res.before,
+                            after: res.after,
+                            baselineParams: res.baselineParameters,
+                        };
+                        const t = tessellateBuildingModel(res.model);
+                        const rev = createDesignRevision({
+                            analysis: a,
+                            recipe: tunedRecipe,
+                            plate: p,
+                            model: stripModelBuffers(res.model),
+                            parentRevisionId: revision?.revisionId ?? null,
+                        });
+                        openRevision(rev, t, sourceTitle, recording);
+                        shell.dispatch({
+                            type: 'SET_ACOUSTICS',
+                            patch: {
+                                targetPreset: res.target.presetId,
+                                customT30Sec: res.target.targetT30Sec,
+                                tuningResult: {
+                                    label: res.target.label,
+                                    before: res.before,
+                                    after: res.after,
+                                    parameters: res.parameters,
+                                    parameterDeltas: res.parameterDeltas,
+                                    elapsedMs: res.elapsedMs,
+                                    converged: res.converged,
+                                },
+                            },
+                        });
+                    } catch (error) {
+                        shell.dispatch({ type: 'REPORT_SAFE_ERROR', error });
+                    }
+                },
                 onFileLoad: files => enterFiles(files),
             });
             transport = worldTransport(worldView, shell, acoustics);

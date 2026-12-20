@@ -1,3 +1,4 @@
+// @ts-check
 import { createListener } from './listener.mjs';
 import { evaluateClapAtPose, resolveBayAuditionTarget, synthesizeScoreExcerptBuffer } from './acoustics.mjs';
 import { pcmChannels } from './pcm.mjs';
@@ -19,7 +20,9 @@ export function worldTransport(view, shell, acoustics) {
     function setPose(pose = view.getCameraPose()) {
         const ac = shell.state.acoustics;
         listener?.setPose(pose, acoustics.activeResponse, {
-            dry: ac.dryWet === 'dry', sealed: ac.returnCutSealed ? ['op-return-cut'] : [],
+            dry: ac.dryWet === 'dry',
+            binaural: ac.spatialMode === 'binaural',
+            sealed: ac.returnCutSealed ? ['op-return-cut'] : [],
         });
     }
     function halt() {

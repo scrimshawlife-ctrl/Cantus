@@ -1,6 +1,7 @@
 // WebGPU / WebGL 2 architectural view. Picking and export share canonical geometry.
 import { WebGPURenderer } from 'three/webgpu';
 import { createSurfaceFields } from './surface-fields.mjs';
+import { solveAcousticRadiance } from './art-solver.mjs';
 import { daylight, clerestoryVolume } from './daylight.mjs';
 import { lightPipeline, progressiveStill } from './studio-light.mjs';
 import * as T from 'three';
@@ -561,7 +562,7 @@ export class WorldView {
     }
 
     setOverlay(mode) {
-        if (!['none', 'radiance', 'chladni'].includes(mode)) throw Error('Unknown surface overlay');
+        if (!['none', 'radiance', 'clarity', 'chladni'].includes(mode)) throw Error('Unknown surface overlay');
         this.overlay = mode;
         this._fields.overlay(mode);
     }
@@ -828,6 +829,10 @@ export class WorldView {
         const atlasSize = QUALITY_PRESETS[this.quality]?.lightmapSize ?? 512;
         const packed = packLightmapUVs(this._buildingMeshes, atlasSize);
         this._hybrid.charts = packed.charts;
+        if (this.model?.acoustics) {
+            const art = solveAcousticRadiance(this.model);
+            this._hybrid.art = this._fields.setArtField(art, packed.charts, Math.min(256, atlasSize));
+        }
         const lighting = LIGHTING_PRESETS[this.lightingMode];
         const key = bakeCacheKey(
             this.model,
@@ -1773,6 +1778,7 @@ export class WorldView {
             godrays: Boolean(this._pipeline?.godrays),
             waterBasins: this._hybrid.basins.length,
             lightmapCharts: this._hybrid.lightmap?.chartCount ?? 0,
+            artPatches: this._fields.artSummary()?.patchCount ?? 0,
             gpuBake: this._hybrid.gpu ? (this._hybrid.gpu.failed ? 'failed' : this._hybrid.gpu.done ? 'ready' : 'baking') : 'off',
         };
     }
@@ -1814,6 +1820,7 @@ export class WorldView {
             this.sunLight.shadow.map = null;
         }
         this.materials.dispose();
+        this._fields?.dispose?.();
         this._releaseRenderer();
         this.scene.clear();
         this.model = null;

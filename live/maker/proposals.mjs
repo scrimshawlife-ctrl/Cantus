@@ -22,6 +22,7 @@ import { buildReturningCourt } from './proposals/returning-court.mjs';
 import { buildBranchingHall } from './proposals/branching-hall.mjs';
 import { buildExcavatedTerrace } from './proposals/excavated-terrace.mjs';
 import { buildBridgedProposal } from './proposals/precedent-bridge.mjs';
+import { applyAcousticTuningToModel } from './inverse-acoustics.mjs';
 
 export const PROPOSAL_IDS = Object.freeze([
     'returning-court',
@@ -51,8 +52,19 @@ export function generateBuildingModel(analysis, recipeInput = null, plate = null
     const ctx = extractMusicalContext(analysis, recipe);
     const plateSampler = createPlateSampler(plate, recipe.rules.plateInfluence);
 
-    if (pid === 'returning-court') return buildReturningCourt(ctx, recipe, plateSampler);
-    if (pid === 'branching-hall') return buildBranchingHall(ctx, recipe, plateSampler);
-    if (pid === 'excavated-terrace') return buildExcavatedTerrace(ctx, recipe, plateSampler);
-    return buildBridgedProposal(pid, ctx, recipe, plate);
+    let model;
+    if (pid === 'returning-court') model = buildReturningCourt(ctx, recipe, plateSampler);
+    else if (pid === 'branching-hall') model = buildBranchingHall(ctx, recipe, plateSampler);
+    else if (pid === 'excavated-terrace') model = buildExcavatedTerrace(ctx, recipe, plateSampler);
+    else model = buildBridgedProposal(pid, ctx, recipe, plate);
+
+    if (recipe.parameters?.acousticTuning) {
+        return applyAcousticTuningToModel(model, recipe.parameters.acousticTuning, {
+            target: recipe.parameters.acousticTuning.target,
+            before: recipe.parameters.acousticTuning.before,
+            after: recipe.parameters.acousticTuning.after,
+            baselineParams: recipe.parameters.acousticTuning.baselineParams,
+        }).model;
+    }
+    return model;
 }

@@ -13,6 +13,8 @@ import {
     QUALITY_PRESETS,
     EYE_HEIGHT_PRESETS,
     ACOUSTIC_SOURCES,
+    SPATIAL_AUDIO_MODES,
+    CUSTOM_T30_BOUNDS,
     PROPOSAL_CATALOG,
     MISSING_ITEM_LABELS,
     clamp,
@@ -68,11 +70,15 @@ export function createExperienceState(initial = {}) {
         },
         acoustics: {
             dryWet: 'room',
+            spatialMode: 'stereo',
             levelMatched: true,
             poseSlot: 'A',
             poseA: null,
             poseB: null,
             returnCutSealed: false,
+            targetPreset: null,
+            customT30Sec: 1.25,
+            tuningResult: null,
             metrics: initial.acousticMetrics ?? null,
             clapMetrics: null,
             auditionBay: null,
@@ -151,7 +157,7 @@ export function reduceExperienceState(state, action, context = {}) {
                 highlightedFamily: null,
                 poseHistory: [],
                 pinnedCamera: null,
-                acoustics: { ...state.acoustics, poseA:null, poseB:null, poseSlot:'A', clapMetrics:null, auditionBay:null },
+                acoustics: { ...state.acoustics, poseA: null, poseB: null, poseSlot: 'A', clapMetrics: null, auditionBay: null, targetPreset: null, tuningResult: null },
                 ghostCompare: { ...state.ghostCompare, mode: 'none' },
                 ruleComparison: { ruleKey: null, delta: null },
             };
@@ -325,6 +331,16 @@ export function reduceExperienceState(state, action, context = {}) {
         }
         case 'SET_ACOUSTICS': {
             const nextAc = { ...state.acoustics, ...action.patch };
+            if (!SPATIAL_AUDIO_MODES.some((m) => m.id === nextAc.spatialMode)) {
+                nextAc.spatialMode = state.acoustics.spatialMode || 'stereo';
+            }
+            if (nextAc.customT30Sec !== undefined) {
+                nextAc.customT30Sec = clamp(
+                    Number.isFinite(Number(nextAc.customT30Sec)) ? Number(nextAc.customT30Sec) : 1.25,
+                    CUSTOM_T30_BOUNDS.min,
+                    CUSTOM_T30_BOUNDS.max,
+                );
+            }
             if (action.capturePose === 'A') nextAc.poseA = { ...state.pose, roomName: state.currentRoomName };
             if (action.capturePose === 'B') nextAc.poseB = { ...state.pose, roomName: state.currentRoomName };
             return { ...state, acoustics: nextAc };
