@@ -148,6 +148,20 @@ export const MATERIAL_SPECS = Object.freeze({
         opacity: 1.0,
         envMapIntensity: 0.4,
     }),
+    water_basin: Object.freeze({
+        id: 'water_basin',
+        colorHex: '#2f4852',
+        roughness: 0.08,
+        roughnessRange: Object.freeze([0.08, 0.08]),
+        metalness: 0.10,
+        bumpScale: 0.0,
+        tileSizeM: Object.freeze([2.0, 2.0]),
+        textured: false,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        envMapIntensity: 0.95,
+    }),
 });
 
 // --- Deterministic Periodic Hashing & Tileable Noise ---
@@ -496,6 +510,7 @@ export function createMaterialLibrary(options = {}) {
         }
 
         const isGlass = key === 'glazing_clear';
+        const depthWrite = 'depthWrite' in spec ? Boolean(spec.depthWrite) : !isGlass;
         const Material = options.fields ? MeshStandardNodeMaterial : T.MeshStandardMaterial;
         const mat = new Material({
             name: key,
@@ -509,7 +524,7 @@ export function createMaterialLibrary(options = {}) {
             metalness: spec.metalness,
             transparent: spec.transparent,
             opacity: spec.opacity,
-            depthWrite: !isGlass,
+            depthWrite,
             side: isGlass ? T.DoubleSide : T.FrontSide,
             shadowSide: T.FrontSide,
             emissive: new T.Color(0x000000),

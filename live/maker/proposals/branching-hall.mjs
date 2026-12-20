@@ -6,6 +6,7 @@ import {
     sunDirection,
     cameraAngles,
     ModelBuilder,
+    addReflectingBasin,
 } from './shared.mjs';
 
 // ============================================================================
@@ -100,6 +101,28 @@ export function buildBranchingHall(ctx, recipe, plate) {
     mb.addBox({ id: 'el-b-floor-w', roomId: rmWestWing, kind: 'slab', material: 'limestone_honed', cx: 0.5 * (westOuterX + westInnerX), y0: -0.04, cz: 1.0, dx: Math.abs(westInnerX - westOuterX) + 0.4, dy: 0.04, dz: 12.0, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-b-floor-e', roomId: rmEastWing, kind: 'slab', material: 'limestone_honed', cx: 0.5 * (eastInnerX + eastOuterX), y0: -0.04, cz: 1.0, dx: Math.abs(eastOuterX - eastInnerX) + 0.4, dy: 0.04, dz: 12.0, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-b-gap-bed', roomId: rmGapCourt, kind: 'earth-mass', material: 'court_gravel', cx: 0, y0: -0.10, cz: 1.0, dx: gapWidth - 0.1, dy: 0.06, dz: 11.8, structuralRole: 'site', acousticRole: 'floor', collision: false });
+
+    // Semantic reflecting water basin in the inhabited gap court between the low (z=3.0) and elevated (z=-2.0) bridges
+    const waterMode = recipe.rules?.water ?? 'auto';
+    const waterBasinActive = waterMode === 'on' || (waterMode === 'auto' && gapWidth >= 4.2);
+    if (waterBasinActive) {
+        const basinDx = round(Math.max(2.2, gapWidth - 1.2), 3);
+        addReflectingBasin(mb, {
+            id: 'el-b-gap-water-basin',
+            roomId: rmGapCourt,
+            cx: 0,
+            cz: 0.5,
+            dx: basinDx,
+            dz: 2.2,
+            yBase: -0.10,
+            waterTopY: -0.02,
+            curbHeight: 0.06,
+            curbThickness: 0.18,
+            waterMode,
+            provenanceId: 'prov-b-water-basin',
+            reason: `Reflecting water rule (${waterMode}) places a ${basinDx}x2.2 m still basin in the gap court cleanly between the low and elevated cross-bridges.`,
+        });
+    }
 
     // South Porch & Divergence Vestibule walls + J-01 threshold
     const elBThreshold = mb.addBox({ id: 'el-b-threshold', roomId: rmPorch, kind: 'sill', material: 'bronze_patinated', cx: 0, y0: 0, cz: 11.0, dx: 3.2, dy: 0.02, dz: 0.14, structuralRole: 'finish', acousticRole: 'none', collision: false });
@@ -351,6 +374,8 @@ export function buildBranchingHall(ctx, recipe, plate) {
         timingFinZ,
         timingShiftZ,
         plateRidgeShift,
+        waterMode,
+        waterBasinActive,
         description: 'Two asymmetric heavy-timber post-and-beam frames diverging around an inhabited gap court with level + elevated 1:14 bridges, converging onto a unified king-post truss hall via J-08 knife-plate transfer headers.',
     };
 

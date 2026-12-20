@@ -6,6 +6,7 @@ import {
     ARCHITECTURAL_PROPOSAL_IDS,
     BOOLEAN_RULE_KEYS,
     SCALAR_RULE_KEYS,
+    OPTIONAL_RULE_KEYS,
 } from '../schema.mjs';
 
 // ============================================================================
@@ -138,6 +139,11 @@ export const RULE_META = Object.freeze({
         label: 'Overall Musical Influence',
         plain: 'Blends every music-driven dimension against the neutral architectural baseline (0% = neutral).',
     },
+    water: {
+        key: 'water',
+        label: 'Reflecting Water',
+        plain: 'Controls whether recessed still reflecting water basins appear in suitable courts (Auto, On, or Off).',
+    },
 });
 
 export const MISSING_ITEM_LABELS = Object.freeze({
@@ -202,7 +208,13 @@ export function formatConfidence(confidence) {
 export function parseRuleKeyFromOffSwitch(offSwitch) {
     if (typeof offSwitch !== 'string' || !offSwitch.trim()) return null;
     const cleaned = offSwitch.replace(/^recipe\.rules\./, '').replace(/^rules\./, '').trim();
-    if (BOOLEAN_RULE_KEYS.includes(cleaned) || SCALAR_RULE_KEYS.includes(cleaned)) return cleaned;
+    if (
+        BOOLEAN_RULE_KEYS.includes(cleaned) ||
+        SCALAR_RULE_KEYS.includes(cleaned) ||
+        OPTIONAL_RULE_KEYS.includes(cleaned)
+    ) {
+        return cleaned;
+    }
     return null;
 }
 

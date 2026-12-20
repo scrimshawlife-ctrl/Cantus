@@ -2,7 +2,7 @@
 // HTML renderers for banners, newcomer entry, walk HUD, inspector, view/light, acoustics, and section editor drawers.
 
 import { strataPlate } from '../../strata.mjs';
-import { BOOLEAN_RULE_KEYS, SCALAR_RULE_KEYS } from '../schema.mjs';
+import { BOOLEAN_RULE_KEYS, SCALAR_RULE_KEYS, WATER_MODES } from '../schema.mjs';
 import { renderTimeRulerSVG } from './mini-plan.mjs';
 import {
     EXPERIENCE_MODES,
@@ -158,17 +158,24 @@ export function renderHudHTML(state, stops = []) {
 }
 
 export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state) {
-    const technicalRules = [...BOOLEAN_RULE_KEYS, ...SCALAR_RULE_KEYS]
-        .map((key) => {
-            const meta = RULE_META[key];
-            const val = recipe?.rules?.[key];
-            if (typeof val === 'boolean') {
-                return `<label class="cx-tech-row"><span>${escapeHtml(meta.label)}</span><input type="checkbox" data-cx-rule="${key}" ${val ? 'checked' : ''} /></label>`;
-            }
-            const pct = Math.round(clamp(Number(val) || 0, 0, 1) * 100);
-            return `<label class="cx-tech-row"><span>${escapeHtml(meta.label)} (${pct}%)</span><input type="range" min="0" max="1" step="0.05" value="${Number(val) || 0}" data-cx-rule="${key}" /></label>`;
-        })
-        .join('');
+    const waterMode = recipe?.rules?.water ?? 'auto';
+    const waterOptions = WATER_MODES.map(
+        (m) => `<option value="${m}" ${waterMode === m ? 'selected' : ''}>${m[0].toUpperCase() + m.slice(1)}</option>`,
+    ).join('');
+    const waterControl = `<label class="cx-tech-row"><span>${escapeHtml(RULE_META.water.label)}</span><select data-cx-rule="water">${waterOptions}</select></label>`;
+
+    const technicalRules =
+        [...BOOLEAN_RULE_KEYS, ...SCALAR_RULE_KEYS]
+            .map((key) => {
+                const meta = RULE_META[key];
+                const val = recipe?.rules?.[key];
+                if (typeof val === 'boolean') {
+                    return `<label class="cx-tech-row"><span>${escapeHtml(meta.label)}</span><input type="checkbox" data-cx-rule="${key}" ${val ? 'checked' : ''} /></label>`;
+                }
+                const pct = Math.round(clamp(Number(val) || 0, 0, 1) * 100);
+                return `<label class="cx-tech-row"><span>${escapeHtml(meta.label)} (${pct}%)</span><input type="range" min="0" max="1" step="0.05" value="${Number(val) || 0}" data-cx-rule="${key}" /></label>`;
+            })
+            .join('') + waterControl;
 
     const overridesList = (recipe?.curatorOverrides || []).length
         ? `<div class="cx-overrides">

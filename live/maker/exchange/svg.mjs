@@ -8,6 +8,7 @@ import {
     cutMeshVerticalSegment,
     getPrimaryRouteWaypoints,
     floorProjectionLines,
+    waterBasinPlanLines,
     collectTimingMarkers,
     makeDimensionLines,
     writeDxf,
@@ -110,8 +111,10 @@ export function renderBlueprintSvg(model, tess, analysis, views, waypoints, timi
             .join('');
 
     const planProjPath = segPath(planLinesFiltered.filter((l) => l.layer === 'PROJECTION'), planPt);
+    const planWaterPath = segPath(planLinesFiltered.filter((l) => l.layer === 'A-WATER'), planPt);
     const planCutPath = segPath(planLinesFiltered.filter((l) => l.layer === 'CUT'), planPt);
     const planRoutePath = segPath(planLinesFiltered.filter((l) => l.layer === 'ROUTE'), planPt);
+    const waterCol = '#2a7b88';
 
     // Cut lines A and B on Plan
     const secASvgY = planOy + (secA.level - coreBounds.z0) * planScale;
@@ -376,6 +379,7 @@ export function renderBlueprintSvg(model, tess, analysis, views, waypoints, timi
         planHeader +
         `<g clip-path="url(#clip-panel-plan)">` +
         pth(planProjPath, pale, 0.18) +
+        (planWaterPath ? `<g data-layer="A-WATER">${pth(planWaterPath, waterCol, 0.24)}</g>` : '') +
         pth(planCutPath, ink, 0.36) +
         pth(planRoutePath, routeCol, 0.42, 'stroke-dasharray="2.4 1.2"') +
         cutMarkersSvg +
@@ -417,6 +421,7 @@ export function buildModelDrawings(model, tess = null, analysis = null, options 
     // 1. Plan (Y = planCutY; DXF X = x, DXF Y = -z so North is +Y)
     const planCut = cutMeshPlane(t.buffers, 1, planCutY, (x, _y, z) => [x, -z]);
     const planProj = floorProjectionLines(model);
+    const planWater = waterBasinPlanLines(model);
     const planRoute = [];
     for (let i = 0; i < waypoints.length - 1; i++) {
         planRoute.push({
@@ -441,7 +446,7 @@ export function buildModelDrawings(model, tess = null, analysis = null, options 
         at: `Y = ${fmt(planCutY, 2)} m`,
         axis: 1,
         level: planCutY,
-        lines: [...planProj, ...planCut, ...planRoute, ...planDim],
+        lines: [...planProj, ...planWater, ...planCut, ...planRoute, ...planDim],
         texts: planTexts,
     };
 

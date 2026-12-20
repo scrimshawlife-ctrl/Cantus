@@ -4,7 +4,7 @@
 // run cleanly in Node.js (for unit tests) and in the browser (via ExperienceShell).
 // Zero composer/piece hardcoding; reads MusicalAnalysis, Recipe, and BuildingModel directly.
 
-import { removeCuratorOverride } from './schema.mjs';
+import { removeCuratorOverride, WATER_MODES } from './schema.mjs';
 import {
     EXPERIENCE_MODES,
     LIGHTING_MODES,
@@ -496,7 +496,11 @@ export class ExperienceShell {
         } else if (t.dataset?.cxRule && this.recipe) {
             const key = t.dataset.cxRule;
             const next = structuredClone(this.recipe);
-            next.rules[key] = t.type === 'checkbox' ? t.checked : Number(t.value);
+            if (key === 'water' && WATER_MODES.includes(t.value)) {
+                next.rules.water = t.value;
+            } else {
+                next.rules[key] = t.type === 'checkbox' ? t.checked : Number(t.value);
+            }
             this.recipe = next;
             this.callbacks.onRecipeChange?.(this.recipe);
         }

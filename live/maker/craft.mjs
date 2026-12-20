@@ -172,6 +172,22 @@ export const MATERIAL_PALETTE = Object.freeze({
         uvScaleM: Object.freeze([1.0, 1.0]),
         legacy: 'plaster',
     }),
+    water_basin: Object.freeze({
+        id: 'water_basin',
+        label: 'Reflecting Water Basin',
+        role: 'Still shallow reflecting water surface over recessed stone basin',
+        hex: '#2F4852',
+        color: 0x2f4852,
+        roughness: 0.08,
+        metalness: 0.10,
+        opacity: 0.72,
+        transparent: true,
+        emissive: 0x000000,
+        acousticAlpha: Object.freeze([0.01, 0.01, 0.01, 0.01, 0.01, 0.01]),
+        scatter: 0.05,
+        uvScaleM: Object.freeze([2.0, 2.0]),
+        legacy: 'glass',
+    }),
 });
 
 export const MATERIAL_ALIASES = Object.freeze({
@@ -184,6 +200,7 @@ export const MATERIAL_ALIASES = Object.freeze({
     gravel: 'court_gravel',
     earth: 'court_earth',
     plaster: 'plain_plaster',
+    water: 'water_basin',
     // Legacy atlas/catalog material names
     stone: 'limestone_ashlar',
     sandstone: 'limestone_ashlar',
@@ -2123,6 +2140,25 @@ export function tessellateBuildingModel(model, options = {}) {
                 emitArchitecturalTreeCanopy(mb, el.id, roomId, rawBox);
                 continue;
             }
+        }
+
+        // Semantic reflecting water basin: emit cleanly into its own water_basin mesh group
+        // separate from opaque limestone so it never Z-fights with WaterSurface and exports cleanly in GLB.
+        if (el.kind === 'water-basin' && rawBox) {
+            const waterMat = el.material || 'water_basin';
+            mb.beginGroup({
+                elementId: el.id,
+                roomId,
+                role: 'water-basin',
+                material: waterMat,
+                name: el.id,
+            });
+            mb.addBox(waterMat, rawBox.cx, rawBox.yBot, rawBox.cz, rawBox.dx, Math.max(0.02, rawBox.dy), rawBox.dz, {
+                rotationY: rawBox.rotationY,
+                bevel: 0,
+            });
+            mb.endGroup();
+            continue;
         }
 
         const isThinOverlay =

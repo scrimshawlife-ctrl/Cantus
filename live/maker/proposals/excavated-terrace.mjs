@@ -6,6 +6,7 @@ import {
     sunDirection,
     cameraAngles,
     ModelBuilder,
+    addReflectingBasin,
 } from './shared.mjs';
 
 // ============================================================================
@@ -86,6 +87,29 @@ export function buildExcavatedTerrace(ctx, recipe, plate) {
     mb.addBox({ id: 'el-c-floor-entry', roomId: rmEntry, kind: 'slab', material: 'limestone_honed', cx: -1.0, y0: yEntry - 0.4, cz: 13.75, dx: 21.0, dy: 0.4, dz: 3.5, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-ch1', roomId: rmCh1, kind: 'slab', material: 'limestone_honed', cx: 0, y0: yCh1 - 0.4, cz: 9.0, dx: 17.0, dy: 0.4, dz: 6.0, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-sky1', roomId: rmSky1, kind: 'slab', material: 'court_gravel', cx: 0, y0: ySky1 - 0.3, cz: 6.0 - skyCutWidth * 0.5, dx: 18.0, dy: 0.3, dz: skyCutWidth, structuralRole: 'site', acousticRole: 'floor', collision: false });
+
+    // Semantic reflecting water basin in the first transverse sky court: dry under 'auto'/'off', active under 'on'
+    // Offset East (cx: 5.2) completely clear of the center stepping route (x = 0) and East retaining wall (x = 8.5).
+    const waterMode = recipe.rules?.water ?? 'auto';
+    const waterBasinActive = waterMode === 'on';
+    if (waterBasinActive) {
+        const basinDz = round(Math.max(2.1, skyCutWidth - 0.8), 3);
+        addReflectingBasin(mb, {
+            id: 'el-c-sky1-water-basin',
+            roomId: rmSky1,
+            cx: 5.2,
+            cz: round(6.0 - skyCutWidth * 0.5, 3),
+            dx: 4.4,
+            dz: basinDz,
+            yBase: round(ySky1 - 0.12, 3),
+            waterTopY: round(ySky1 + 0.02, 3),
+            curbHeight: 0.06,
+            curbThickness: 0.18,
+            waterMode,
+            provenanceId: 'prov-c-water-basin',
+            reason: `Reflecting water rule (${waterMode}) places a 4.4x${basinDz} m still basin on the East side of the first sky court, clear of the center stepping route.`,
+        });
+    }
     mb.addBox({ id: 'el-c-floor-ch2', roomId: rmCh2, kind: 'slab', material: 'limestone_honed', cx: 0, y0: yCh2 - 0.4, cz: 0.5 * (6 - skyCutWidth - 3.5), dx: 17.0, dy: 0.4, dz: Math.max(2.0, 9.5 - skyCutWidth), structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
     mb.addBox({ id: 'el-c-floor-sky2', roomId: rmSky2, kind: 'slab', material: 'court_gravel', cx: 0, y0: ySky2 - 0.3, cz: -3.5 - skyCutWidth * 0.5, dx: 18.0, dy: 0.3, dz: skyCutWidth, structuralRole: 'site', acousticRole: 'floor', collision: false });
     const finalLandingZ = -3.5 - skyCutWidth;
@@ -287,6 +311,8 @@ export function buildExcavatedTerrace(ctx, recipe, plate) {
         timingSlotZ,
         timingShiftZ,
         plateTerraceShift,
+        waterMode,
+        waterBasinActive,
         description: 'Geological hillside excavation descending from Y=+3.60 m to 0.00 m with real 1.25 m earth overburden, continuous West 1:16 accessible ramp, alternating sheltered chambers and open transverse sky courts, and upward axial return sightline.',
     };
 

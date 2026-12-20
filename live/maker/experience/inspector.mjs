@@ -4,6 +4,7 @@
 import {
     BOOLEAN_RULE_KEYS,
     SCALAR_RULE_KEYS,
+    OPTIONAL_RULE_KEYS,
     SECTION_EDIT_OPS,
     addCuratorOverride,
     removeCuratorOverride,
@@ -281,7 +282,11 @@ export function explainEntity(model, analysis, recipe, selection) {
     const primary = matchedProv[0] || null;
     const ruleKey = primary
         ? parseRuleKeyFromOffSwitch(primary.offSwitch) ||
-          (primary.rule === 'plate' ? 'plateInfluence' : BOOLEAN_RULE_KEYS.includes(primary.rule) ? primary.rule : 'sourceInfluence')
+          (primary.rule === 'plate'
+              ? 'plateInfluence'
+              : BOOLEAN_RULE_KEYS.includes(primary.rule) || OPTIONAL_RULE_KEYS.includes(primary.rule)
+                ? primary.rule
+                : 'sourceInfluence')
         : 'sourceInfluence';
 
     const confidence = formatConfidence(primary?.confidence ?? (analysis?.topology?.confidence ?? 0));
@@ -406,6 +411,9 @@ export function computeRuleDelta(baseModel, offModel, ruleKey) {
     if (Math.abs(volumeDeltaM3) >= 0.5 && parts.length === 0) {
         parts.push(`volume ${volumeDeltaM3 > 0 ? '+' : ''}${volumeDeltaM3.toFixed(1)} m³`);
     }
+    if (elementCountDelta !== 0 && parts.length === 0) {
+        parts.push(`elements ${elementCountDelta > 0 ? '+' : ''}${elementCountDelta}`);
+    }
 
     const summary = changed
         ? `Without ${ruleLabel}: ${parts.join(', ')}.`
@@ -437,6 +445,8 @@ export function compareWithoutRule(analysis, recipe, plate, ruleKey, generatorFn
         offRecipe.rules[ruleKey] = false;
     } else if (SCALAR_RULE_KEYS.includes(ruleKey)) {
         offRecipe.rules[ruleKey] = 0;
+    } else if (ruleKey === 'water') {
+        offRecipe.rules.water = 'off';
     } else {
         throw Error(`Unknown rule key "${ruleKey}".`);
     }
