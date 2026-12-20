@@ -35,6 +35,7 @@ const V2_PROPOSAL_OPTIONS = [
     ['returning-court', 'Returning Court (Proposal A)'],
     ['branching-hall', 'Branching Hall (Proposal B)'],
     ['excavated-terrace', 'Excavated Terrace (Proposal C)'],
+    ['adaptive-grammar', 'Adaptive Grammar (Proposal D)'],
 ];
 const CORE_V2_PROPOSAL_IDS = V2_PROPOSAL_OPTIONS.map(([id]) => id);
 const isCoreV2Proposal = (id) => CORE_V2_PROPOSAL_IDS.includes(id);

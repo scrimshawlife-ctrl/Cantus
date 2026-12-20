@@ -82,7 +82,7 @@ export function renderNewcomerEntryHTML(state) {
     <article class="cx-entry-card cx-entry-library" data-priority="secondary">
       <span class="cx-kicker">03 · Library</span>
       <h2>Explore buildings</h2>
-      <p>Compare Returning Court, Branching Hall, Excavated Terrace, Cymatic Hall, and 12 adapted historical precedents.</p>
+      <p>Compare Returning Court, Branching Hall, Excavated Terrace, Adaptive Grammar, Cymatic Hall, and 12 adapted historical precedents.</p>
       <div class="cx-entry-actions">
         <button type="button" class="cx-btn-secondary" data-cx="explore-buildings">Explore buildings</button>
       </div>

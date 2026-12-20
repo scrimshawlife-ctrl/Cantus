@@ -74,6 +74,11 @@ const PROPOSAL_META = Object.freeze({
         subtitle: 'Stepped earth-cut chambers with transverse sky courts',
         group: 'proposals',
     },
+    'adaptive-grammar': {
+        title: 'Adaptive Grammar',
+        subtitle: 'Topology-first spatial program compiled directly from musical form',
+        group: 'proposals',
+    },
     'cymatic-hall': {
         title: 'Cymatic Hall',
         subtitle: 'Vibrating-plate vaulted column hall',
