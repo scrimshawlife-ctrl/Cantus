@@ -12,17 +12,27 @@ function resolveOptions(studio) {
     return { studio: false, ssgi: false, godrays: false };
 }
 
-function toTintVector(value) {
+function toTintVector(value, fallback = [1, 0.9, 0.72]) {
     if (value?.isVector3) return value.clone();
     if (value?.isColor) return new Vector3(value.r, value.g, value.b);
     if (Array.isArray(value) && value.length >= 3) {
         return new Vector3(
-            Number.isFinite(value[0]) ? value[0] : 1,
-            Number.isFinite(value[1]) ? value[1] : 0.9,
-            Number.isFinite(value[2]) ? value[2] : 0.72,
+            Number.isFinite(value[0]) ? value[0] : fallback[0],
+            Number.isFinite(value[1]) ? value[1] : fallback[1],
+            Number.isFinite(value[2]) ? value[2] : fallback[2],
         );
     }
-    return new Vector3(1, 0.9, 0.72);
+    if (typeof value === 'number' && Number.isFinite(value)) {
+        const n = Math.floor(value);
+        return new Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+    }
+    return new Vector3(fallback[0], fallback[1], fallback[2]);
+}
+
+function toUnitDirection(value, fallback = [0.83, 0.53, 0.176]) {
+    const v = toTintVector(value, fallback);
+    if (v.lengthSq() < 1e-8) return new Vector3(fallback[0], fallback[1], fallback[2]).normalize();
+    return v.normalize();
 }
 
 // Reconstruct geometric normals from depth to keep one architectural pass.
@@ -34,8 +44,12 @@ export function lightPipeline(renderer, scene, camera, studio = false) {
     const geometry = pass(scene, camera);
     const beauty = geometry.getTextureNode();
     const depth = geometry.getTextureNode('depth');
-    const spill = uniform(options.spill ?? 0.42);
+    const spill = uniform(Number.isFinite(options.spill) ? options.spill : 0.42);
     const shaftTint = uniform(toTintVector(options.shaftTint));
+    const causticsActive = Boolean(options.caustics && !options.clayMode && !options.studio);
+    const causticsStrength = uniform(causticsActive ? (Number.isFinite(options.causticsStrength) ? options.causticsStrength : 0.24) : 0);
+    const causticsSunColor = uniform(toTintVector(options.causticsSunColor ?? options.shaftTint, [1, 0.9, 0.72]));
+    const causticsSunDir = uniform(toUnitDirection(options.causticsSunDir));
     let effect, filter, gi, giFilter, rays;
     if (options.studio) {
         effect = ssgi(beauty, depth, null, camera);
@@ -77,6 +91,10 @@ export function lightPipeline(renderer, scene, camera, studio = false) {
     return {
         spill,
         shaftTint,
+        causticsStrength,
+        causticsSunColor,
+        causticsSunDir,
+        caustics: causticsActive,
         ssgi: Boolean(options.ssgi || options.studio),
         godrays: Boolean(options.godrays && options.light && !options.studio),
         render: () => pipeline.render(),
