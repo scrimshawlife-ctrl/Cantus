@@ -563,8 +563,69 @@
 #cs .cs-legend span:nth-child(3) {
     color: var(--teal-hi);
 }
-#cs-flags {
+#cs-triage {
     margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+#cs .cs-badge {
+    display: inline-block;
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 650;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+#cs-triage[aria-pressed='true'] .cs-badge {
+    background: var(--ink);
+    color: var(--teal-hi);
+}
+#cs-triage-panel {
+    margin: 0 0 12px;
+    max-height: 180px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface-elevated);
+}
+#cs-triage-list {
+    display: flex;
+    flex-direction: column;
+}
+#cs .cs-triage-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    padding: 5px 9px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    font-size: 12px;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+#cs .cs-triage-item:last-child {
+    border-bottom: 0;
+}
+#cs .cs-triage-item.is-low span:last-child {
+    color: var(--gold);
+}
+#cs .cs-triage-item[aria-current='true'] {
+    background: var(--teal);
+}
+#cs .cs-triage-empty {
+    margin: 0;
+    padding: 8px 10px;
+    font-size: 12px;
 }
 #cs .cs-settings {
     padding: 14px 16px 20px;
