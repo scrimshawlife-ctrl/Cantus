@@ -14,6 +14,7 @@ export const ARCHITECTURAL_PROPOSAL_IDS = Object.freeze([
     'returning-court',
     'branching-hall',
     'excavated-terrace',
+    'adaptive-grammar',
     'cymatic-hall',
 ]);
 export const PROPOSAL_IDS = Object.freeze([...ARCHITECTURAL_PROPOSAL_IDS, ...PRECEDENT_IDS]);

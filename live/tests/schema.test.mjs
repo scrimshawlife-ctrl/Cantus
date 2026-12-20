@@ -188,6 +188,7 @@ test('Recipe supports all proposals, precedents, rule toggles, curator overrides
     assert.ok(PROPOSAL_IDS.includes('returning-court'));
     assert.ok(PROPOSAL_IDS.includes('branching-hall'));
     assert.ok(PROPOSAL_IDS.includes('excavated-terrace'));
+    assert.ok(PROPOSAL_IDS.includes('adaptive-grammar'));
     assert.ok(PROPOSAL_IDS.includes('cymatic-hall'));
     assert.equal(PRECEDENT_IDS.length, 12);
 

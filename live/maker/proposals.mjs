@@ -4,6 +4,7 @@
 //   - Proposal A: 'returning-court'   (Flagship: 36x30m ambulatory, 24x18m planted court, 6 spatial beats)
 //   - Proposal B: 'branching-hall'    (Counterpoint: twin asymmetric timber frames, bridges, king-post truss hall)
 //   - Proposal C: 'excavated-terrace' (Geological: sloped earth cut, 1:16 ramp, stepped chambers & transverse sky courts)
+//   - Proposal D: 'adaptive-grammar'  (Topology-First: spatial program graph compiler on 3.0 m masonry-and-timber kit)
 //
 // ZERO piece/composer/filename hardcoding: every geometric decision emerges from MusicalAnalysis + Recipe + Plate.
 
@@ -21,6 +22,7 @@ import {
 import { buildReturningCourt } from './proposals/returning-court.mjs';
 import { buildBranchingHall } from './proposals/branching-hall.mjs';
 import { buildExcavatedTerrace } from './proposals/excavated-terrace.mjs';
+import { buildAdaptiveGrammar } from './proposals/adaptive-grammar.mjs';
 import { buildBridgedProposal } from './proposals/precedent-bridge.mjs';
 import { applyAcousticTuningToModel } from './inverse-acoustics.mjs';
 
@@ -28,6 +30,7 @@ export const PROPOSAL_IDS = Object.freeze([
     'returning-court',
     'branching-hall',
     'excavated-terrace',
+    'adaptive-grammar',
     'cymatic-hall',
     ...PRECEDENT_IDS,
 ]);
@@ -56,6 +59,7 @@ export function generateBuildingModel(analysis, recipeInput = null, plate = null
     if (pid === 'returning-court') model = buildReturningCourt(ctx, recipe, plateSampler);
     else if (pid === 'branching-hall') model = buildBranchingHall(ctx, recipe, plateSampler);
     else if (pid === 'excavated-terrace') model = buildExcavatedTerrace(ctx, recipe, plateSampler);
+    else if (pid === 'adaptive-grammar') model = buildAdaptiveGrammar(ctx, recipe, plateSampler);
     else model = buildBridgedProposal(pid, ctx, recipe, plate);
 
     if (recipe.parameters?.acousticTuning) {

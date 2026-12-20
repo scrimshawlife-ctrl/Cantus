@@ -222,10 +222,10 @@ test('schema.mjs & craft.mjs: solid.shape === "mesh" validates, tessellates inde
     }
 });
 
-test('proposals.mjs exposes all 16 unified Create proposals and normalizes legacy "hall" alias', () => {
-    assert.equal(PROPOSAL_IDS.length, 16);
+test('proposals.mjs exposes all 17 unified Create proposals and normalizes legacy "hall" alias', () => {
+    assert.equal(PROPOSAL_IDS.length, 17);
     assert.equal(normalizeProposalId('hall'), 'cymatic-hall');
-    for (const id of UNIFIED_BRIDGED_IDS) {
+    for (const id of ['returning-court', 'branching-hall', 'excavated-terrace', 'adaptive-grammar', ...UNIFIED_BRIDGED_IDS]) {
         assert.ok(PROPOSAL_IDS.includes(id), `PROPOSAL_IDS missing ${id}`);
     }
     const an = getBwv846Analysis();

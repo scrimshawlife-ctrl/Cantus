@@ -102,10 +102,11 @@ test('newcomer entry cards keep Create from sound (file/review/resume) above Try
 });
 
 test('minimal HUD includes source title, room name, revision short-ID, all proposals + 12 precedents, visit modes, Quiet View, and nav actions', () => {
-    assert.equal(PROPOSAL_CATALOG.length, 16); // 3 new + 1 legacy Cymatic Hall + 12 historical precedents
+    assert.equal(PROPOSAL_CATALOG.length, 17); // 4 new + 1 legacy Cymatic Hall + 12 historical precedents
     assert.ok(PROPOSAL_CATALOG.some((p) => p.id === 'returning-court' && p.title === 'Returning Court'));
     assert.ok(PROPOSAL_CATALOG.some((p) => p.id === 'branching-hall' && p.title === 'Branching Hall'));
     assert.ok(PROPOSAL_CATALOG.some((p) => p.id === 'excavated-terrace' && p.title === 'Excavated Terrace'));
+    assert.ok(PROPOSAL_CATALOG.some((p) => p.id === 'adaptive-grammar' && p.title === 'Adaptive Grammar'));
     assert.ok(PROPOSAL_CATALOG.some((p) => p.id === 'cymatic-hall' && p.title === 'Cymatic Hall'));
 
     const state = createExperienceState({
