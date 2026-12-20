@@ -446,9 +446,6 @@ export class Maker {
                     model: cleanV2Model,
                     parentRevisionId: this.v2Revision?.revisionId ?? null,
                 });
-            if (drive && !v2Revision.sourceDrive) {
-                Object.defineProperty(v2Revision, 'sourceDrive', { value: drive });
-            }
             const drawings = buildModelDrawings(v2Model, v2Tess, analysis);
             svg = drawings.blueprintSvg;
             views = [];
@@ -627,12 +624,9 @@ export class Maker {
                 const v2Model = generateBuildingModel(analysis, recipe, this.plate);
                 tess = tessellateBuildingModel(v2Model);
                 rev = createDesignRevision({ analysis, recipe, plate: this.plate, model: v2Model });
-                if (this.drive && !rev.sourceDrive) {
-                    Object.defineProperty(rev, 'sourceDrive', { value: this.drive });
-                }
             }
             this.box.close();
-            this.onEnterWorld(rev, tess, this.label, this.rawAudio);
+            this.onEnterWorld(rev, tess, this.label, this.rawAudio, this.drive);
             return;
         }
         if (key === 'zoom') {

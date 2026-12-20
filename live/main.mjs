@@ -1257,7 +1257,7 @@ function createWorldController() {
         return st;
     }
 
-    function openRevision(rev, preTess = null, title = null, rawAudio = null) {
+    function openRevision(rev, preTess = null, title = null, rawAudio = null, drive = null) {
         stop();
         ensureMounted();
         guideTour = null;
@@ -1266,7 +1266,7 @@ function createWorldController() {
         analysis = rev.analysis || analysis || bwvAnalysis();
         recipe = rev.recipe;
         plate = rev.plate || plate;
-        if (rev.sourceDrive || rev.legacyDrive) currentDrive = rev.sourceDrive || rev.legacyDrive;
+        if (drive || rev.sourceDrive || rev.legacyDrive) currentDrive = drive || rev.sourceDrive || rev.legacyDrive;
         else if (analysis?.source?.kind === 'BWV 846') currentDrive = null;
         sourceTitle = title || analysis?.source?.info || rev.model?.title || recipe.proposalId;
         const model = rev.model || generateBuildingModel(analysis, recipe, plate);
@@ -1351,7 +1351,7 @@ function createWorldController() {
             model: stripModelBuffers(m),
             parentRevisionId: revision?.revisionId ?? null,
         });
-        return openRevision(rev, t, sourceTitle, recording);
+        return openRevision(rev, t, sourceTitle, recording, currentDrive);
     }
 
     function openMigrated(migrated, filename = '') {
@@ -1600,7 +1600,7 @@ function createWorldController() {
 async function init() {
     worldCtrl = createWorldController();
     Maker.hooks = {
-        onEnterWorld: (rev, preTess, label, rawAudio) => worldCtrl.openRevision(rev, preTess, label, rawAudio),
+        onEnterWorld: (rev, preTess, label, rawAudio, drive) => worldCtrl.openRevision(rev, preTess, label, rawAudio, drive),
         onExternalProject: (migrated) => worldCtrl.openMigrated(migrated),
     };
     if (
