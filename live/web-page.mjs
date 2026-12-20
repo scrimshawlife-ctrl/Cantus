@@ -38,178 +38,422 @@ const escape = (text) =>
         (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
     );
 
-export const megabytes = (bytes) => (bytes / 1048576).toFixed(1) + ' MB';
+export const megabytes = (bytes) => (bytes / 1048576).toFixed(1) + '\u00a0MB';
 
 // Package-time only. The offline app and static page share the same declarations.
 const mineralTokens = readFileSync(new URL('./style.css', import.meta.url), 'utf8')
     .match(/--bg:[^}]*?--line:[^;]+;/)[0];
 
-const style = `
+const style = `/* Hallmark · v2.0.0 · genre: atmospheric · theme: brand · redesign: full · nav: edge-aligned · footer: mast · hero: Stage · job: try · signature: exploded isometric register plate */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, dark mineral split hero; moved every section below into distinct monograph compositions (full-bleed showcase, split rows, raised download band, hairline FAQ) */
+/* Hallmark · answered F6 · tabular-nums declared on :root for all figures and checksums */
 * { box-sizing: border-box; }
 :root {
     ${mineralTokens}
+    --gold-hover: #f8e2b8;
+    --paper-wash: #faf7ec14;
+    --paper-line: #faf7ec4d;
     --serif: Georgia, 'Times New Roman', serif;
     --sans: system-ui, 'Segoe UI', sans-serif;
+    --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+    --container: 1312px;
+    --space-xs: 8px;
+    --space-sm: 12px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --space-2xl: 48px;
+    --space-3xl: 64px;
+    --gap-col: 32px;
+    --section-gap-s: 120px;
+    --section-gap: 144px;
+    --section-gap-l: 176px;
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-pill: 9999px;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur-micro: 120ms;
+    --dur-short: 220ms;
     font-variant-numeric: tabular-nums;
     color-scheme: dark;
+    scrollbar-color: var(--paper-line) var(--bg);
 }
-html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+::selection { background: var(--gold); color: var(--ink); }
+html {
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    scroll-padding-top: var(--space-lg);
+}
 body {
+    overflow-x: clip;
     margin: 0;
     background: var(--bg);
     color: var(--paper);
-    font: 16px/24px var(--sans);
+    font: 16px/1.6 var(--sans);
+    caret-color: var(--gold);
     -webkit-font-smoothing: antialiased;
 }
 p, li, dd { text-wrap: pretty; }
-h1, h2, h3 { text-wrap: balance; font-family: var(--serif); font-weight: 400; margin: 0; }
+h1, h2, h3 {
+    text-wrap: balance;
+    font-family: var(--serif);
+    font-weight: 400;
+    margin: 0;
+    overflow-wrap: break-word;
+    min-width: 0;
+}
 a { color: var(--gold); text-underline-offset: 4px; }
 a:focus-visible, .button:focus-visible, summary:focus-visible {
     outline: 2px solid var(--gold);
     outline-offset: 4px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
 }
-code { font: 14px/20px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
+code {
+    font: 14px/20px var(--mono);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
 .skip {
     position: absolute;
-    left: 16px;
+    left: var(--space-md);
     top: -64px;
-    padding: 8px 12px;
+    padding: var(--space-xs) var(--space-sm);
     background: var(--gold);
     color: var(--ink);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     font-weight: 600;
     z-index: 2;
 }
-.skip:focus { top: 16px; }
-.wrap { width: min(1270px, 100% - 48px); margin: 0 auto; }
+.skip:focus { top: var(--space-md); }
+.wrap { width: min(var(--container), 100% - var(--space-2xl)); margin: 0 auto; }
+
 header.top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 24px 0;
+    min-height: 72px;
+    padding: var(--space-md) 0;
+    border-bottom: 1px solid var(--line);
 }
 .brand {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-sm);
     color: var(--paper);
     text-decoration: none;
     font: 18px/28px var(--serif);
-    letter-spacing: 0.22em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
 }
-.brand svg { width: 32px; height: 32px; color: var(--gold); }
-.top nav a { color: var(--paper); font-size: 14px; line-height: 20px; font-weight: 600; text-decoration: none; padding: 8px 12px; border-radius: 9999px; border: 1px solid var(--line); }
-.top nav a:hover { background: #faf7ec14; border-color: #faf7ec4d; }
-.hero { padding: 48px 0 64px; }
-.eyebrow { color: var(--gold); font-size: 12px; line-height: 16px; letter-spacing: 0.16em; text-transform: uppercase; margin: 0 0 16px; }
-.hero h1 {
-    max-width: 680px;
-    font-size: 60px;
-    line-height: 1;
-    letter-spacing: -.045em;
+.brand svg { width: 32px; height: 32px; color: var(--gold); flex-shrink: 0; }
+.top nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--paper);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    padding: var(--space-xs) var(--space-md);
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line);
+    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
 }
-.lede { max-width: 680px; color: var(--muted); font-size: 18px; line-height: 28px; margin: 24px 0 32px; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.top nav a:hover { background: var(--paper-wash); border-color: var(--paper-line); }
+
+.hero-band {
+    border-bottom: 1px solid var(--line);
+}
+.hero.split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+    gap: var(--space-3xl);
+    min-height: calc(100svh - 80px);
+    padding: var(--space-2xl) 0 var(--space-3xl);
+}
+.copy { min-width: 0; }
+.hero h1 {
+    max-width: 14ch;
+    font-size: clamp(52px, 6vw, 84px);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+}
+.lede {
+    max-width: 40ch;
+    color: var(--muted);
+    font-size: 20px;
+    line-height: 1.5;
+    margin: var(--space-lg) 0 var(--space-xl);
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); }
 .button {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: 8px;
+    justify-content: center;
+    gap: var(--space-xs);
+    min-height: 44px;
+    padding: var(--space-sm) var(--space-lg);
+    border-radius: var(--radius-sm);
     background: var(--gold);
     color: var(--ink);
     font-size: 16px;
     line-height: 24px;
     font-weight: 600;
     text-decoration: none;
+    white-space: nowrap;
+    transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
-.button:hover { background: #f8e2b8; transform: translateY(-2px); }
+.button:hover { background: var(--gold-hover); transform: translateY(-2px); }
 .button:active { transform: scale(0.98); }
-.button svg { width: 16px; height: 16px; }
-.quiet { color: var(--paper); font-weight: 600; }
-.shot { margin: 48px 0 0; border: 1px solid var(--line); }
+.button svg { width: 16px; height: 16px; flex-shrink: 0; }
+.quiet {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--paper);
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.quiet:hover { color: var(--gold); }
+
+.plate {
+    margin: 0;
+    padding-left: var(--space-2xl);
+    border-left: 1px solid var(--line);
+    min-width: 0;
+}
+.strata-plate { display: block; width: 100%; height: auto; max-height: 70svh; }
+.plate figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-md);
+    color: var(--teal-hi);
+    font: 14px/20px var(--sans);
+    margin-top: var(--space-md);
+}
+
+.section-showcase { padding: var(--section-gap) 0 0; }
+.section-rows { padding: var(--section-gap-l) 0 var(--section-gap); }
+.section-band {
+    padding: var(--section-gap-s) 0;
+    background: var(--surface-raised);
+    color: var(--paper);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+}
+.section-faq { padding: var(--section-gap) 0 var(--section-gap-s); }
+
+.section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-lg);
+}
+.section-head h2, .split-section h2, .section-band h2 {
+    font-size: clamp(36px, 3.8vw, 52px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    max-width: 22ch;
+}
+.intro {
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1.55;
+    max-width: 58ch;
+    margin: var(--space-md) 0 0;
+}
+
+.shot {
+    margin: var(--space-2xl) 0 0;
+    border: 1px solid var(--line);
+    background: var(--surface-raised);
+}
 .shot img { display: block; width: 100%; height: auto; }
-section { padding: 64px 0; }
-section > .wrap > h2 { font-size: 36px; line-height: 40px; max-width: 680px; }
-.intro { color: var(--muted); max-width: 680px; margin: 16px 0 0; }
-.steps { margin: 40px 0 0; padding: 0; list-style: none; counter-reset: step; }
-.steps li { padding: 26px 0; display:grid; grid-template-columns: 3rem 2fr 3fr; gap: 16px; border-top: 1px solid var(--line); counter-increment: step; }
-.steps li::before { content: counter(step, decimal-leading-zero); color: var(--gold); }
-.steps h3 { font-size: 26px; line-height: 30px; }
-.steps p { margin: 0; color: var(--muted); }
-.tagline { padding: 96px 0; }
-.tagline p { max-width: 900px; margin: 0; font: 48px/1 var(--serif); text-wrap: balance; }
-.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin: 40px 0 0; }
-.card { border: 1px solid var(--line); border-radius: 16px; padding: 32px; background: var(--surface-raised); display: flex; flex-direction: column; gap: 16px; }
-.card h3 { font-size: 24px; line-height: 32px; }
-.card p { margin: 0; color: var(--muted); }
-.card .button { align-self: flex-start; margin-top: 8px; }
-.card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 14px; line-height: 20px; }
+
+.split-section {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: var(--space-2xl) var(--gap-col);
+    align-items: start;
+}
+.steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+}
+.steps li {
+    padding: var(--space-lg) 0;
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-md) var(--gap-col);
+    border-top: 1px solid var(--line);
+    counter-increment: step;
+    align-items: baseline;
+}
+.steps li:last-child { border-bottom: 1px solid var(--line); }
+.steps li::before {
+    content: counter(step, decimal-leading-zero);
+    color: var(--gold);
+    font-size: 14px;
+}
+.steps h3 { font-size: 24px; line-height: 1.25; }
+.steps p { margin: 0; color: var(--muted); max-width: 52ch; }
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap-col);
+    margin: var(--space-2xl) 0 0;
+}
+.card {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: var(--space-xl);
+    background: var(--bg);
+    color: var(--paper);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    min-width: 0;
+}
+.card h3 { font-size: 26px; line-height: 1.25; }
+.card p { margin: 0; color: var(--muted); max-width: 52ch; }
+.card .button { align-self: flex-start; margin-top: var(--space-xs); }
+.card dl {
+    margin: var(--space-xs) 0 0;
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-xs) var(--space-md);
+    font-size: 14px;
+    line-height: 20px;
+}
 .card dt { color: var(--muted); }
-.card dd { margin: 0; }
-.note { color: var(--muted); font-size: 14px; line-height: 20px; margin: 24px 0 0; max-width: 780px; }
-.faq { margin: 40px 0 0; display: grid; gap: 12px; max-width: 780px; }
-.faq details { border: 1px solid var(--line); border-radius: 16px; background: var(--surface-raised); }
-.faq summary { cursor: pointer; padding: 16px 24px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.card dd { margin: 0; min-width: 0; }
+.note {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+    margin: var(--space-lg) 0 0;
+    max-width: 65ch;
+}
+
+.faq { display: flex; flex-direction: column; }
+.faq details { border-top: 1px solid var(--line); }
+.faq details:last-child { border-bottom: 1px solid var(--line); }
+.faq summary {
+    cursor: pointer;
+    padding: var(--space-md) 0;
+    font-size: 18px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: var(--paper);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+}
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: '+'; color: var(--gold); font: 24px/24px var(--serif); }
+.faq summary::after {
+    content: '+';
+    color: var(--gold);
+    font: 24px/24px var(--serif);
+    flex-shrink: 0;
+    transition: transform var(--dur-micro) var(--ease-out);
+}
 .faq details[open] summary::after { transform: rotate(45deg); }
-.faq details p { margin: 0; padding: 0 24px 24px; color: var(--muted); }
-.final { text-align: center; }
-.final h2 { margin: 0 auto; }
-.final .actions { justify-content: center; margin-top: 32px; }
-footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; line-height: 20px; }
-footer p { margin: 0 0 8px; max-width: 780px; }
-.studio { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
-.studio a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); font-weight: 600; }
+.faq details p {
+    margin: 0;
+    padding: 0 0 var(--space-lg);
+    color: var(--muted);
+    max-width: 62ch;
+}
+
+footer {
+    border-top: 1px solid var(--line);
+    padding: var(--space-2xl) 0 var(--space-3xl);
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+footer p { margin: 0 0 var(--space-xs); max-width: 68ch; }
+.studio { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-lg); }
+.studio a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--paper);
+    font-weight: 600;
+    white-space: nowrap;
+}
 .studio a:hover { color: var(--gold); }
-.studio .wordmark { margin-right: auto; font-size: 18px; letter-spacing: .16em; font-weight: 700; color: var(--gold); text-decoration: none; }
+.studio .wordmark {
+    margin-right: auto;
+    font-size: 18px;
+    letter-spacing: 0.16em;
+    font-weight: 700;
+    color: var(--gold);
+    text-decoration: none;
+}
 .studio .wordmark:hover { text-decoration: underline; }
-.studio + p { border-top: 1px solid var(--line); max-width: none; margin-top: 16px; padding-top: 24px; }
-@media (max-width: 480px) {
+.studio + p {
+    border-top: 1px solid var(--line);
+    max-width: none;
+    margin-top: var(--space-md);
+    padding-top: var(--space-lg);
+}
+
+.error-hero {
+    padding: var(--space-3xl) 0 var(--section-gap-s);
+}
+.error-hero h1 {
+    font-size: clamp(40px, 5vw, 68px);
+    line-height: 1.05;
+    max-width: 18ch;
+}
+
+@media (max-width: 960px) {
+    .hero.split {
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 0;
+        gap: var(--space-xl);
+        padding: var(--space-xl) 0;
+    }
+    .plate {
+        padding: var(--space-lg) 0 0;
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        max-width: 560px;
+    }
+    .split-section, .cards { grid-template-columns: minmax(0, 1fr); }
+    .steps li { grid-template-columns: 2.5rem minmax(0, 1fr); }
+    .steps p { grid-column: 2; }
+}
+@media (max-width: 600px) {
+    .wrap { width: min(var(--container), 100% - var(--space-xl)); }
+    .hero h1 { font-size: clamp(36px, 11vw, 56px); }
+    .lede { font-size: 16px; margin: var(--space-md) 0 var(--space-lg); }
+    .button { padding: var(--space-sm) var(--space-md); font-size: 15px; }
+    .card { padding: var(--space-lg); }
+    .card dl { grid-template-columns: minmax(0, 1fr); }
     .studio .wordmark { flex-basis: 100%; }
 }
-@media (max-width: 860px) {
-    .hero h1 { font-size: 36px; line-height: 40px; }
-    .steps, .cards { grid-template-columns: 1fr; }
-    .tagline p { font-size: 30px; line-height: 36px; }
-    section > .wrap > h2 { font-size: 30px; line-height: 36px; }
-    .card { padding: 24px; }
-}
-header.top { border-bottom: 1px solid var(--line); }
-.top nav a,.quiet,.button { display:inline-flex; min-height:44px; align-items:center; }
-.button { padding:14px 20px; border-radius:4px; }
-.hero.split { display:grid; grid-template-columns: 44fr 56fr; align-items:center; padding:clamp(40px,6vw,90px) 0; border-bottom:1px solid var(--line); }
-.split h1 { font-size:clamp(54px,6.5vw,100px); line-height:1.01; }
-.split em { color:var(--gold); }
-.split .lede { max-width:37ch; }
-.split .actions { gap:10px 22px; }
-.split .quiet { font-size:15px; }
-.plate { margin:0; padding-left:5%; border-left:1px solid var(--line); }
-.strata-plate { display:block; width:100%; height:auto; }
-.plate figcaption { display:flex; justify-content:space-between; gap:10px; color:var(--teal-hi); font:12px/18px monospace; text-transform:uppercase; letter-spacing:.09em; margin-top:20px; }
-code,.card dl { font-variant-numeric:tabular-nums; }
-.card, .card dd { min-width:0; }
-@media(max-width:860px) {
-    header.top { padding:12px 0; }
-    .hero.split { grid-template-columns:1fr; gap:24px; padding:32px 0; }
-    .split h1 { font-size:clamp(38px,11.8vw,66px); }
-    .split .lede { margin:16px 0; font-size:16px; line-height:24px; }
-    .split .actions { gap:6px 16px; }
-    .split .button { padding:12px 14px; font-size:15px; }
-    .plate { padding:20px 0 0; border:0; border-top:1px solid var(--line); max-width:520px; }
-    .steps li { grid-template-columns:2rem 1fr; }
-    .steps p { grid-column:2; }
-    .card dl { grid-template-columns:1fr; }
-}
 @media (pointer: coarse) {
-    .top nav a, .button, .quiet, summary { min-height:48px; }
+    .top nav a, .button, .quiet, summary { min-height: 48px; }
 }
-@media(prefers-reduced-motion:reduce) {
-    html { scroll-behavior:auto; }
-    .button:hover,.button:active { transform:none; }
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .button, .top nav a, .faq summary::after { transition: none; }
+    .button:hover, .button:active { transform: none; }
 }
 `;
 
@@ -234,43 +478,29 @@ ${image ? `<meta property="og:image" content="${site}${image}">\n<meta name="twi
 </head>`;
 }
 
-const arrow =
-    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const downArrow =
     '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2v10M4 8l4 4 4-4M3 14h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const faq = [
     [
         'Does Cantus upload my files?',
-        'No. The application blocks every network connection, so scores and recordings are read inside your browser and nothing is sent anywhere. This site sets no cookies of its own and runs no analytics.',
+        'No. The application blocks every network request, reads files locally in your browser, sets no cookies and runs no analytics.',
     ],
     [
-        'Which browsers work?',
-        'Current Firefox, Chrome and Safari on a desktop computer. The walkable library needs WebGL 2. Without it, Create a building still offers a CPU preview and the full project download.',
-    ],
-    [
-        'Safari says it cannot read my file. What now?',
-        'Download the Mac kit and run Open File in Safari.command. It hands one file to Safari over your own computer’s loopback connection, then closes. Dropping a downloaded copy onto the designer also works.',
-    ],
-    [
-        'Which files can it read?',
-        'Printed or scanned scores as PDF, PNG, JPEG, WebP, BMP or AVIF, MusicXML and compressed MXL, and recordings as WAV, FLAC, MP3, M4A or OGG. Keep compressed audio to five minutes or less. Drop several images or PDF pages together to assemble one score.',
+        'Which music files can it read?',
+        'Scanned scores (PDF, PNG, JPEG, WebP, AVIF), symbolic notation (MusicXML, MXL, MIDI, ABC), and audio recordings (WAV, FLAC, MP3, M4A, OGG).',
     ],
     [
         'What can I export?',
-        'A project ZIP with the building as GLB, a blueprint as SVG, plan and section drawings as DXF, and a design file you can open in Cantus again. The desktop app in the Mac kit adds a Blender scene, an OBJ mesh and rendered images.',
+        'A project ZIP with GLB, SVG, DXF and reusable Design.json, plus optional IFC 4.3, 1:100/1:200 3MF/STL study models, laser-cut SVG and WebGPU stills.',
     ],
     [
-        'Can I build the result?',
-        'No. These are idealized studies. Cantus models normalized waves and an approximate room response. It does not predict structural safety or how a real hall will sound.',
+        'Which browsers and systems work?',
+        'Current Chrome, Firefox and Safari on desktop. Native WebGPU runs patch radiosity and path-traced stills; WebGL 2 and CPU fallback run everywhere.',
     ],
     [
-        'Is Cantus open source?',
-        'Yes. Cantus is free to use, change and share under the MIT License. The source code, including the desktop app and these pages, is on GitHub.',
-    ],
-    [
-        'Is there a version for Windows or Linux?',
-        'Use the offline page. It is one HTML file that runs in Firefox or Chrome on any desktop system, with or without a connection. The Mac kit adds launchers that only run on macOS.',
+        'Can I build the result, and is it open source?',
+        'These are idealized acoustic and spatial studies, not structural engineering. Cantus is free and open source under the MIT License on GitHub.',
     ],
 ];
 
@@ -279,13 +509,13 @@ export function landingPage({ version, commit, mac, page }) {
                 <a class="button" href="/download/${file.path}" download="${escape(file.name)}">${downArrow}${label}</a>
                 <dl>
                     <dt>File</dt><dd><code>${escape(file.name)}</code></dd>
-                    <dt>Size</dt><dd>${kind} · ${megabytes(file.bytes)}</dd>
+                    <dt>Size</dt><dd>${kind}, ${megabytes(file.bytes)}</dd>
                     <dt>Checksum</dt><dd><code>${file.sha256}</code></dd>
                 </dl>`;
     return `${head({
-        title: 'Cantus · Turn a score into a hall you can walk through',
+        title: 'Cantus: Turn a score into a hall you can walk through',
         description:
-            'Cantus reads a printed score, MusicXML or a recording and grows an idealized hall you can walk, hear and export. It runs in your browser and never uploads your files.',
+            'Cantus reads a score, MIDI, ABC or audio recording locally and compiles a certified hall you can walk, hear and export offline.',
         path: '/',
         image: '/assets/cathedral.jpg',
     })}
@@ -298,61 +528,69 @@ export function landingPage({ version, commit, mac, page }) {
     </header>
 </div>
 <main id="main">
-    <div class="wrap hero split">
-        <div>
-            <p class="eyebrow">Cantus Live ${escape(version)}</p>
-            <h1>Walk inside<br><em>your music.</em></h1>
-            <p class="lede">Drop a score or recording into Cantus. Its pitches shape a hall you can walk through, listen to and export. Your files stay on this device.</p>
-            <div class="actions">
-                <a class="button" href="/live/#create">Create a hall${arrow}</a>
-                <a class="quiet" href="/live/#example">Try the example</a>
+    <section class="hero-band" aria-label="Introduction">
+        <div class="wrap hero split">
+            <div class="copy">
+                <h1>Walk inside<br>your music.</h1>
+                <p class="lede">Drop a score, MIDI, ABC or recording; walk, hear and export locally.</p>
+                <div class="actions">
+                    <a class="button" href="/live/#create">Create a hall</a>
+                    <a class="quiet" href="/live/#example">Try the example</a>
+                </div>
             </div>
+            <figure class="plate">
+                ${strataPlate}
+                <figcaption><span>Figure 01</span><span>Voices in section</span></figcaption>
+            </figure>
         </div>
-        <figure class="plate">
-            ${strataPlate}
-            <figcaption><span>Fig. 01</span><span>Voices in section</span></figcaption>
-        </figure>
-    </div>
-    <section aria-labelledby="how">
+    </section>
+
+    <section class="section-showcase" aria-labelledby="library">
         <div class="wrap">
-            <h2 id="how">From notes to a building in three steps</h2>
+            <div class="section-head">
+                <h2 id="library">Seventeen halls and eight sound studies</h2>
+                <a class="quiet" href="/live/">Explore buildings</a>
+            </div>
+            <figure class="shot">
+                <img src="assets/cathedral.jpg" width="1440" height="900" decoding="async" alt="A ribbed nave lit by a rose window in the Cathedral of Harmonics study">
+            </figure>
+        </div>
+    </section>
+
+    <section class="section-rows" aria-labelledby="how">
+        <div class="wrap split-section">
+            <div>
+                <h2 id="how">Score to walkable hall</h2>
+                <p class="intro">Every parser, acoustic solver and exporter runs locally inside one offline document.</p>
+            </div>
             <ol class="steps">
-                <li><h3>Bring a score or recording</h3><p>Choose a PDF or image scan, MusicXML, MXL or an audio file. Start with the sample scan in the Mac kit if you have nothing to hand.</p></li>
-                <li><h3>Cantus reads it locally</h3><p>It finds the staves and notes, or measures the pitches in a recording, and shows what it detected so you can correct it.</p></li>
-                <li><h3>Walk, listen and export</h3><p>Explore the hall, run a wave check, then save a project with the model, blueprint and drawings.</p></li>
+                <li><h3>Bring music</h3><p>Open a PDF or image scan, MusicXML, MXL, MIDI, ABC or audio recording.</p></li>
+                <li><h3>Read and shape</h3><p>Local OMR, Spiral Array harmony and Adaptive Grammar compile certified rooms.</p></li>
+                <li><h3>Walk and export</h3><p>Audition binaural acoustics, render WebGPU stills and export GLB, DXF, SVG, IFC 4.3 or 3MF study models.</p></li>
             </ol>
         </div>
     </section>
 
-    <section class="tagline" aria-label="Library">
-        <div class="wrap">
-            <p>Visit twelve surveyed buildings and eight sound studies.</p>
-            <a class="quiet" href="/live/">Explore buildings →</a>
-            <figure class="shot">
-                <img src="/assets/cathedral.jpg" width="1440" height="900" decoding="async" alt="A ribbed nave lit by a rose window in the Cathedral of Harmonics study">
-            </figure>
-        </div>
-    </section>
-    <section id="download" aria-labelledby="take">
+    <section id="download" class="section-band" aria-labelledby="take">
         <div class="wrap">
             <h2 id="take">Take Cantus offline</h2>
-            <p class="intro">Both downloads contain the same Cantus Live you can open above. Once saved, they work without a connection.</p>
+            <p class="intro">Both packages contain the exact Cantus Live application above and work without a network connection.</p>
             <div class="cards">
                 <article class="card">
                     <h3>Cantus for Mac</h3>
-                    <p>Cantus Live, two Safari launchers, the classic desktop app and three sample files to try first. Open Cantus Live.html in Firefox or Chrome. The desktop app also needs Python 3 with Tk and Blender.</p>${download(mac, 'Download for Mac', 'ZIP')}
+                    <p>Offline Cantus Live, Safari loopback launchers, classic desktop app and three sample files.</p>${download(mac, 'Download Mac kit', 'ZIP')}
                 </article>
                 <article class="card">
                     <h3>Cantus Live, offline page</h3>
-                    <p>One HTML file for Windows, Linux or Mac. Save it anywhere and open it in Firefox or Chrome, even without a connection.</p>${download(page, 'Download the page', 'HTML')}
+                    <p>One self-contained HTML file for Windows, Linux or macOS that opens in any desktop browser.</p>${download(page, 'Download HTML', 'HTML')}
                 </article>
             </div>
-            <p class="note">To check a download, compare its checksum with the value above: run <code>shasum -a 256</code> on Mac or Linux, or <code>certutil -hashfile &lt;file&gt; SHA256</code> on Windows. Both values are also in <a href="/download/SHA256SUMS.txt">SHA256SUMS.txt</a>. After extracting the Mac kit, <code>shasum -a 256 -c SHA256SUMS.txt</code> checks every file inside it.</p>
+            <p class="note">Verify either file with <code>shasum -a 256</code> on macOS or Linux, or <code>certutil -hashfile</code> on Windows. Both digests are listed in <a href="/download/SHA256SUMS.txt">SHA256SUMS.txt</a>.</p>
         </div>
     </section>
 
-    <section aria-labelledby="questions">
-        <div class="wrap">
+    <section class="section-faq" aria-labelledby="questions">
+        <div class="wrap split-section">
             <h2 id="questions">Questions</h2>
             <div class="faq">${faq
                 .map(
@@ -363,22 +601,12 @@ export function landingPage({ version, commit, mac, page }) {
             </div>
         </div>
     </section>
-
-    <section class="final" aria-labelledby="start">
-        <div class="wrap">
-            <h2 id="start">Hear what your score would build</h2>
-            <div class="actions">
-                <a class="button" href="/live/">Open Cantus Live${arrow}</a>
-            </div>
-        </div>
-    </section>
 </main>
 <footer>
     <div class="wrap">
         ${studioLinks}
-        <p>Cantus ${escape(version)} · build <code>${escape(commit)}</code> · open source under the <a href="${source}/blob/main/LICENSE">MIT License</a> · <a href="${source}">source code on GitHub</a></p>
-        <p>Privacy: this site serves static files only. The pages set no cookies of their own, run no analytics and cannot send your files anywhere.</p>
-        <p>Cantus Live includes Three.js (MIT License) and PDF.js (Apache License 2.0). Their notices are inside the application.</p>
+        <p>Cantus Live ${escape(version)}, build <code>${escape(commit)}</code>. Open source under the <a href="${source}/blob/main/LICENSE">MIT License</a> on <a href="${source}">GitHub</a>.</p>
+        <p>Static files only: no cookies, no analytics and no file uploads. Includes Three.js (MIT) and PDF.js (Apache 2.0).</p>
     </div>
 </footer>
 </body>
@@ -388,7 +616,7 @@ export function landingPage({ version, commit, mac, page }) {
 
 export function notFoundPage() {
     return `${head({
-        title: 'Page not found · Cantus',
+        title: 'Page not found: Cantus',
         description: 'This address does not exist on the Cantus site.',
         path: null,
     })}
@@ -398,12 +626,11 @@ export function notFoundPage() {
         <a class="brand" href="/">${mark}Cantus</a>
     </header>
 </div>
-<main id="main" class="wrap hero">
-    <p class="eyebrow">Error 404</p>
-    <h1>This page does not exist</h1>
-    <p class="lede">The address may be mistyped, or the file may have moved. Cantus Live and the downloads are one click away.</p>
+<main id="main" class="wrap error-hero">
+    <h1>Page 404: this address does not exist.</h1>
+    <p class="lede">The address may be mistyped, or the file may have moved. Cantus Live and the offline downloads are below.</p>
     <div class="actions">
-        <a class="button" href="/live/">Open Cantus Live${arrow}</a>
+        <a class="button" href="/live/">Open Cantus Live</a>
         <a class="quiet" href="/#download">See the downloads</a>
     </div>
 </main>

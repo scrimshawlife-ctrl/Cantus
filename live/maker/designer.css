@@ -1,3 +1,11 @@
+/* Hallmark · v2.0.0 · genre: atmospheric · theme: brand · scope: app · built: the project · redesign: polish */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: E, creator and experience stylesheets carried raw colour literals, tracked caps and off-scale spacing; lifted every literal into :root tokens and normalized spacing */
+:root {
+    --cm-backdrop: rgba(12, 21, 23, 0.86);
+    --cs-backdrop: rgba(11, 36, 44, 0.87);
+    --cm-error: rgb(255, 185, 166);
+    --cs-legend-blue: rgb(167, 189, 255);
+}
 #cm {
     --em: var(--teal-hi);
     color-scheme: dark;
@@ -22,7 +30,7 @@
     flex-direction: column;
 }
 #cm::backdrop {
-    background: #0c1517dc;
+    background: var(--cm-backdrop);
 }
 #cm [hidden] {
     display: none !important;
@@ -37,7 +45,7 @@
 #cm button,
 #cm select,
 #cm .cm-open {
-    padding: 9px 13px;
+    padding: 8px 12px;
     border: 1px solid var(--line);
     border-radius: 7px;
     background: var(--surface-elevated);
@@ -70,8 +78,16 @@
     border-color: var(--em);
 }
 #cm button:disabled {
+    background: var(--surface-raised);
+    color: var(--muted);
     opacity: 0.55;
-    cursor: wait;
+    cursor: not-allowed;
+}
+#cm h2,
+#cm h3,
+#cs h2,
+#cs h3 {
+    text-wrap: balance;
 }
 #cm h2,
 #cm h3,
@@ -98,18 +114,18 @@
 }
 #cm header {
     position: static;
-    padding: 15px 24px;
+    padding: 16px 24px;
     border-bottom: 1px solid var(--line);
 }
 #cm .cm-mark {
-    letter-spacing: 0.16em;
+    letter-spacing: 0.02em;
     color: var(--gold);
     font:
         600 13px Georgia,
         serif;
     border-right: 1px solid var(--line);
     padding: 4px 20px 4px 0;
-    margin-right: 10px;
+    margin-right: 12px;
 }
 #cm h2 {
     font:
@@ -123,7 +139,7 @@
     flex: 1;
 }
 #cm aside {
-    padding: 0 22px 25px;
+    padding: 0 24px 24px;
     overflow-y: auto;
     min-height: 0;
     border-right: 1px solid var(--line);
@@ -131,22 +147,19 @@
 }
 #cm aside h3 {
     font-size: 15px;
-    margin: 18px 0 11px;
+    margin: 20px 0 12px;
     display: flex;
-    gap: 10px;
+    gap: 12px;
     align-items: center;
     border-top: 1px solid var(--line);
-    padding-top: 17px;
+    padding-top: 16px;
 }
 #cm aside h3:first-child {
     border: 0;
     padding-top: 0;
 }
 #cm aside h3 span {
-    color: var(--gold);
-    font:
-        500 13px ui-monospace,
-        monospace;
+    font-variant-numeric: tabular-nums;
 }
 #cm .cm-open {
     display: block;
@@ -174,20 +187,20 @@
     line-height: 1.5;
 }
 #cm aside p {
-    margin: 8px 0 13px;
+    margin: 8px 0 12px;
 }
 #cm .cm-signal {
     background: var(--surface-elevated);
-    padding: 11px 12px;
+    padding: 12px 12px;
     border-radius: 7px;
     overflow-wrap: anywhere;
 }
 #cm-info {
-    margin-top: 3px;
+    margin-top: 4px;
 }
 #cm .cm-signal button {
-    margin: 7px 0 0;
-    padding: 4px 9px;
+    margin: 8px 0 0;
+    padding: 4px 8px;
     font-size: 12px;
     min-height: 30px;
 }
@@ -215,7 +228,7 @@
 #cm .cm-slide input {
     display: block;
     width: 100%;
-    margin: 5px 0 0;
+    margin: 4px 0 0;
     accent-color: var(--em);
     height: 17px;
     cursor: pointer;
@@ -235,7 +248,7 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 16px 22px 13px;
+    padding: 16px 24px 12px;
     gap: 12px;
 }
 #cm .cm-stage {
@@ -286,7 +299,7 @@
     position: absolute;
     bottom: 11px;
     left: 14px;
-    padding: 5px 9px;
+    padding: 4px 8px;
     background: var(--surface-raised);
     color: var(--muted);
     font-size: 12px;
@@ -295,7 +308,7 @@
 }
 #cm-sub {
     font-size: 11px;
-    letter-spacing: 0.11em;
+    letter-spacing: 0.01em;
     color: var(--gold);
     font-weight: 660;
 }
@@ -303,7 +316,7 @@
     font:
         normal clamp(21px, 2.2vw, 32px) / 1.22 Georgia,
         serif;
-    margin-top: 3px;
+    margin-top: 4px;
 }
 #cm-size {
     font-size: 13px;
@@ -324,18 +337,18 @@
     min-height: 1.5em;
 }
 #cm-status.error {
-    color: #ffb9a6;
+    color: var(--cm-error);
     font-weight: 600;
 }
 #studio .aNav button[data-do='create'] {
     color: var(--ink);
     background: var(--teal-hi);
-    padding: 8px 14px;
+    padding: 8px 16px;
     border-radius: 30px;
 }
 @media (max-width: 1100px) {
     #studio .aNav button[data-do='create'] {
-        padding: 7px 9px;
+        padding: 8px 8px;
     }
     #cm .cm-output small {
         display: none;
@@ -345,7 +358,7 @@
     }
     #cm .cm-output button,
     #cm .cm-nav button {
-        padding: 7px 9px;
+        padding: 8px 8px;
         font-size: 12px;
     }
 }
@@ -357,7 +370,7 @@
         overflow: auto;
     }
     #cm header {
-        padding: 10px 12px;
+        padding: 12px 12px;
         position: sticky;
         top: 0;
         z-index: 2;
@@ -388,7 +401,7 @@
     #cm .cm-nav button,
     #cm .cm-output button {
         font-size: 12px;
-        padding: 6px 8px;
+        padding: 8px 8px;
     }
     #cm .cm-nav,
     #cm .cm-nav > div,
@@ -409,21 +422,21 @@
 }
 @media (max-width: 620px) {
     #studio .aNav {
-        gap: 1px;
+        gap: 4px;
         justify-content: space-between;
         width: 100%;
     }
     #studio .aNav button {
-        padding: 7px 3px;
+        padding: 8px 4px;
         font-size: 12px;
     }
     #studio .aNav button[data-do='create'] {
-        padding: 6px 7px;
+        padding: 8px 8px;
     }
 }
 @media (max-width: 385px) {
     #studio .aNav button {
-        padding: 5px 2px;
+        padding: 4px 4px;
         font-size: 11px;
     }
 }
@@ -458,14 +471,14 @@
     flex-direction: column;
 }
 #cs::backdrop {
-    background: #0b242cdf;
+    background: var(--cs-backdrop);
 }
 #cs button,
 #cs select {
     color: inherit;
     font: inherit;
     min-height: 35px;
-    padding: 6px 10px;
+    padding: 8px 12px;
     border: 1px solid var(--line);
     background: var(--surface-elevated);
     border-radius: 7px;
@@ -489,8 +502,10 @@
     outline-offset: 1px;
 }
 #cs button:disabled {
-    opacity: 0.5;
-    cursor: default;
+    background: var(--surface-raised);
+    color: var(--muted);
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 #cs .cs-head,
 #cs .cs-nav,
@@ -498,10 +513,10 @@
 #cs .cs-inline {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
 }
 #cs .cs-head {
-    padding: 14px 20px;
+    padding: 16px 20px;
     border-bottom: 1px solid var(--line);
 }
 #cs h2 {
@@ -520,10 +535,10 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    padding: 12px 18px;
+    padding: 12px 20px;
 }
 #cs .cs-nav {
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 #cs-minus {
     margin-left: auto;
@@ -552,9 +567,9 @@
     user-select: none;
 }
 #cs .cs-legend {
-    padding-top: 11px;
+    padding-top: 12px;
     font-size: 13px;
-    gap: 15px;
+    gap: 16px;
     color: var(--teal-hi);
 }
 #cs .cs-legend span:nth-child(2) {
@@ -567,12 +582,12 @@
     margin-left: auto;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
 }
 #cs .cs-badge {
     display: inline-block;
     min-width: 20px;
-    padding: 1px 6px;
+    padding: 4px 8px;
     border-radius: 999px;
     background: var(--gold);
     color: var(--ink);
@@ -604,7 +619,7 @@
     gap: 8px;
     width: 100%;
     min-height: 32px;
-    padding: 5px 9px;
+    padding: 4px 8px;
     border: 0;
     border-bottom: 1px solid var(--line);
     border-radius: 0;
@@ -624,23 +639,23 @@
 }
 #cs .cs-triage-empty {
     margin: 0;
-    padding: 8px 10px;
+    padding: 8px 12px;
     font-size: 12px;
 }
 #cs .cs-settings {
-    padding: 14px 16px 20px;
+    padding: 16px 16px 20px;
     border-left: 1px solid var(--line);
     overflow: auto;
     overscroll-behavior: contain;
 }
 #cs .cs-settings p {
-    margin: 0 0 14px;
+    margin: 0 0 16px;
     font-size: 13px;
     color: var(--muted);
 }
 #cs #cs-summary {
     background: var(--surface-elevated);
-    padding: 10px 12px;
+    padding: 12px 12px;
     border-radius: 6px;
     font-weight: 560;
 }
@@ -648,23 +663,23 @@
     padding: 0;
     border: 0;
     border-top: 1px solid var(--line);
-    margin: 0 0 19px;
+    margin: 0 0 20px;
     min-width: 0;
 }
 #cs legend {
     font-size: 16px;
     font-weight: 620;
-    padding-right: 9px;
+    padding-right: 8px;
 }
 #cs label {
     display: block;
     font-size: 13px;
-    margin-top: 9px;
+    margin-top: 8px;
 }
 #cs .cs-settings select {
     display: block;
     width: 100%;
-    margin-top: 5px;
+    margin-top: 4px;
 }
 #cs input {
     accent-color: var(--teal-hi);
@@ -672,7 +687,7 @@
 }
 #cs .cs-inline {
     justify-content: space-between;
-    margin-top: 9px;
+    margin-top: 8px;
 }
 #cs .cs-inline button {
     flex: auto;
@@ -698,7 +713,7 @@
     width: 100%;
 }
 #cs #cs-error {
-    color: #ffb9a6;
+    color: var(--cm-error);
 }
 @media (max-width: 750px) {
     #cs {
@@ -707,7 +722,7 @@
         border-radius: 0;
     }
     #cs .cs-head {
-        padding: 10px;
+        padding: 12px;
     }
     #cs h2 {
         font-size: 17px;
@@ -727,7 +742,7 @@
     #cs button,
     #cs select {
         font-size: 12px;
-        padding: 6px;
+        padding: 8px;
     }
     #cs .cs-settings {
         border-left: 0;
@@ -738,9 +753,9 @@
 
 #cm .cm-signal, #cm-status, #cs-status { overflow-wrap: anywhere; }
 #cm #cm-status { color: var(--teal-hi); }
-#cm #cm-status.error { color: #ffb9a6; }
+#cm #cm-status.error { color: var(--cm-error); }
 #cs .cs-legend { flex-wrap: wrap; }
-#cs .cs-legend span:nth-child(3) { color: #a7bdff; }
+#cs .cs-legend span:nth-child(3) { color: var(--cs-legend-blue); }
 #cs .cs-legend span:nth-child(4) { color: var(--paper); }
 #cm .cm-open { min-height: 46px; padding-block: 12px; }
 #cm .cm-open:hover { color: var(--paper); }
@@ -757,7 +772,7 @@
     #cm header > div { gap: 4px; }
     #cm #cm-title { font-size: 17px; }
     #cm #cm-name { font-size: 17px; }
-    #cm header button { padding-inline: 6px; }
+    #cm header button { padding-inline: 8px; }
     #cm .cm-output { flex-wrap: wrap; }
     #cm .cm-nav > div { flex-wrap: wrap; }
     #cm .cm-caption { padding-inline: 8px; }
