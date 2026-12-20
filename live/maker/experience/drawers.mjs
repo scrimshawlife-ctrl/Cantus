@@ -14,6 +14,11 @@ import {
     SPATIAL_AUDIO_MODES,
     ACOUSTIC_TARGET_PRESETS,
     CUSTOM_T30_BOUNDS,
+    DEFAULT_SOLAR_CLOCK,
+    SOLAR_CLOCK_BOUNDS,
+    formatSolarHour,
+    formatDayOfYear,
+    computeSolarPosition,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -267,8 +272,10 @@ export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state
 
 export function renderViewLightingPanelHTML(state) {
     const v = state.view;
+    const sc = v.solarClock || DEFAULT_SOLAR_CLOCK;
+    const solarPos = computeSolarPosition(sc.latitudeDeg, sc.dayOfYear, sc.solarHour);
     const lightingBtns = LIGHTING_MODES.map(
-        (m) => `<button type="button" class="cx-chip" data-cx="lighting:${m.id}" aria-pressed="${v.lighting === m.id}">${escapeHtml(m.label)}</button>`,
+        (m) => `<button type="button" class="cx-chip" data-cx="lighting:${m.id}" aria-pressed="${v.lighting === m.id && !sc.enabled}">${escapeHtml(m.label)}</button>`,
     ).join('');
     const diagBtns = DIAGNOSTIC_MODES.map(
         (m) => `<button type="button" class="cx-chip" data-cx="diagnostic:${m.id}" aria-pressed="${v.diagnostic === m.id}">${escapeHtml(m.label)}</button>`,
@@ -280,6 +287,30 @@ export function renderViewLightingPanelHTML(state) {
         (e) => `<button type="button" class="cx-chip" data-cx="eye:${e.value}" aria-pressed="${Math.abs(v.eyeHeight - e.value) < 0.05}">${escapeHtml(e.label)}</button>`,
     ).join('');
 
+    const audit = v.daylightAudit;
+    const auditTable = audit
+        ? `<div class="cx-daylight-summary" role="status">
+      <div class="cx-delta-grid">
+        <span>Mean DF ${audit.meanDfPct.toFixed(1)}%</span>
+        <span>${audit.minLux}–${audit.maxLux} lux</span>
+        <span>Uniformity ${audit.uniformityRatio.toFixed(2)}</span>
+      </div>
+      ${
+          Array.isArray(audit.rooms) && audit.rooms.length
+              ? `<table class="cx-daylight-table">
+        <thead><tr><th>Room</th><th>Mean DF%</th><th>Lux (min–max)</th><th>U₀</th></tr></thead>
+        <tbody>${audit.rooms
+            .map(
+                (r) =>
+                    `<tr><td>${escapeHtml(r.roomName)}</td><td>${r.meanDfPct.toFixed(1)}%</td><td>${r.minLux}–${r.maxLux}</td><td>${r.uniformityRatio.toFixed(2)}</td></tr>`,
+            )
+            .join('')}</tbody>
+      </table>`
+              : ''
+      }
+    </div>`
+        : `<p class="cx-panel-note">CIE Standard Overcast Sky at 0.85 m AFF on a 1.0 m grid (10,000 lux exterior design sky).</p>`;
+
     return `<aside class="cx-drawer cx-view-panel" aria-label="Lighting and View">
   <div class="cx-drawer-head">
     <h2>Lighting &amp; View</h2>
@@ -287,8 +318,29 @@ export function renderViewLightingPanelHTML(state) {
   </div>
   <p class="cx-panel-note" data-cx-renderer>Checking the graphics device…</p>
   <fieldset><legend>Lighting</legend><div class="cx-chip-row">${lightingBtns}</div></fieldset>
+  <details class="cx-disclosure cx-solar-clock" ${v.solarClockExpanded ? 'open' : ''}>
+    <summary>Solar Clock (Nishita Sky)</summary>
+    <div class="cx-tech-grid">
+      <label class="cx-check-row"><input type="checkbox" data-cx-solar-toggle="true" ${sc.enabled ? 'checked' : ''} /><span>Use physical Nishita Solar Clock</span></label>
+      <label class="cx-tech-row"><span>Latitude (${sc.latitudeDeg >= 0 ? '+' : ''}${Math.round(sc.latitudeDeg)}°)</span><input type="range" min="${SOLAR_CLOCK_BOUNDS.latitudeMin}" max="${SOLAR_CLOCK_BOUNDS.latitudeMax}" step="1" value="${Math.round(sc.latitudeDeg)}" data-cx-solar="latitudeDeg" aria-label="Solar Clock latitude in degrees" /></label>
+      <label class="cx-tech-row"><span>Day (${Math.round(sc.dayOfYear)} · ${escapeHtml(formatDayOfYear(sc.dayOfYear))})</span><input type="range" min="${SOLAR_CLOCK_BOUNDS.dayMin}" max="${SOLAR_CLOCK_BOUNDS.dayMax}" step="1" value="${Math.round(sc.dayOfYear)}" data-cx-solar="dayOfYear" aria-label="Solar Clock day of year" /></label>
+      <label class="cx-tech-row"><span>Solar Hour (${escapeHtml(formatSolarHour(sc.solarHour))})</span><input type="range" min="${SOLAR_CLOCK_BOUNDS.hourMin}" max="${SOLAR_CLOCK_BOUNDS.hourMax}" step="0.25" value="${sc.solarHour}" data-cx-solar="solarHour" aria-label="Solar Clock hour" /></label>
+      <p class="cx-solar-readout" data-cx-solar-readout>Azimuth ${solarPos.azimuthDeg.toFixed(1)}° · Altitude ${solarPos.altitudeDeg.toFixed(1)}° · Sunrise ${escapeHtml(formatSolarHour(solarPos.sunriseHour))} · Sunset ${escapeHtml(formatSolarHour(solarPos.sunsetHour))}</p>
+      <button type="button" class="cx-btn-ghost" data-cx="solar-clock:reset" ${sc.enabled ? '' : 'disabled'}>Reset to Preset</button>
+    </div>
+  </details>
+  <details class="cx-disclosure cx-daylight-audit" ${v.daylightAuditExpanded ? 'open' : ''}>
+    <summary>Daylight Audit (DF% / lux)</summary>
+    <div class="cx-tech-grid">
+      <div class="cx-chip-row">
+        <button type="button" class="cx-btn-secondary" data-cx="daylight-audit:run">Run Daylight Audit</button>
+        <button type="button" class="cx-chip" data-cx="overlay:${v.overlay === 'daylight' ? 'none' : 'daylight'}" aria-pressed="${v.overlay === 'daylight'}">Floor DF% Overlay</button>
+      </div>
+      ${auditTable}
+    </div>
+  </details>
   <fieldset><legend>Playback overlays</legend>
-    <div class="cx-chip-row">${[['none','Off'],['radiance','Acoustic Radiance'],['clarity','Acoustic Clarity (C80)'],['chladni','Chladni Eigenmode']].map(([id,label]) =>
+    <div class="cx-chip-row">${[['none','Off'],['radiance','Acoustic Radiance'],['clarity','Acoustic Clarity (C80)'],['chladni','Chladni Eigenmode'],['daylight','Daylight DF%']].map(([id,label]) =>
         `<button type="button" class="cx-chip" data-cx="overlay:${id}" aria-pressed="${(v.overlay || 'none') === id}">${label}</button>`).join('')}</div>
     <p class="cx-panel-note">Acoustic Radiance (SPL) and Clarity (C80) are driven by the steady-state Acoustic Radiance Transfer (ART) surface patch solver.</p>
   </fieldset>
@@ -302,6 +354,27 @@ export function renderViewLightingPanelHTML(state) {
     <label class="cx-check-row"><input type="checkbox" data-cx-check="aria-narration" ${v.ariaNarrationMuted ? '' : 'checked'} /><span>Room Narration (ARIA)</span></label>
   </fieldset>
 </aside>`;
+}
+
+export function renderStillCaptureOverlayHTML(stillCapture) {
+    if (!stillCapture || !stillCapture.active) return '';
+    const sample = Math.max(0, Math.round(Number(stillCapture.sample) || 0));
+    const maxSamples = Math.max(1, Math.round(Number(stillCapture.maxSamples) || 128));
+    const pct = Math.round(clamp(sample / maxSamples, 0, 1) * 100);
+    const label =
+        stillCapture.mode === 'path-tracer'
+            ? `Sample ${sample} / ${maxSamples}`
+            : 'Rendering Studio Still…';
+    return `<div class="cx-still-overlay" role="status" aria-live="polite" data-cx-still-overlay="true">
+  <div class="cx-still-meta">
+    <strong data-cx-still-label>${escapeHtml(label)}</strong>
+    <progress class="cx-still-progress" max="${maxSamples}" value="${sample}" data-cx-still-progress aria-label="Studio Still progress">${pct}%</progress>
+  </div>
+  <div class="cx-still-actions">
+    ${stillCapture.canSaveNow ? `<button type="button" class="cx-btn-primary" data-cx="still-save-now">Save Now</button>` : ''}
+    <button type="button" class="cx-btn-ghost" data-cx="still-cancel">Cancel (Esc)</button>
+  </div>
+</div>`;
 }
 
 export function renderAcousticsDrawerHTML(state) {

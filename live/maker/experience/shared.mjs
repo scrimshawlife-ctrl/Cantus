@@ -9,8 +9,23 @@ import {
     OPTIONAL_RULE_KEYS,
 } from '../schema.mjs';
 import { ACOUSTIC_TARGET_PRESETS, CUSTOM_T30_BOUNDS } from '../inverse-acoustics.mjs';
+import {
+    DEFAULT_SOLAR_CLOCK,
+    SOLAR_CLOCK_BOUNDS,
+    formatSolarHour,
+    formatDayOfYear,
+    computeSolarPosition,
+} from '../daylight.mjs';
 
-export { ACOUSTIC_TARGET_PRESETS, CUSTOM_T30_BOUNDS };
+export {
+    ACOUSTIC_TARGET_PRESETS,
+    CUSTOM_T30_BOUNDS,
+    DEFAULT_SOLAR_CLOCK,
+    SOLAR_CLOCK_BOUNDS,
+    formatSolarHour,
+    formatDayOfYear,
+    computeSolarPosition,
+};
 
 export const SPATIAL_AUDIO_MODES = Object.freeze([
     { id: 'stereo', label: 'Stereo' },

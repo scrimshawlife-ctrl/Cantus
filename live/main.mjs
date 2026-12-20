@@ -1096,13 +1096,24 @@ function createWorldController() {
                     const modeLabel = s.spatialMode === 'binaural' ? 'Binaural FOA' : 'Stereo';
                     return s.playing ? s.backend + ' · ' + modeLabel + ' · ' + s.groups + ' acoustic groups · ' + s.portals + ' portals' : '';
                 },
-                onStill: async () => download(await worldView.studioStill(), 'Cantus Studio Still.png'),
+                onStill: async (opts = {}) => {
+                    const blob = await worldView.studioStill({
+                        onProgress: (p) => opts.onProgress?.({ ...p, active: true, canSaveNow: p.mode === 'path-tracer' }),
+                    });
+                    if (blob) download(blob, 'Cantus Studio Still.png');
+                },
+                onStillSaveNow: () => worldView?.saveNowStudioStill(),
+                onStillCancel: () => worldView?.cancelStudioStill(),
+                onDaylightAudit: () => worldView?.computeDaylightAudit() ?? null,
                 onSectionChange: (nextRecipe, edited) => rebuild(nextRecipe, edited),
                 onViewChange: (viewState) => {
                     if (!worldView) return;
                     worldView.setLightingMode(
                         viewState.lighting === 'overcast-sky' ? 'overcast' : 'morning',
                     );
+                    if (viewState.solarClock) {
+                        worldView.setSolarClock(viewState.solarClock);
+                    }
                     worldView.setClayMode(viewState.diagnostic === 'plain-plaster');
                     worldView.setOverlay(viewState.overlay || 'none');
                     worldView.setQuality(viewState.quality || 'default');
@@ -1453,7 +1464,10 @@ function createWorldController() {
 
     function exportCurrentZip(triggerDownload = true, exportOpts = null) {
         if (!revision?.model) throw Error('No walkable building is loaded.');
-        const pkg = buildModelExportPackage(revision, tess, exportOpts || {});
+        const pkg = buildModelExportPackage(revision, tess, {
+            ...(exportOpts || {}),
+            daylightAudit: worldView?.getDaylightAudit() || undefined,
+        });
         if (triggerDownload) {
             download(
                 new Blob([pkg.zipBytes], { type: 'application/zip' }),
