@@ -1,28 +1,53 @@
-// Shared TSL nodes compile to WGSL and GLSL. The fields are illustrative,
-// independent of the calibrated impulse response and structural calculations.
-import { Vector3 } from 'three';
-import { uniform, vec3, uv, normalWorld, positionWorld, positionView, materialNormal, faceDirection } from 'three/tsl';
+// @ts-check
+// Shared TSL nodes compile to WGSL and GLSL. Acoustic SPL ('radiance') and
+// Clarity ('clarity', C80) overlays are driven by the steady-state Acoustic
+// Radiance Transfer (ART) patch solver baked onto per-element uv1 charts.
+import * as T from 'three';
+import { uniform, vec3, uv, texture, positionView, materialNormal, faceDirection } from 'three/tsl';
+import { bakeArtFieldData } from './art-solver.mjs';
+
+function makeArtTexture(data, size) {
+    const tex = new T.DataTexture(data, size, size, T.RGBAFormat);
+    tex.channel = 1;
+    tex.colorSpace = T.LinearSRGBColorSpace;
+    tex.magFilter = T.LinearFilter;
+    tex.minFilter = T.LinearFilter;
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    return tex;
+}
 
 export function createSurfaceFields() {
-    const source = uniform(new Vector3());
+    const source = uniform(new T.Vector3());
     const radiance = uniform(0);
+    const clarity = uniform(0);
     const relief = uniform(0);
     const level = uniform(0);
     const phase = uniform(0);
     const order = uniform(2);
 
-    // Direct incident energy + first floor image. Finite emitter radius
-    // regularizes 1/r², and the cosine term projects flux onto the wall.
-    function incident(origin) {
-        const ray = origin.sub(positionWorld);
-        const d2 = ray.dot(ray).add(0.25);
-        return ray.dot(normalWorld).max(0).div(d2.sqrt()).div(d2);
-    }
-    const image = source.mul(vec3(1, -1, 1));
-    const flux = incident(source).add(incident(image).mul(0.55)).mul(level.pow(2).mul(240).add(8));
-    const heat = flux.div(flux.add(1));
-    const emission = vec3(0.04, 0.48, 0.56).mix(vec3(1.6, 0.42, 0.06), heat)
-        .mul(heat.sqrt()).mul(radiance);
+    // ART steady-state radiance atlas on uv1: R = normalized SPL, G = normalized C80 clarity
+    let artTexture = makeArtTexture(new Uint8Array([0, 128, 0, 255]), 1);
+    /** @type {any} */
+    const artNode = texture(artTexture, uv(1));
+    /** @type {any} */
+    let currentArt = null;
+
+    const pulse = level.mul(0.55).add(0.45);
+    const artSpl = artNode.r;
+    const artClarity = artNode.g;
+
+    const splEmission = vec3(0.04, 0.44, 0.56)
+        .mix(vec3(1.55, 0.44, 0.08), artSpl)
+        .mul(artSpl.sqrt().mul(0.85).add(0.15))
+        .mul(pulse)
+        .mul(radiance);
+
+    const lowClarity = vec3(0.18, 0.20, 0.68).mix(vec3(0.06, 0.56, 0.52), artClarity.mul(2).clamp(0, 1));
+    const clarityColor = lowClarity.mix(vec3(1.25, 0.90, 0.16), artClarity.mul(2).sub(1).clamp(0, 1));
+    const clarityEmission = clarityColor.mul(pulse).mul(clarity);
+
+    const fieldEmission = splEmission.add(clarityEmission);
 
     // Antisymmetric square-plate mode in local stone coordinates. Vary
     // integer mode by pitch, displacement by the playback envelope and phase.
@@ -41,14 +66,48 @@ export function createSurfaceFields() {
 
     return {
         bind(material, key) {
-            if (['foliage', 'court_earth', 'glazing_clear'].includes(key)) return;
+            if (['foliage', 'court_earth', 'glazing_clear', 'water_basin'].includes(key)) return;
             const stone = key.startsWith('limestone') || key === 'plain_plaster';
-            material.emissiveNode = stone ? emission.add(vec3(0.6, 0.39, 0.16).mul(ridge)) : emission;
+            material.emissiveNode = stone ? fieldEmission.add(vec3(0.6, 0.39, 0.16).mul(ridge)) : fieldEmission;
             if (stone) material.normalNode = normal;
         },
-        source(position) { source.value.fromArray(position ?? [0, 1.5, 0]); },
+        source(position) {
+            source.value.fromArray(position ?? [0, 1.5, 0]);
+        },
+        setArtField(artResult, charts = [], atlasSize = 512) {
+            currentArt = artResult || null;
+            if (!artResult || !Array.isArray(charts) || charts.length === 0) return null;
+            const baked = bakeArtFieldData(artResult, charts, atlasSize);
+            const nextTex = makeArtTexture(baked.data, baked.atlasSize);
+            const prevTex = artTexture;
+            artTexture = nextTex;
+            artNode.value = nextTex;
+            if (prevTex && prevTex !== nextTex) prevTex.dispose();
+            return {
+                atlasSize: baked.atlasSize,
+                chartCount: baked.chartCount,
+                patchCount: artResult.patchCount,
+                meanSplDb: artResult.meanSplDb,
+                meanC80Db: artResult.meanC80Db,
+                energyConserved: artResult.energyConserved,
+            };
+        },
+        artSummary() {
+            if (!currentArt) return null;
+            return {
+                patchCount: currentArt.patchCount,
+                bounces: currentArt.bounces,
+                minSplDb: currentArt.minSplDb,
+                maxSplDb: currentArt.maxSplDb,
+                meanSplDb: currentArt.meanSplDb,
+                meanC80Db: currentArt.meanC80Db,
+                energyConserved: currentArt.energyConserved,
+                formFactorMaxRowSum: currentArt.formFactorMaxRowSum,
+            };
+        },
         overlay(mode) {
             radiance.value = Number(mode === 'radiance');
+            clarity.value = Number(mode === 'clarity');
             relief.value = Number(mode === 'chladni');
         },
         playback(seconds, rms, hz) {
@@ -58,6 +117,10 @@ export function createSurfaceFields() {
         },
         playbackLevel() {
             return level.value;
+        },
+        dispose() {
+            artTexture?.dispose();
+            currentArt = null;
         },
     };
 }

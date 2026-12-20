@@ -1,3 +1,4 @@
+// @ts-check
 import { renderDemonstration } from '../audio.mjs';
 import { createClapTransientBuffer, createTestImpulseBuffer, liveCellLosses, locateAcousticCell } from './acoustics.mjs';
 import { createGroupedFDN, workletSource } from './grouped-fdn.mjs';
@@ -16,13 +17,19 @@ export function roomNetwork(model) {
     if (origin >= cellIndices.length) cellIndices[cellIndices.length - 1] = origin;
     const source = cellIndices.indexOf(origin);
     const cells = cellIndices.map(i => all[i]);
-    const groups = cellIndices.map(i => losses[i]);
+    const cellCenter = (cell) => {
+        const b = cell?.boundsXZ || [0, 0, 0, 0];
+        const y0 = Number.isFinite(cell?.floorY) ? cell.floorY : 0;
+        const y1 = Number.isFinite(cell?.ceilingY) ? cell.ceilingY : y0 + 3.2;
+        return [0.5 * (b[0] + b[1]), 0.5 * (y0 + y1), 0.5 * (b[2] + b[3])];
+    };
+    const groups = cellIndices.map((i, idx) => ({ ...losses[i], center: cellCenter(cells[idx]) }));
     if (all.length > 16) {
         // Keep the source. Omitted cells share a diffuse return driven only
         // by the local response, with no invented portal to a retained room.
         const extra = losses.filter((_, i) => !cellIndices.includes(i));
         const mean = key => extra.reduce((sum, g) => sum + g[key] / extra.length, 0);
-        groups.push({ scale: mean('scale'), rt: mean('rt'), damping: mean('damping') });
+        groups.push({ scale: mean('scale'), rt: mean('rt'), damping: mean('damping'), center: [0, 1.6, 0] });
     }
     const ids = new Map(cells.map((cell, i) => [cell.id, i]));
     const closed = new Set((model.openings || []).filter(o => o.sealed).map(o => o.id));
@@ -40,7 +47,7 @@ export function roomNetwork(model) {
     return { groups, source, edges, cellIndices };
 }
 
-export function listenerPose(model, config, pose, response, options = {}) {
+export function listenerPose(model, config, pose = null, response = null, options = {}) {
     const s = response?.source?.position ?? model?.acoustics?.sourceDefault ?? [0, 1.5, 0];
     const l = response?.listener?.position ?? model?.acoustics?.listenerDefault ?? [0, 1.6, 4];
     const pos = ['x', 'y', 'z'].map((key, i) => clip(finite(pose?.[key] ?? pose?.[i], l[i]), -10000, 10000));
@@ -66,12 +73,36 @@ export function listenerPose(model, config, pose, response, options = {}) {
     // Use the geometric solver's reflected and diffuse energy as a local
     // excitation in distant rooms. It never feeds back into the measured gain.
     const local = listener === config.source ? 0 : clip(10 ** (finite(response?.wetLevelDb, -120) / 20), 0, 0.65);
+    const binaural = Boolean(options.binaural);
+    const earlyTaps = [];
+    if (binaural && Array.isArray(response?.events)) {
+        const directDelay = finite(response?.events?.[0]?.delaySec, 0);
+        const sorted = response.events.slice(0, 16);
+        for (const ev of sorted) {
+            if (!Array.isArray(ev?.gains) || ev.gains.length < 6) continue;
+            const gLo = 0.5 * (finite(ev.gains[0]) + finite(ev.gains[1]));
+            const gHi = 0.5 * (finite(ev.gains[4]) + finite(ev.gains[5]));
+            const rms = Math.sqrt(ev.gains.reduce((acc, v) => acc + finite(v) * finite(v), 0) / ev.gains.length);
+            if (!(rms > 1e-5)) continue;
+            earlyTaps.push({
+                delaySec: clip(finite(ev.delaySec) - directDelay, 0, 0.25),
+                dir: Array.isArray(ev.arrivalDir) && ev.arrivalDir.length >= 3 ? ev.arrivalDir : [0, 0, -1],
+                gain: clip(rms * 0.85, 0, 1.0),
+                hfRatio: clip(gHi / Math.max(1e-5, gLo), 0.14, 1.0),
+            });
+        }
+    }
     return {
         listener, cellId: loc?.cell?.id ?? null, local,
         transfers: config.edges.map(e => e.id && sealed.has(e.id) ? 0 : e.transfer),
         direction, occluded, cutoff: 580 + 16100 * shade * shade,
         direct: (0.25 + 0.53 * shade) / Math.sqrt(1 + distance / 12),
         dry: !!options.dry,
+        binaural,
+        yaw,
+        pitch,
+        listenerPos: pos,
+        ...(binaural ? { earlyTaps } : {}),
     };
 }
 
@@ -192,7 +223,7 @@ function audition(ctx, config, pose, worklet, buffer, offset, ended, durationSec
             else param.setTargetAtTime(value, now, 0.024);
         }
         smooth(lowpass.frequency, Math.min(ctx.sampleRate * 0.45, state.cutoff));
-        smooth(direct.gain, state.direct);
+        smooth(direct.gain, state.binaural ? 0 : state.direct);
         smooth(roomMix.gain, state.dry ? 0 : 1);
         smooth(dryMix.gain, state.dry ? 1 : 0);
         smooth(pan.positionX, state.direction[0]);
@@ -392,6 +423,7 @@ export function createListener(ctx) {
                 playing: !!graph, timeSec: graph?.time() ?? timeSec, durationSec: buffer?.duration ?? 0,
                 backend, groups: config.groups.length, portals: config.edges.length,
                 cellId: pose.cellId, occluded: pose.occluded,
+                spatialMode: pose.binaural ? 'binaural' : 'stereo',
                 ...(graph?.levels() ?? { rms: 0, hz: 0, matchGain: 1 }),
             };
         },

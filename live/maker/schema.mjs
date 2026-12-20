@@ -400,6 +400,30 @@ export function validateRecipe(recipe) {
                 );
             }
         }
+        if (p.acousticTuning !== undefined) {
+            const at = p.acousticTuning;
+            if (!isPlainObject(at)) {
+                addErr('INVALID_ACOUSTIC_TUNING', 'recipe.parameters.acousticTuning', 'acousticTuning must be a plain object.');
+            } else {
+                const bounds = [
+                    ['timberSlatOpenFraction', 0.10, 0.65],
+                    ['acousticScreenOpenFraction', 0.15, 0.75],
+                    ['courtGravelRatio', 0.00, 1.00],
+                    ['lanternHeightDelta', -0.15, 0.15],
+                ];
+                for (const [key, lo, hi] of bounds) {
+                    if (at[key] !== undefined) {
+                        if (typeof at[key] !== 'number' || !Number.isFinite(at[key]) || at[key] < lo - 1e-6 || at[key] > hi + 1e-6) {
+                            addErr(
+                                'INVALID_ACOUSTIC_TUNING_PARAM',
+                                `recipe.parameters.acousticTuning.${key}`,
+                                `Acoustic tuning parameter "${key}" must be in [${lo}, ${hi}].`,
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (!Array.isArray(recipe.curatorOverrides)) {

@@ -8,6 +8,14 @@ import {
     SCALAR_RULE_KEYS,
     OPTIONAL_RULE_KEYS,
 } from '../schema.mjs';
+import { ACOUSTIC_TARGET_PRESETS, CUSTOM_T30_BOUNDS } from '../inverse-acoustics.mjs';
+
+export { ACOUSTIC_TARGET_PRESETS, CUSTOM_T30_BOUNDS };
+
+export const SPATIAL_AUDIO_MODES = Object.freeze([
+    { id: 'stereo', label: 'Stereo' },
+    { id: 'binaural', label: 'Headphones (Binaural)' },
+]);
 
 // ============================================================================
 // CONSTANTS & CATALOGS
