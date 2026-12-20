@@ -3,7 +3,15 @@
 
 import { MATERIAL_PALETTE, resolveMaterialKey } from '../craft.mjs';
 import { SCHEMA_V2, CANONICAL_UNITS } from '../schema.mjs';
-import { fmt, hexToLinearRGBA, pad4, ensureTessellation } from './shared.mjs';
+import {
+    fmt,
+    hexToLinearRGBA,
+    pad4,
+    ensureTessellation,
+    getMaterialAcousticSummary,
+    summarizeProvenance,
+    summarizeRoomAcoustics,
+} from './shared.mjs';
 
 const GLB_MAGIC = 0x46546c67; // 'glTF'
 const GLB_VERSION = 2;
@@ -103,6 +111,24 @@ export function buildModelGLB(model, tess = null, options = {}) {
     const globalHigh = [-Infinity, -Infinity, -Infinity];
     let totalTriangles = 0;
 
+    // Semantic metadata computed once per export (default-on, zero binary layout changes)
+    const roomAcoustics = options.roomAcoustics || summarizeRoomAcoustics(model, options);
+    const provenanceSummary = summarizeProvenance(model);
+    /** @type {Record<string, { material: string, acousticAlpha: number[], scatter: number }>} */
+    const materialAcousticsMap = {};
+    /** @type {Map<string, { elementIds: Set<string>, roomIds: Set<string> }>} */
+    const groupsByMat = new Map();
+    for (const g of t.meshGroups || []) {
+        if (!g?.material) continue;
+        let rec = groupsByMat.get(g.material);
+        if (!rec) {
+            rec = { elementIds: new Set(), roomIds: new Set() };
+            groupsByMat.set(g.material, rec);
+        }
+        if (g.elementId) rec.elementIds.add(g.elementId);
+        if (g.roomId) rec.roomIds.add(g.roomId);
+    }
+
     const appendBytes = (typedArray, target) => {
         const raw = new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
         const alignedOffset = pad4(binByteOffset);
@@ -190,6 +216,8 @@ export function buildModelGLB(model, tess = null, options = {}) {
 
         const canonicalKey = resolveMaterialKey(matName);
         const matDef = MATERIAL_PALETTE[matName] || MATERIAL_PALETTE[canonicalKey] || MATERIAL_PALETTE.limestone_ashlar;
+        const matAc = getMaterialAcousticSummary(matName);
+        materialAcousticsMap[matName] = matAc;
         const isTransparent = Boolean(matDef.transparent) || (matDef.opacity ?? 1) < 0.999;
 
         const matIndex = materials.length;
@@ -205,9 +233,31 @@ export function buildModelGLB(model, tess = null, options = {}) {
                 cantusMaterial: matName,
                 hex: matDef.hex,
                 label: matDef.label,
+                acousticAlpha: matAc.acousticAlpha,
+                scatter: matAc.scatter,
             },
         };
         materials.push(gltfMat);
+
+        const groupRec = groupsByMat.get(matName);
+        const elementIds = groupRec ? Array.from(groupRec.elementIds) : [];
+        const roomIds = groupRec ? Array.from(groupRec.roomIds) : [];
+        const elSet = new Set(elementIds);
+        const nodeProvenance = provenanceSummary
+            .filter((p) => p.elementIds.some((id) => elSet.has(id)))
+            .map((p) => ({ id: p.id, rule: p.rule, offSwitch: p.offSwitch, parameter: p.parameter, confidence: p.confidence }));
+        /** @type {Record<string, { t30Sec: number | null, c80Db: number | null, dfPct: number | null }>} */
+        const nodeRoomAcoustics = {};
+        for (const rid of roomIds) {
+            if (roomAcoustics[rid]) {
+                nodeRoomAcoustics[rid] = {
+                    t30Sec: roomAcoustics[rid].t30Sec,
+                    c80Db: roomAcoustics[rid].c80Db,
+                    dfPct: roomAcoustics[rid].dfPct,
+                };
+            }
+        }
+        const primaryRoomAc = roomIds.length ? nodeRoomAcoustics[roomIds[0]] || null : null;
 
         const meshIndex = meshes.length;
         meshes.push({
@@ -235,6 +285,15 @@ export function buildModelGLB(model, tess = null, options = {}) {
             extras: {
                 material: matName,
                 triangleCount: triCount,
+                ...(elementIds.length === 1 ? { elementId: elementIds[0] } : {}),
+                elementIds,
+                ...(roomIds.length === 1 ? { roomId: roomIds[0] } : {}),
+                roomIds,
+                acousticAlpha: matAc.acousticAlpha,
+                scatter: matAc.scatter,
+                provenance: nodeProvenance,
+                ...(primaryRoomAc ? { t30Sec: primaryRoomAc.t30Sec, c80Db: primaryRoomAc.c80Db, dfPct: primaryRoomAc.dfPct } : {}),
+                roomAcoustics: nodeRoomAcoustics,
             },
         });
     }
@@ -262,6 +321,18 @@ export function buildModelGLB(model, tess = null, options = {}) {
         ],
     };
 
+    const cantusMeta = {
+        schema: model.schema || SCHEMA_V2,
+        revisionId: options.revisionId || model.revisionId || null,
+        proposal: model.proposalId || null,
+        proposalId: model.proposalId || null,
+        title: model.title || null,
+        units: model.units || CANONICAL_UNITS,
+        provenance: provenanceSummary,
+        rooms: roomAcoustics,
+        materials: materialAcousticsMap,
+    };
+
     const extras = {
         schema: model.schema || SCHEMA_V2,
         revisionId: options.revisionId || model.revisionId || null,
@@ -270,6 +341,7 @@ export function buildModelGLB(model, tess = null, options = {}) {
         units: model.units || CANONICAL_UNITS,
         bounds,
         triangleCount: totalTriangles,
+        cantus: cantusMeta,
     };
 
     const gltf = {

@@ -14,3 +14,5 @@
 export { buildModelGLB, parseGLBBounds } from './exchange/glb.mjs';
 export { buildModelDrawings, buildSharePlateSVG } from './exchange/svg.mjs';
 export { buildModelExportPackage } from './exchange/zip.mjs';
+export { buildModelIFC, inspectIFC, deterministicIfcGuid } from './exchange/ifc.mjs';
+export { buildStudyModel, parseBinarySTL, computeSignedVolume } from './exchange/study-model.mjs';

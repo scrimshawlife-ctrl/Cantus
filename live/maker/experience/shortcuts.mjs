@@ -67,6 +67,12 @@ export function createExperienceState(initial = {}) {
             eyeHeight: 1.6,
             levelVerticals: true,
             reducedMotion: Boolean(initial.reducedMotion ?? false),
+            ariaNarrationMuted: Boolean(initial.ariaNarrationMuted ?? false),
+        },
+        exportOpts: {
+            includeIfc: Boolean(initial.exportOpts?.includeIfc ?? false),
+            includeStudyModel: Boolean(initial.exportOpts?.includeStudyModel ?? false),
+            studyModelScale: initial.exportOpts?.studyModelScale === 200 ? 200 : 100,
         },
         acoustics: {
             dryWet: 'room',
@@ -311,6 +317,13 @@ export function reduceExperienceState(state, action, context = {}) {
             if (!DIAGNOSTIC_MODES.some((m) => m.id === nextView.diagnostic)) nextView.diagnostic = state.view.diagnostic;
             if (!QUALITY_PRESETS.some((q) => q.id === nextView.quality)) nextView.quality = state.view.quality;
             return { ...state, view: nextView };
+        }
+        case 'SET_EXPORT_OPTS': {
+            const nextOpts = { ...state.exportOpts, ...action.patch };
+            nextOpts.includeIfc = Boolean(nextOpts.includeIfc);
+            nextOpts.includeStudyModel = Boolean(nextOpts.includeStudyModel);
+            nextOpts.studyModelScale = nextOpts.studyModelScale === 200 ? 200 : 100;
+            return { ...state, exportOpts: nextOpts };
         }
         case 'SET_PLAYBACK': {
             const patch = { ...action.patch };

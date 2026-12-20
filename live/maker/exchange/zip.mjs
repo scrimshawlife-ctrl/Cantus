@@ -6,6 +6,8 @@ import { SCHEMA_V2, createDesignRevision, defaultRecipe } from '../schema.mjs';
 import { ensureTessellation } from './shared.mjs';
 import { buildModelGLB } from './glb.mjs';
 import { buildModelDrawings, buildSharePlateSVG } from './svg.mjs';
+import { buildModelIFC } from './ifc.mjs';
+import { buildStudyModel } from './study-model.mjs';
 
 // ============================================================================
 // 4. COMPLETE PROJECT ZIP PACKAGE
@@ -86,7 +88,11 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
         2,
     );
 
-    const readmeTxt = [
+    const includeIfc = Boolean(options.includeIfc);
+    const includeStudyModel = Boolean(options.includeStudyModel);
+    const studyModelScale = options.studyModelScale === 200 ? 200 : 100;
+
+    const readmeLines = [
         `CANTUS ARCHITECTURAL PROJECT PACKAGE (${SCHEMA_V2})`,
         `Title: ${rawModel.title || recipe.proposalId}`,
         `Proposal: ${recipe.proposalId}`,
@@ -103,12 +109,27 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
         '  Columns.csv            - Structural support schedule in metres',
         '  Share-Plate.svg        - Privacy-safe standalone architectural share plate',
         '  Provenance.json        - Rule-to-element musical provenance audit trail',
+    ];
+    if (includeIfc) {
+        readmeLines.push('  Building.ifc           - OpenBIM IFC 4.3 (IFC4X3_ADD2) STEP model with Cantus property sets');
+    }
+    if (includeStudyModel) {
+        readmeLines.push(
+            `  Study-Model-1-${studyModelScale}.3mf         - Watertight sectional 3MF (body + lift-off roof lid)`,
+            `  Study-Model-1-${studyModelScale}-Body.stl    - Binary STL body and baseplate (mm, 1:${studyModelScale})`,
+            `  Study-Model-1-${studyModelScale}-Roof-Lid.stl - Binary STL lift-off roof lid (mm, 1:${studyModelScale})`,
+            `  Study-Model-1-${studyModelScale}-Laser.svg   - 600x300 mm laser-cut sheet (red cut / blue score)`,
+        );
+    }
+    readmeLines.push(
         '',
         'DISCLAIMER:',
         '  Conceptual architectural study only. Unsuitable for construction or structural engineering.',
         '',
-    ].join('\r\n');
+    );
+    const readmeTxt = readmeLines.join('\r\n');
 
+    /** @type {Record<string, Uint8Array>} */
     const files = {
         'Design.json': strToU8(JSON.stringify(canonicalRevision, null, 2)),
         'Building.glb': glbBytes,
@@ -122,6 +143,23 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
         'Provenance.json': strToU8(provenanceJson),
         'README.txt': strToU8(readmeTxt),
     };
+
+    let studyModelStats = null;
+    if (includeIfc) {
+        const ifcText = buildModelIFC(rawModel, t, {
+            revisionId: canonicalRevision.revisionId,
+            daylightSummary: options.daylightSummary,
+        });
+        files['Building.ifc'] = strToU8(ifcText);
+    }
+    if (includeStudyModel) {
+        const sm = buildStudyModel(rawModel, t, { scale: studyModelScale });
+        files[`Study-Model-1-${studyModelScale}.3mf`] = sm.threeMfBytes;
+        files[`Study-Model-1-${studyModelScale}-Body.stl`] = sm.bodyStl;
+        files[`Study-Model-1-${studyModelScale}-Roof-Lid.stl`] = sm.roofLidStl;
+        files[`Study-Model-1-${studyModelScale}-Laser.svg`] = strToU8(sm.laserSvg);
+        studyModelStats = sm.stats;
+    }
 
     if (options.platePng instanceof Uint8Array) {
         files['Plate.png'] = options.platePng;
@@ -137,6 +175,7 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
         files,
         revision: canonicalRevision,
         drawingsMeta: drawings.meta,
+        studyModelStats,
         manifest: Object.entries(files).map(([name, bytes]) => ({
             name,
             bytes: bytes.byteLength,

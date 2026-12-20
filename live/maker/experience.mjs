@@ -62,6 +62,7 @@ import {
     renderAcousticsDrawerHTML,
     renderSectionEditorHTML,
 } from './experience/drawers.mjs';
+import { formatRoomNarration, createAriaNarrator } from './experience/aria-narrator.mjs';
 
 export {
     EXPERIENCE_MODES,
@@ -111,6 +112,8 @@ export {
     renderViewLightingPanelHTML,
     renderAcousticsDrawerHTML,
     renderSectionEditorHTML,
+    formatRoomNarration,
+    createAriaNarrator,
 };
 
 // ============================================================================
@@ -134,6 +137,10 @@ export class ExperienceShell {
             typeof window.matchMedia === 'function' &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         this.state = createExperienceState({ reducedMotion });
+        this.narrator = createAriaNarrator({ muted: this.state.view.ariaNarrationMuted });
+        if (typeof document !== 'undefined' && document.body) {
+            this.narrator.attach(document.body);
+        }
         this._boundClick = (e) => this._onClick(e);
         this._boundChange = (e) => this._onChange(e);
         this._boundInput = (e) => {
@@ -167,6 +174,7 @@ export class ExperienceShell {
         if (typeof window !== 'undefined') {
             window.removeEventListener('keydown', this._boundKeyDown);
         }
+        this.narrator?.destroy();
     }
 
     sync({ model, ghostModel, analysis, recipe, plate, sourceTitle, revisionId, provenance, project, hasPreviousRevision, previousRevisionId }) {
@@ -207,6 +215,26 @@ export class ExperienceShell {
     dispatch(action) {
         const old = this.state;
         this.state = reduceExperienceState(old, action, { model: this.model });
+        if (
+            this.narrator &&
+            this.model &&
+            (action.type === 'SET_POSE' ||
+                action.type === 'MOVE_POSE' ||
+                action.type === 'UNDO_MOVE' ||
+                action.type === 'RETURN_TO_ENTRANCE' ||
+                action.type === 'SYNC_PROJECT')
+        ) {
+            if (action.type === 'SYNC_PROJECT' && old.revisionId !== this.state.revisionId) {
+                this.narrator.reset();
+            }
+            this.narrator.update({
+                model: this.model,
+                roomId: this.state.currentRoomId,
+                metrics: this.state.acoustics?.metrics,
+                daylight: this.model.daylight,
+                lighting: this.state.view?.lighting,
+            });
+        }
         if (!this.container) return this.state;
         // A moving listener must not tear down a slider, a focused button or a
         // scrolled drawer. Only the plan, room and numerical fields change.
@@ -417,7 +445,7 @@ export class ExperienceShell {
 
         if (cmd === 'create') this.callbacks.onOpenMaker?.();
         else if (cmd === 'save-project') {
-            try { this.callbacks.onSaveProject?.(); }
+            try { this.callbacks.onSaveProject?.(this.state.exportOpts); }
             catch (error) { this.dispatch({type:'REPORT_SAFE_ERROR', error}); }
         } else if (cmd === 'studio-still') {
             btn.disabled = true;
@@ -574,6 +602,17 @@ export class ExperienceShell {
         } else if (t.dataset?.cxCheck === 'reduced-motion') {
             this.dispatch({ type: 'SET_VIEW', patch: { reducedMotion: t.checked } });
             this.callbacks.onViewChange?.(this.state.view);
+        } else if (t.dataset?.cxCheck === 'aria-narration') {
+            const muted = !t.checked;
+            this.narrator?.setMuted(muted);
+            this.dispatch({ type: 'SET_VIEW', patch: { ariaNarrationMuted: muted } });
+        } else if (t.dataset?.cxExport) {
+            const key = t.dataset.cxExport;
+            const patch =
+                key === 'studyModelScale'
+                    ? { studyModelScale: Number(t.value) === 200 ? 200 : 100 }
+                    : { [key]: Boolean(t.checked) };
+            this.dispatch({ type: 'SET_EXPORT_OPTS', patch });
         } else if (t.hasAttribute('data-cx-section')) {
             const sec = this.analysis.sections.find(s => s.id === t.value);
             if (sec) {
