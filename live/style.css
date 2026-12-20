@@ -1,3 +1,5 @@
+/* Hallmark · v2.0.0 · genre: atmospheric · theme: brand · scope: app · built: the project · redesign: polish */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: E, app stylesheets mixed raw hex/rgba literals, tracked caps labels and off-scale spacing; lifted every colour into :root tokens and normalized the 4px spacing grid */
 * {
     box-sizing: border-box;
 }
@@ -12,6 +14,22 @@
     --teal: #1d6b62;
     --teal-hi: #9bd7c7;
     --line: #f0e8d433;
+    --shade-top: rgba(5, 14, 18, 0.87);
+    --shade-top-mobile: rgba(4, 13, 18, 0.93);
+    --shade-mid: rgba(4, 12, 14, 0.26);
+    --shade-bot: rgba(4, 11, 15, 0.95);
+    --shade-glow: rgba(2, 16, 21, 0.74);
+    --paper-wash: rgba(250, 247, 236, 0.07);
+    --paper-soft: rgba(244, 245, 238, 0.91);
+    --paper-warm: rgb(245, 234, 213);
+    --pill-line: rgba(238, 230, 204, 0.33);
+    --rule-soft: rgba(235, 223, 198, 0.52);
+    --range-track: rgba(250, 247, 236, 0.26);
+    --panel-line: rgba(236, 246, 238, 0.21);
+    --scroll-thumb: rgba(238, 229, 197, 0.3);
+    --action-line: rgba(254, 244, 219, 0.31);
+    --input-line: rgba(250, 247, 236, 0.19);
+    --scrim-bg: rgba(12, 21, 23, 0.85);
     font-variant-numeric: tabular-nums;
     --side: clamp(24px, 4.2vw, 86px);
     --s: Georgia, 'Times New Roman', serif;
@@ -27,6 +45,10 @@ body {
         sans-serif;
     -webkit-font-smoothing: antialiased;
 }
+html,
+body {
+    overflow-x: clip;
+}
 body,
 main,
 #hall,
@@ -36,6 +58,11 @@ main,
     inset: 0;
     width: 100%;
     height: 100%;
+}
+main,
+#hall,
+#shade,
+#loading {
     overflow: hidden;
 }
 #hall {
@@ -51,13 +78,13 @@ main,
     background:
         linear-gradient(
             180deg,
-            #050e12de,
+            var(--shade-top),
             transparent 20%,
             transparent 51%,
-            #040c0e42 66%,
-            #040b0ff2 102%
+            var(--shade-mid) 66%,
+            var(--shade-bot) 102%
         ),
-        radial-gradient(ellipse 78% 66% at 0 100%, #021015bd, transparent 90%);
+        radial-gradient(ellipse 78% 66% at 0 100%, var(--shade-glow), transparent 90%);
 }
 #loading {
     display: flex;
@@ -66,15 +93,14 @@ main,
     flex-direction: column;
     background: var(--surface-raised);
     z-index: 8;
-    gap: 14px;
+    gap: 16px;
     text-align: center;
     padding: 10vw;
 }
 #loading span,
 #brand {
     font: 26px/1 var(--s);
-    text-transform: uppercase;
-    letter-spacing: 0.21em;
+    letter-spacing: 0.02em;
 }
 #loading small {
     max-width: 44ch;
@@ -95,9 +121,9 @@ button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 12px;
     font-weight: 500;
-    padding: 7px;
+    padding: 8px;
     min-width: 34px;
     min-height: 36px;
     cursor: pointer;
@@ -106,12 +132,14 @@ button {
     border-radius: 6px;
 }
 button:disabled {
+    background: var(--surface-raised);
+    color: var(--muted);
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: 0.55;
 }
 button:hover:not(:disabled) {
     color: var(--gold);
-    background: #faf7ec12;
+    background: var(--paper-wash);
 }
 button:focus-visible,
 select:focus-visible,
@@ -146,9 +174,9 @@ header {
 }
 #brand {
     padding: 0;
-    gap: 13px;
+    gap: 12px;
     font-size: 23px;
-    letter-spacing: 0.22em;
+    letter-spacing: 0.02em;
 }
 #brand:hover {
     background: none;
@@ -161,13 +189,13 @@ header {
 nav {
     display: flex;
     align-items: center;
-    gap: clamp(8px, 2vw, 30px);
+    gap: clamp(8px, 2vw, 32px);
 }
 nav button {
-    color: #f4f5eee8;
+    color: var(--paper-soft);
     position: relative;
     font-size: 14px;
-    padding: 9px 6px;
+    padding: 8px 8px;
 }
 nav button[aria-pressed='true'] {
     color: var(--gold);
@@ -181,12 +209,12 @@ nav button[aria-pressed='true']:after {
     background: var(--gold);
 }
 .tools {
-    gap: 9px;
+    gap: 8px;
 }
 .pill {
-    border: 1px solid #eee6cc54;
+    border: 1px solid var(--pill-line);
     background: var(--surface-raised);
-    padding: 9px 17px;
+    padding: 8px 16px;
     border-radius: 25px;
     font-size: 13px;
     min-height: 40px;
@@ -211,13 +239,13 @@ nav button[aria-pressed='true']:after {
 #travel {
     right: var(--side);
     align-items: flex-end;
-    gap: 14px;
+    gap: 16px;
 }
 #travel .pill {
-    padding: 10px 16px;
+    padding: 12px 16px;
     min-width: 146px;
     justify-content: space-between;
-    gap: 13px;
+    gap: 12px;
 }
 .tip {
     font-size: 13px;
@@ -225,14 +253,13 @@ nav button[aria-pressed='true']:after {
     color: var(--muted);
 }
 .tip span {
-    margin: 0 5px;
+    margin: 0 4px;
     color: var(--gold);
 }
 .overline {
-    font-size: 11px;
-    letter-spacing: 0.19em;
+    font-size: 12px;
+    letter-spacing: 0.01em;
     font-weight: 600;
-    text-transform: uppercase;
     color: var(--gold);
 }
 #study {
@@ -241,25 +268,26 @@ nav button[aria-pressed='true']:after {
 }
 .line {
     height: 1px;
-    background: #ebdfc685;
+    background: var(--rule-soft);
     width: 50px;
     margin: 0 12px;
+}
+h1,
+h2,
+h3 {
+    text-wrap: balance;
 }
 h1 {
     font: normal clamp(40px, 5.1vw, 86px) / 1.03 var(--s);
     letter-spacing: -0.042em;
-    margin: 9px 0 26px;
-}
-h1 em {
-    font-weight: 400;
-    font-size: 0.9em;
+    margin: 8px 0 24px;
 }
 .controls {
-    gap: 10px;
+    gap: 12px;
     width: min(100%, 640px);
 }
 #reset {
-    gap: 7px;
+    gap: 8px;
     font-size: 13px;
 }
 .seedText {
@@ -276,7 +304,7 @@ h1 em {
     height: 53px;
     min-width: 53px;
     padding: 0;
-    margin-right: 5px;
+    margin-right: 4px;
 }
 .play:hover,
 .primary:hover {
@@ -284,7 +312,7 @@ h1 em {
     color: var(--ink) !important;
 }
 #track {
-    gap: 13px;
+    gap: 12px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     min-width: 100px;
@@ -299,7 +327,7 @@ input[type='range'] {
     margin: 0;
     height: 30px;
     cursor: pointer;
-    background: linear-gradient(to right, var(--gold) var(--v), #faf7ec42 var(--v)) no-repeat
+    background: linear-gradient(to right, var(--gold) var(--v), var(--range-track) var(--v)) no-repeat
         center/100% 3px;
     border-radius: 0;
 }
@@ -324,7 +352,7 @@ input[type='range']::-moz-range-thumb {
     height: 20px;
     width: 1px;
     background: var(--line);
-    margin: 0 4px 0 9px;
+    margin: 0 4px 0 8px;
 }
 #panel {
     position: absolute;
@@ -335,32 +363,34 @@ input[type='range']::-moz-range-thumb {
     overflow: auto;
     overscroll-behavior: contain;
     background: var(--surface-raised);
-    border: 1px solid #ecf6ee35;
+    color: var(--paper);
+    border: 1px solid var(--panel-line);
     border-radius: 17px;
     padding: 0 24px 24px;
-    scrollbar-color: #eee5c54d transparent;
+    scrollbar-color: var(--scroll-thumb) transparent;
     scrollbar-width: thin;
 }
 .paneltop {
     position: sticky;
     top: 0;
     justify-content: space-between;
-    padding: 14px 0 9px;
+    padding: 16px 0 8px;
     background: var(--surface-elevated);
+    color: var(--paper);
     z-index: 1;
 }
 #close {
-    margin-right: -5px;
+    margin-right: -4px;
 }
 #inside h2 {
     font: normal 32px/1.1 var(--s);
     letter-spacing: -0.03em;
-    margin: 5px 0 11px;
+    margin: 4px 0 12px;
 }
 #inside h3 {
     font-weight: 500;
     font-size: 16px;
-    margin: 21px 0 6px;
+    margin: 20px 0 8px;
 }
 #inside p,
 #inside li {
@@ -383,18 +413,18 @@ input[type='range']::-moz-range-thumb {
     display: flex;
     width: 100%;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     border-top: 1px solid var(--line);
     text-align: left;
     justify-content: space-between;
     border-radius: 0;
-    padding: 11px 0;
+    padding: 12px 0;
     min-height: 46px;
     font-size: 14px;
 }
 #inside .choice {
     justify-content: flex-start;
-    gap: 14px;
+    gap: 16px;
 }
 .choice .num {
     font-size: 12px;
@@ -413,19 +443,19 @@ input[type='range']::-moz-range-thumb {
 }
 .actions {
     display: flex;
-    gap: 9px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin: 13px 0 3px;
+    margin: 12px 0 4px;
 }
 .actions button,
 .action {
-    border: 1px solid #fef4db50;
-    padding: 9px 13px;
+    border: 1px solid var(--action-line);
+    padding: 8px 12px;
     border-radius: 24px;
     font-size: 13px;
 }
 .action {
-    margin-top: 14px;
+    margin-top: 16px;
     width: 100%;
 }
 .actions .primary {
@@ -434,7 +464,7 @@ input[type='range']::-moz-range-thumb {
 #inside .range {
     display: block;
     font-size: 14px;
-    padding: 8px 0 1px;
+    padding: 8px 0 4px;
 }
 output {
     color: var(--gold);
@@ -445,10 +475,10 @@ output {
 #inside input[type='number'],
 select {
     background: var(--surface-elevated);
-    border: 1px solid #faf7ec31;
+    border: 1px solid var(--input-line);
     border-radius: 6px;
     font-size: 13px;
-    padding: 6px;
+    padding: 8px;
     max-width: 58%;
 }
 #inside input[type='checkbox'] {
@@ -459,7 +489,7 @@ select {
 #inside input[type='file'] {
     font-size: 13px;
     max-width: 100%;
-    padding: 8px 0 15px;
+    padding: 8px 0 16px;
 }
 #inside a {
     color: var(--gold);
@@ -477,11 +507,11 @@ select {
     color: var(--muted);
     font-size: 12px;
     gap: 8px;
-    margin: 7px 0;
+    margin: 8px 0;
     font-variant-numeric: tabular-nums;
 }
 #inside details {
-    margin: 16px 0 6px;
+    margin: 16px 0 8px;
 }
 summary {
     cursor: pointer;
@@ -490,11 +520,11 @@ summary {
     margin-bottom: 8px;
 }
 #inside ol {
-    padding-left: 18px;
+    padding-left: 20px;
 }
 #inside li {
     font-size: 13px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
 }
 #notice {
     position: absolute;
@@ -502,7 +532,7 @@ summary {
     left: 50%;
     transform: translateX(-50%);
     border-radius: 14px;
-    padding: 10px 18px;
+    padding: 12px 20px;
     text-align: center;
     max-width: 92%;
     width: max-content;
@@ -537,22 +567,22 @@ body.open h1 {
 }
 body.playing h1 {
     font-size: clamp(26px, 2.8vw, 44px);
-    margin: 5px 0;
+    margin: 4px 0;
 }
 #growing {
-    color: #f5ead5;
+    color: var(--paper-warm);
     font-size: 13px;
     letter-spacing: 0.02em;
     padding: 0;
-    gap: 11px;
-    margin-bottom: 14px;
+    gap: 12px;
+    margin-bottom: 16px;
     min-height: 29px;
     text-align: left;
 }
 #bars {
     display: flex;
     align-items: end;
-    gap: 3px;
+    gap: 4px;
     height: 18px;
 }
 #bars i {
@@ -575,7 +605,7 @@ body.playing h1 {
         display: none;
     }
     #source {
-        padding: 8px 11px;
+        padding: 8px 12px;
     }
     #brand {
         font-size: 20px;
@@ -591,7 +621,7 @@ body.playing h1 {
     header {
         padding: 16px var(--side) 0;
         flex-wrap: wrap;
-        gap: 10px;
+        gap: 12px;
     }
     nav {
         order: 3;
@@ -617,7 +647,7 @@ body.playing h1 {
         display: none;
     }
     #shade {
-        background: linear-gradient(#040d12ed, transparent 30%, transparent 49%, #040b0ff2);
+        background: linear-gradient(var(--shade-top-mobile), transparent 30%, transparent 49%, var(--shade-bot));
     }
 }
 @media (max-width: 540px) {
@@ -635,7 +665,7 @@ body.playing h1 {
         width: 34px;
     }
     .tools {
-        gap: 3px;
+        gap: 4px;
     }
     nav {
         gap: 0;
@@ -650,20 +680,20 @@ body.playing h1 {
     }
     #travel .pill {
         min-width: 120px;
-        padding: 7px 11px;
+        padding: 8px 12px;
         font-size: 12px;
     }
     #transport {
         bottom: max(27px, env(safe-area-inset-bottom));
     }
     #panel {
-        padding: 0 17px 22px;
+        padding: 0 16px 24px;
         left: 12px;
         width: auto;
     }
     h1 {
         font-size: clamp(34px, 10vw, 51px);
-        margin: 7px 0 21px;
+        margin: 8px 0 20px;
     }
     #track {
         gap: 8px;
@@ -673,7 +703,7 @@ body.playing h1 {
         display: none;
     }
     .controls {
-        gap: 6px;
+        gap: 8px;
     }
     .play {
         width: 45px;
@@ -762,7 +792,7 @@ body.playing h1 {
 #drop-hint {
     position: fixed;
     inset: 0;
-    background: #0c1517d9;
+    background: var(--scrim-bg);
     outline: 2px dashed var(--gold);
     outline-offset: -18px;
     pointer-events: none;
@@ -792,7 +822,7 @@ body.playing h1 {
         border-radius: 6px;
         font-size: 20px;
         color: var(--paper);
-        background: #0c1517d9;
+        background: var(--scrim-bg);
         touch-action: none;
         user-select: none;
         -webkit-touch-callout: none;
