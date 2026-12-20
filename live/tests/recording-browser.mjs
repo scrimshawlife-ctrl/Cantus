@@ -87,7 +87,8 @@ try {
                         btnText: btn?.textContent ?? null,
                         btnDisabled: btn?.disabled ?? null,
                         banner: document.querySelector('.cx-banner')?.textContent ?? null,
-                        world: window.cantus?.world?.getMetrics?.() ?? null,
+                        world: window.__cantusQA?.getMetrics?.() ?? null,
+                        listener: window.__cantusQA?.getListenerStats?.() ?? null,
                     };
                 }).catch((e) => ({ evalError: e.message }));
                 console.error('recording-browser timeout diag:', JSON.stringify({ name, diag, errors }));

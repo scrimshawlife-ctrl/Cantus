@@ -242,3 +242,35 @@ test('createGpuBakeSession chunks both direct and indirect bounce passes to avoi
         mesh.material.dispose();
     }
 });
+
+test('WorldView detects paravirtual and fallback WebGPU adapters without disabling hardware GPUs', () => {
+    const view = createWorldView(null, { quality: 'default', useTextures: false });
+    try {
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { device: { adapterInfo: { vendor: 'apple', description: 'Apple Paravirtual device' } } },
+            }),
+            true,
+        );
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { adapter: { isFallbackAdapter: true, info: {} } },
+            }),
+            true,
+        );
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { device: { adapterInfo: { vendor: 'apple', architecture: 'metal-3', device: 'Apple M3 Pro' } } },
+            }),
+            false,
+        );
+        assert.equal(
+            view._detectConstrainedWebGPU({
+                backend: { device: { adapterInfo: { vendor: 'nvidia', description: 'NVIDIA GeForce RTX 4080' } } },
+            }),
+            false,
+        );
+    } finally {
+        view.dispose();
+    }
+});

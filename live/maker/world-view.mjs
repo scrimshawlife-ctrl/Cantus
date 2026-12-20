@@ -326,6 +326,10 @@ export class WorldView {
             renderTriangles: 0,
             frameCount: 0,
         };
+        this._constrainedWebGPU = false;
+        this._enhancedWebGPU = false;
+        this._modelFrameCount = 0;
+        this._drawMs = 0;
 
         // Interactive input state
         this._keysDown = new Set();
@@ -383,6 +387,10 @@ export class WorldView {
             if (!native && !usableContext(renderer.getContext())) throw Error('WebGL 2 shader precision unavailable');
             this.renderer = renderer;
             this.rendererKind = native ? 'webgpu' : 'webgl2';
+            this._constrainedWebGPU = native ? this._detectConstrainedWebGPU(renderer) : false;
+            this._enhancedWebGPU = false;
+            this._modelFrameCount = 0;
+            this._drawMs = 0;
             const fail = (info) => queueMicrotask(() => this._failRenderer(renderer, info.message));
             renderer.onDeviceLost = fail;
             renderer.onError = fail;
@@ -425,6 +433,37 @@ export class WorldView {
         }
     }
 
+    _detectConstrainedWebGPU(renderer) {
+        const adapter = renderer?.backend?.adapter;
+        const info = renderer?.backend?.device?.adapterInfo || adapter?.info || {};
+        if (info.isFallbackAdapter || adapter?.isFallbackAdapter) return true;
+        const label = [info.vendor, info.architecture, info.device, info.description]
+            .filter(Boolean)
+            .join(' ');
+        const constrainedRe = /paravirtual|swiftshader|llvmpipe|software|basic render|warp/i;
+        if (constrainedRe.test(label)) return true;
+        // Browsers often redact adapterInfo.device/description for privacy even on
+        // paravirtualized VM GPUs (e.g. macOS Apple Paravirtual device). Probe
+        // WEBGL_debug_renderer_info once on a 1x1 canvas when device/description are empty.
+        if (!info.device && !info.description && typeof document !== 'undefined') {
+            try {
+                const probe = document.createElement('canvas');
+                probe.width = 1;
+                probe.height = 1;
+                const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+                if (gl) {
+                    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+                    const glRenderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
+                    gl.getExtension('WEBGL_lose_context')?.loseContext();
+                    if (constrainedRe.test(glRenderer)) return true;
+                }
+            } catch {
+                // Ignore probe failure and keep default hardware heuristics.
+            }
+        }
+        return false;
+    }
+
     _releaseRenderer() {
         this._pipeline?.dispose();
         this._pipeline = null;
@@ -432,6 +471,8 @@ export class WorldView {
         if (this._hybrid) this._hybrid.gpu = null;
         this._daylight?.dispose();
         this._daylight = null;
+        this._constrainedWebGPU = false;
+        this._enhancedWebGPU = false;
         this.scene.background = this.scene.environment = null;
         this.renderer?.dispose();
         this.renderer = null;
@@ -460,6 +501,19 @@ export class WorldView {
         renderer.info.reset();
         const dust = this.sunVolume.children[1];
         if (dust) dust.position.y = this.reducedMotion ? 0 : 0.055 * Math.sin(now / 1900);
+        if (
+            this.rendererKind === 'webgpu' &&
+            !this._constrainedWebGPU &&
+            !this._enhancedWebGPU &&
+            this._rafId !== null &&
+            this._modelFrameCount >= 4 &&
+            this._drawMs < 50
+        ) {
+            this._enhancedWebGPU = true;
+            this._pipeline?.dispose();
+            this._pipeline = null;
+            this._syncWaterBackend();
+        }
         this._tickGpuBake();
         if (this._pipeline?.spill) {
             const level = this._fields.playbackLevel?.() ?? 0;
@@ -467,9 +521,10 @@ export class WorldView {
         }
         if (this.rendererKind === 'webgpu' && this.quality !== 'low') {
             const preset = QUALITY_PRESETS[this.quality];
+            const enhanced = this._enhancedWebGPU && !this._constrainedWebGPU;
             this._pipeline ??= lightPipeline(renderer, this.scene, this.camera, {
-                ssgi: Boolean(preset.ssgi),
-                godrays: Boolean(preset.godrays) && this.lightingMode === 'morning' && !this._appleCPU,
+                ssgi: enhanced && Boolean(preset.ssgi),
+                godrays: enhanced && Boolean(preset.godrays) && this.lightingMode === 'morning' && !this._appleCPU,
                 light: this.sunLight,
                 quality: this.quality,
                 shaftTint: this._hybrid.palette?.shaft || [1, 0.9, 0.72],
@@ -611,6 +666,7 @@ export class WorldView {
         this._buildingTriangles = Math.round(totalTriangles);
         this._metrics.triangles = this._buildingTriangles;
         this._metrics.drawCalls = this._buildingMeshes.length;
+        this._modelFrameCount = 0;
 
         this._rebuildHybridLight();
 
@@ -697,7 +753,7 @@ export class WorldView {
             palette: this._hybrid.palette,
             sun: this._sunInfo.direction,
             sunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
-            webgpu: this.rendererKind === 'webgpu',
+            webgpu: this.rendererKind === 'webgpu' && this._enhancedWebGPU && !this._constrainedWebGPU,
             quality: this.quality,
         });
         this.waterGroup.add(this._hybrid.water.group);
@@ -706,7 +762,14 @@ export class WorldView {
     _syncWaterBackend() {
         if (!this.model) return;
         this._rebuildWater();
-        if (this.rendererKind === 'webgpu' && this.renderer && !this._hybrid.gpu && this._buildingMeshes.length) {
+        if (
+            this.rendererKind === 'webgpu' &&
+            this._enhancedWebGPU &&
+            !this._constrainedWebGPU &&
+            this.renderer &&
+            !this._hybrid.gpu &&
+            this._buildingMeshes.length
+        ) {
             const atlasSize = QUALITY_PRESETS[this.quality]?.lightmapSize ?? 512;
             this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
                 bounds: this.shadowBounds || this.bounds,
@@ -767,7 +830,7 @@ export class WorldView {
             const [r, g, b] = this._hybrid.palette.shaft;
             this._pipeline.shaftTint.value.set(r, g, b);
         }
-        if (this.rendererKind === 'webgpu' && this.renderer) {
+        if (this.rendererKind === 'webgpu' && this._enhancedWebGPU && !this._constrainedWebGPU && this.renderer) {
             this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
                 bounds: this.shadowBounds || this.bounds,
                 quality: this.quality,
@@ -780,9 +843,9 @@ export class WorldView {
         const gpu = this._hybrid.gpu;
         if (!gpu || gpu.done || gpu.failed) return;
         // Let initial frames and audio startup settle before progressive GPU baking;
-        // on heavy frames (e.g. paravirtualized GPUs), bake at most every other frame.
-        if (this._metrics.frameCount < 3) return;
-        if (this._metrics.frameMs > 35 && this._metrics.frameCount % 2 === 1) return;
+        // on heavy frames, bake at most every other frame.
+        if (this._modelFrameCount < 6) return;
+        if (this._drawMs > 35 && this._metrics.frameCount % 2 === 1) return;
         gpu.tick();
         if (gpu.done && gpu.mapper?.texture) {
             gpu.mapper.texture.channel = 1;
@@ -1386,9 +1449,13 @@ export class WorldView {
             this._metrics.triangles = this._buildingTriangles;
             this._metrics.renderTriangles = this._buildingTriangles;
         }
+        const nowAfter = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const drawElapsed = Math.max(0.01, nowAfter - t0);
+        this._drawMs = this._modelFrameCount <= 1 ? drawElapsed : this._drawMs * 0.75 + drawElapsed * 0.25;
+        this._modelFrameCount++;
         const elapsed = this._lastFrame && this._rafId !== null ? t0 - this._lastFrame : 0;
         this._lastFrame = t0;
-        const dt = elapsed || Math.max(0.01, (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+        const dt = elapsed || drawElapsed;
         this._metrics.frameMs = this._metrics.frameCount === 0 ? dt : this._metrics.frameMs * 0.85 + dt * 0.15;
         this._metrics.fps = Math.min(240, 1000 / Math.max(0.5, this._metrics.frameMs));
         this._metrics.frameCount++;
