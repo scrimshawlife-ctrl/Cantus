@@ -2,6 +2,8 @@
 // Works on both structured event streams (score/MusicXML/scanned/demonstrationForces)
 // and raw PCM audio, preserving exact timing before any coarse aggregation.
 
+import { analyzeSpiralArray } from './spiral-array.mjs';
+
 export const ANALYSIS_SCHEMA = 'cantus-analysis-1';
 
 const BAND_EDGES = Object.freeze([90, 180, 360, 720, 1440, 2880, 5760]);
@@ -1037,6 +1039,273 @@ function buildCues(groups, topology, pairedInfo, silenceCuts) {
     };
 }
 
+function insertionMedian(buf, len) {
+    for (let i = 1; i < len; i++) {
+        const key = buf[i];
+        let j = i - 1;
+        while (j >= 0 && buf[j] > key) {
+            buf[j + 1] = buf[j];
+            j--;
+        }
+        buf[j + 1] = key;
+    }
+    const mid = len >> 1;
+    return len & 1 ? buf[mid] : 0.5 * (buf[mid - 1] + buf[mid]);
+}
+
+/**
+ * Deterministic STFT median-filter Harmonic-Percussive Source Separation (HPSS)
+ * with Wiener soft-mask split, 3-band harmonic multi-F0 salience strata, and
+ * percussive onset lattice extraction.
+ * Strictly gain-invariant, channel-inversion-invariant, and out-of-phase-stereo-safe.
+ */
+export function separateHarmonicPercussive(channels, sampleRate, options = {}) {
+    const chList = Array.isArray(channels) ? channels : [channels];
+    const numCh = chList.length;
+    const len = chList[0]?.length ?? 0;
+    const duration = len / sampleRate;
+    const groupCount = Math.max(1, Math.min(64, Math.round(options.groupCount ?? 12)));
+
+    if (!numCh || !len || !Number.isFinite(sampleRate) || sampleRate <= 0) {
+        return {
+            plinth: 0,
+            arcade: 0,
+            lantern: 0,
+            bass: 0,
+            mid: 0,
+            treble: 0,
+            harmonicRatio: 0,
+            percussiveRatio: 0,
+            percussiveOnsets: [],
+            cadence: Array(groupCount).fill(0),
+            coverage: 0,
+            voices: [],
+        };
+    }
+
+    // Measure peak magnitude for strict gain invariance.
+    const nFFT = 2 ** clamp(Math.round(Math.log2(sampleRate * 0.085)), 10, 12);
+    const halfN = nFFT >> 1;
+    const hzPerBin = sampleRate / nFFT;
+    const minBin = Math.max(1, Math.ceil(35 / hzPerBin));
+    const maxBin = Math.min(halfN - 1, Math.floor(Math.min(4400, sampleRate * 0.48) / hzPerBin));
+    const numBins = Math.max(1, maxBin - minBin + 1);
+
+    const baseHop = Math.max(256, nFFT >> 2);
+    const rawFrames = Math.max(1, Math.ceil(len / baseHop));
+    const maxFrames = clamp(Math.round(options.maxFrames ?? 200), 16, 320);
+    const hop = rawFrames > maxFrames ? Math.ceil(len / maxFrames) : baseHop;
+    const numFrames = Math.max(1, Math.ceil(len / hop));
+
+    const win = hannWindow(nFFT);
+    const re = new Float64Array(nFFT);
+    const im = new Float64Array(nFFT);
+
+    // Build magnitude spectrogram M[t * numBins + b]
+    const mag = new Float64Array(numFrames * numBins);
+    let peakMag = 0;
+
+    for (let t = 0; t < numFrames; t++) {
+        const start = t * hop - (nFFT >> 1);
+        const rowOff = t * numBins;
+        for (let c = 0; c < numCh; c++) {
+            const ch = chList[c];
+            im.fill(0);
+            for (let i = 0; i < nFFT; i++) {
+                const idx = start + i;
+                re[i] = (idx >= 0 && idx < len ? ch[idx] : 0) * win[i];
+            }
+            fft(re, im);
+            for (let b = 0; b < numBins; b++) {
+                const k = minBin + b;
+                mag[rowOff + b] += re[k] * re[k] + im[k] * im[k];
+            }
+        }
+        for (let b = 0; b < numBins; b++) {
+            const m = Math.sqrt(mag[rowOff + b] / numCh);
+            mag[rowOff + b] = m;
+            if (m > peakMag) peakMag = m;
+        }
+    }
+
+    if (peakMag <= 1e-12) {
+        return {
+            plinth: 0,
+            arcade: 0,
+            lantern: 0,
+            bass: 0,
+            mid: 0,
+            treble: 0,
+            harmonicRatio: 0,
+            percussiveRatio: 0,
+            percussiveOnsets: [],
+            cadence: Array(groupCount).fill(0),
+            coverage: 0,
+            voices: [],
+        };
+    }
+
+    // Normalize magnitude spectrogram by peak magnitude (gain-invariant).
+    const invPeak = 1 / peakMag;
+    for (let i = 0; i < mag.length; i++) mag[i] *= invPeak;
+
+    // Horizontal (time) median radius for harmonic spectrogram, vertical (freq) radius for percussive.
+    const rh = Math.max(1, Math.min(4, (numFrames - 1) >> 1));
+    const rv = Math.max(1, Math.min(4, (numBins - 1) >> 1));
+    const scratchH = new Float64Array(rh * 2 + 1);
+    const scratchV = new Float64Array(rv * 2 + 1);
+    const percPowerFrame = new Float64Array(numFrames);
+    const harmPowerBin = new Float64Array(numBins);
+    const prevPercLog = new Float64Array(numBins);
+    const percFlux = new Float64Array(numFrames);
+    let totalHarm = 0;
+    let totalPerc = 0;
+
+    // Row-by-row Wiener soft-mask HPSS
+    for (let t = 0; t < numFrames; t++) {
+        const rowOff = t * numBins;
+        let pFrameEnergy = 0;
+        let pFluxSum = 0;
+
+        for (let b = 0; b < numBins; b++) {
+            const m = mag[rowOff + b];
+            // Horizontal median (clamped edges prevent fake clicks on steady tones).
+            let hLen = 0;
+            for (let dt = -rh; dt <= rh; dt++) {
+                const tt = t + dt < 0 ? 0 : t + dt >= numFrames ? numFrames - 1 : t + dt;
+                scratchH[hLen++] = mag[tt * numBins + b];
+            }
+            const hMed = insertionMedian(scratchH, hLen);
+
+            // Vertical median (zero-padded outside frequency bounds).
+            let vLen = 0;
+            for (let db = -rv; db <= rv; db++) {
+                const bb = b + db;
+                scratchV[vLen++] = bb >= 0 && bb < numBins ? mag[rowOff + bb] : 0;
+            }
+            const vMed = insertionMedian(scratchV, vLen);
+
+            // Wiener soft-mask split (exponent p = 2)
+            const h2 = hMed * hMed;
+            const p2 = vMed * vMed;
+            const denom = h2 + p2 + 1e-18;
+            const mH = (h2 / denom) * m;
+            const mP = (p2 / denom) * m;
+
+            const hPow = mH * mH;
+            const pPow = mP * mP;
+            harmPowerBin[b] += hPow;
+            pFrameEnergy += pPow;
+            totalHarm += hPow;
+            totalPerc += pPow;
+
+            const pLog = Math.log1p(12 * mP);
+            if (t > 0 && pLog > prevPercLog[b]) {
+                pFluxSum += pLog - prevPercLog[b];
+            }
+            prevPercLog[b] = pLog;
+        }
+        percPowerFrame[t] = Math.sqrt(pFrameEnergy / numBins);
+        percFlux[t] = pFluxSum / numBins;
+    }
+
+    // 3-band harmonic multi-F0 salience (overtone-reinforced without downward leakage).
+    // Bass < 220 Hz -> plinth, Mid 220-880 Hz -> arcade, Treble > 880 Hz -> lantern.
+    let bassE = 0;
+    let midE = 0;
+    let trebleE = 0;
+    for (let b = 0; b < numBins; b++) {
+        const k = minBin + b;
+        const hz = k * hzPerBin;
+        const h0 = harmPowerBin[b];
+        if (h0 <= 1e-14) continue;
+        // Mild harmonic comb reinforcement when both fundamental and 2nd harmonic are present.
+        const b2 = 2 * k - minBin;
+        const h2 = b2 >= 0 && b2 < numBins ? harmPowerBin[b2] : 0;
+        const salience = h0 + (h2 > 0 ? 0.35 * Math.sqrt(h0 * h2) : 0);
+        if (hz < 220) bassE += salience;
+        else if (hz <= 880) midE += salience;
+        else trebleE += salience;
+    }
+    const bandTotal = bassE + midE + trebleE;
+    const bass = bandTotal > 1e-12 ? bassE / bandTotal : 0;
+    const mid = bandTotal > 1e-12 ? midE / bandTotal : 0;
+    const treble = bandTotal > 1e-12 ? trebleE / bandTotal : 0;
+
+    const hpTotal = totalHarm + totalPerc;
+    const harmonicRatio = hpTotal > 1e-12 ? clamp(totalHarm / hpTotal) : 0;
+    const percussiveRatio = hpTotal > 1e-12 ? clamp(totalPerc / hpTotal) : 0;
+
+    // Extract percussive onset lattice from Wiener-masked percussive spectral flux + energy jump.
+    const pOdf = new Float64Array(numFrames);
+    let maxPRms = 1e-12;
+    for (let t = 0; t < numFrames; t++) {
+        if (percPowerFrame[t] > maxPRms) maxPRms = percPowerFrame[t];
+    }
+    let maxPOdf = 0;
+    for (let t = 0; t < numFrames; t++) {
+        const pNorm = percPowerFrame[t] / maxPRms;
+        const pPrev = t > 0 ? percPowerFrame[t - 1] / maxPRms : 0;
+        const dP = Math.max(0, pNorm - pPrev);
+        const v = percFlux[t] * 4.0 + dP * 0.65;
+        pOdf[t] = v;
+        if (v > maxPOdf) maxPOdf = v;
+    }
+
+    const percussiveOnsets = [];
+    const percStrengths = [];
+    if (percussiveRatio >= 0.004 && maxPOdf > 0.03) {
+        const medRad = 6;
+        const odfScratch = [];
+        let lastT = -1;
+        const minGapSec = Math.max(0.055, (hop / sampleRate) * 1.1);
+        for (let t = 0; t < numFrames; t++) {
+            const cur = pOdf[t];
+            const prev = t > 0 ? pOdf[t - 1] : 0;
+            const next = t + 1 < numFrames ? pOdf[t + 1] : 0;
+            if (cur < prev || cur < next) continue;
+            odfScratch.length = 0;
+            const lo = Math.max(0, t - medRad);
+            const hi = Math.min(numFrames - 1, t + medRad);
+            for (let j = lo; j <= hi; j++) odfScratch.push(pOdf[j]);
+            const locMed = median(odfScratch);
+            const thresh = Math.max(0.04, locMed * 2.1 + 0.03, maxPOdf * 0.25);
+            if (cur <= thresh) continue;
+            const timeSec = clamp((t * hop) / sampleRate, 0, duration);
+            if (lastT >= 0 && timeSec - lastT < minGapSec) continue;
+            lastT = timeSec;
+            percussiveOnsets.push(round(timeSec, 4));
+            percStrengths.push(cur / maxPOdf);
+            if (percussiveOnsets.length >= 512) break;
+        }
+    }
+
+    // Build normalized rhythm/bay-cadence vector across groupCount slots.
+    const cadenceRaw = new Float64Array(groupCount);
+    let maxCad = 0;
+    for (let i = 0; i < percussiveOnsets.length; i++) {
+        const bin = Math.min(groupCount - 1, Math.floor((percussiveOnsets[i] / Math.max(1e-6, duration)) * groupCount));
+        cadenceRaw[bin] += percStrengths[i];
+        if (cadenceRaw[bin] > maxCad) maxCad = cadenceRaw[bin];
+    }
+    const cadence = Array.from(cadenceRaw, (v) => (maxCad > 1e-12 ? round(v / maxCad, 4) : 0));
+
+    return {
+        plinth: round(bass, 4),
+        arcade: round(mid, 4),
+        lantern: round(treble, 4),
+        bass: round(bass, 4),
+        mid: round(mid, 4),
+        treble: round(treble, 4),
+        harmonicRatio: round(harmonicRatio, 4),
+        percussiveRatio: round(percussiveRatio, 4),
+        percussiveOnsets,
+        cadence,
+        coverage: round(harmonicRatio, 4),
+        voices: [],
+    };
+}
+
 function blendWithSourceInfluence(analysis, sourceInfluence) {
     const s = clamp(sourceInfluence);
     if (s >= 0.9999) return analysis;
@@ -1064,6 +1333,22 @@ function blendWithSourceInfluence(analysis, sourceInfluence) {
     analysis.topology.confidence = round(analysis.topology.confidence * s, 4);
     for (const key of ['recurrence', 'pairedMotifs', 'recurrenceBreak', 'energyPeak', 'voiceSplit', 'sustainedCoda']) {
         analysis.cues[key].confidence = round(analysis.cues[key].confidence * s, 4);
+    }
+    if (analysis.tonal && typeof analysis.tonal === 'object') {
+        if (Array.isArray(analysis.tonal.tensileStrain)) {
+            analysis.tonal.tensileStrain = analysis.tonal.tensileStrain.map((v) => round(v * s, 4));
+        }
+        if (Array.isArray(analysis.tonal.cloudMomentum)) {
+            analysis.tonal.cloudMomentum = analysis.tonal.cloudMomentum.map((v) => round(v * s, 4));
+        }
+        if (Array.isArray(analysis.tonal.cloudDiameter)) {
+            analysis.tonal.cloudDiameter = analysis.tonal.cloudDiameter.map((v) => round(v * s, 4));
+        }
+        if (analysis.tonal.summary) {
+            for (const k of ['meanStrain', 'maxStrain', 'meanMomentum', 'maxMomentum', 'meanDiameter', 'maxDiameter']) {
+                analysis.tonal.summary[k] = round((analysis.tonal.summary[k] ?? 0) * s, 4);
+            }
+        }
     }
     return analysis;
 }
@@ -1513,6 +1798,10 @@ export function analyzeEvents(events, duration, options = {}) {
     const cues = buildCues(groups, topology, pairedInfo, silenceCuts);
     const sections = buildSections(groups, similarity, cues, topology, classification);
 
+    const tonal = classification !== 'unpitched' && classification !== 'silent'
+        ? analyzeSpiralArray(groups)
+        : null;
+
     let analysis = {
         schema: ANALYSIS_SCHEMA,
         source: {
@@ -1534,6 +1823,7 @@ export function analyzeEvents(events, duration, options = {}) {
         },
         groups,
         strata: voiceStrata(valid),
+        ...(tonal ? { tonal } : {}),
         sections,
         similarity,
         topology,
@@ -2024,6 +2314,8 @@ export function analyzeAudio(samples, sampleRate, options = {}) {
     const topology = classifyTopology(groups, similarity, classification);
     const cues = buildCues(groups, topology, pairedInfo, silenceCuts);
     const sections = buildSections(groups, similarity, cues, topology, classification);
+    const audioStrata = separateHarmonicPercussive(channels, sampleRate, { groupCount });
+    const tonal = isPitched && classification !== 'silent' ? analyzeSpiralArray(groups) : null;
 
     let analysis = {
         schema: ANALYSIS_SCHEMA,
@@ -2047,6 +2339,8 @@ export function analyzeAudio(samples, sampleRate, options = {}) {
             envelope,
         },
         groups,
+        strata: audioStrata,
+        ...(tonal ? { tonal } : {}),
         sections,
         similarity,
         topology,

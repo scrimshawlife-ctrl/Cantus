@@ -267,11 +267,116 @@ export function extractMusicalContext(rawAnalysis, recipe) {
         ((Boolean(splitCue.detected) && splitStrength >= 0.35) ||
             (contrastStrength >= 0.45 && groups.length >= 12));
 
-    // Sustained coda
+    // Sustained coda & Chew's Spiral Array harmonic tension (strictly gated under recipe.rules.tonal)
     const tonalWeight = isUnpitched ? 0 : w('tonal');
     const codaCue = cues.sustainedCoda || {};
     const codaActive = !isSilent && tonalWeight > 0 && Boolean(codaCue.detected);
     const codaDuration = codaActive ? Number(codaCue.duration) || 3.0 : 0;
+
+    const rawTonal = rawAnalysis?.tonal;
+    const hasTonalCurves =
+        !useNeutral &&
+        !isSilent &&
+        !isUnpitched &&
+        tonalWeight > 0 &&
+        rawTonal &&
+        Array.isArray(rawTonal.tensileStrain) &&
+        rawTonal.tensileStrain.length > 0 &&
+        Array.isArray(rawTonal.cloudMomentum) &&
+        Array.isArray(rawTonal.cloudDiameter);
+
+    /** @type {number[]} */
+    const strainCurve = hasTonalCurves ? rawTonal.tensileStrain : [];
+    /** @type {number[]} */
+    const momentumCurve = hasTonalCurves ? rawTonal.cloudMomentum : [];
+    /** @type {number[]} */
+    const diameterCurve = hasTonalCurves ? rawTonal.cloudDiameter : [];
+
+    let meanStrain = 0;
+    let maxStrain = 0;
+    let maxStrainIdx = 0;
+    let peakMomentum = 0;
+    let peakMomentumIdx = 0;
+    let meanDiameter = 0;
+    if (hasTonalCurves) {
+        let sSum = 0;
+        let dSum = 0;
+        for (let i = 0; i < strainCurve.length; i++) {
+            const s = Number.isFinite(strainCurve[i]) ? strainCurve[i] : 0;
+            const m = Number.isFinite(momentumCurve[i]) ? momentumCurve[i] : 0;
+            const d = Number.isFinite(diameterCurve[i]) ? diameterCurve[i] : 0;
+            sSum += s;
+            dSum += d;
+            if (s > maxStrain) {
+                maxStrain = s;
+                maxStrainIdx = i;
+            }
+            if (m > peakMomentum) {
+                peakMomentum = m;
+                peakMomentumIdx = i;
+            }
+        }
+        meanStrain = sSum / strainCurve.length;
+        meanDiameter = dSum / strainCurve.length;
+    }
+
+    const tonalActive = hasTonalCurves && (maxStrain > 1e-4 || peakMomentum > 1e-4 || meanDiameter > 1e-4);
+    // Bounded ±12% modulation factors strictly gated by tonalWeight.
+    // Higher tensileStrain compresses aperture reveal (+depth, -width); lower strain relaxes/opens.
+    const revealDepthMod = tonalActive
+        ? round(clamp(((meanStrain - 0.50) / 0.85) * 0.12 * tonalWeight, -0.12, 0.12), 4)
+        : 0;
+    // Cadence-driven threshold widening on cloudMomentum peaks (0..0.24 m, strictly safe for clearance/wall bounds).
+    const thresholdWidenM = tonalActive && peakMomentum >= 0.25
+        ? round(clamp(peakMomentum / 1.2, 0, 1) * 0.24 * tonalWeight, 3)
+        : 0;
+    // Lantern aperture flare on sustained tensileStrain (0..+12%).
+    const lanternFlareFactor = tonalActive && meanStrain > 0.05
+        ? round(clamp(meanStrain / 1.5, 0, 1) * 0.12 * tonalWeight, 4)
+        : 0;
+
+    /**
+     * Per-bay bounded aperture compression factor in [-0.12, +0.12].
+     * Negative values compress aperture width under high tensileStrain; positive relax under tonic stability.
+     * @param {number} bayIdx
+     * @param {number} bayCount
+     * @returns {{ strain: number, momentum: number, diameter: number, apertureMod: number }}
+     */
+    function tonalForBay(bayIdx, bayCount) {
+        if (!tonalActive || !strainCurve.length) {
+            return { strain: 0, momentum: 0, diameter: 0, apertureMod: 0 };
+        }
+        const gIdx = Math.min(strainCurve.length - 1, Math.floor((bayIdx / Math.max(1, bayCount)) * strainCurve.length));
+        const strain = Number.isFinite(strainCurve[gIdx]) ? strainCurve[gIdx] : meanStrain;
+        const momentum = Number.isFinite(momentumCurve[gIdx]) ? momentumCurve[gIdx] : 0;
+        const diameter = Number.isFinite(diameterCurve[gIdx]) ? diameterCurve[gIdx] : meanDiameter;
+        const apertureMod = round(clamp(-((strain - 0.50) / 0.85) * 0.12 * tonalWeight, -0.12, 0.12), 4);
+        return {
+            strain: round(strain, 4),
+            momentum: round(momentum, 4),
+            diameter: round(diameter, 4),
+            apertureMod,
+        };
+    }
+
+    const tonalState = {
+        active: tonalActive,
+        weight: tonalWeight,
+        keyName: tonalActive && rawTonal.key?.name ? String(rawTonal.key.name) : null,
+        tensileStrain: strainCurve,
+        cloudMomentum: momentumCurve,
+        cloudDiameter: diameterCurve,
+        meanStrain: round(meanStrain, 4),
+        maxStrain: round(maxStrain, 4),
+        maxStrainIdx,
+        peakMomentum: round(peakMomentum, 4),
+        peakMomentumIdx,
+        meanDiameter: round(meanDiameter, 4),
+        revealDepthMod,
+        thresholdWidenM,
+        lanternFlareFactor,
+        forBay: tonalForBay,
+    };
 
     // Mean metrics
     const meanRegister = groups.reduce((s, g) => s + (g.register ?? 0.5), 0) / groups.length;
@@ -318,6 +423,7 @@ export function extractMusicalContext(rawAnalysis, recipe) {
         codaActive,
         codaDuration,
         codaCue,
+        tonal: tonalState,
         meanRegister,
         meanSpread,
         meanSharpness,

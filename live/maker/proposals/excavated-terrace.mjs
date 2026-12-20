@@ -78,8 +78,9 @@ export function buildExcavatedTerrace(ctx, recipe, plate) {
     mb.addBox({ id: 'el-c-ramp-divider-2', roomId: rmCh2, kind: 'retaining-wall', material: 'limestone_ashlar', cx: -8.875, y0: -0.4, cz: 0.5 * (6 - skyCutWidth - 3.5), dx: 0.75, dy: yCh2 + 4.8, dz: Math.max(2.0, 9.5 - skyCutWidth), structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
     mb.addBox({ id: 'el-c-ramp-divider-3', roomId: rmCh3, kind: 'retaining-wall', material: 'limestone_ashlar', cx: -8.875, y0: -0.4, cz: -10.5, dx: 0.75, dy: deepChamberH + 0.4, dz: 7.5, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
 
-    // Entry Ridge Threshold (J-01) — target of upward return sightline!
-    const elCEntryThreshold = mb.addBox({ id: 'el-c-entry-threshold', roomId: rmEntry, kind: 'sill', material: 'bronze_patinated', cx: 0, y0: yEntry, cz: 12.2, dx: 4.2, dy: 0.45, dz: 0.20, structuralRole: 'finish', acousticRole: 'none', collision: false });
+    // Entry Ridge Threshold (J-01) — target of upward return sightline! (widened by Spiral Array cloudMomentum peaks)
+    const cThresholdW = round(4.2 + ctx.tonal.thresholdWidenM, 3);
+    const elCEntryThreshold = mb.addBox({ id: 'el-c-entry-threshold', roomId: rmEntry, kind: 'sill', material: 'bronze_patinated', cx: 0, y0: yEntry, cz: 12.2, dx: cThresholdW, dy: 0.45, dz: 0.20, structuralRole: 'finish', acousticRole: 'none', collision: false });
     mb.addJoint({ id: 'jt-c-entry-threshold', code: 'J-01', name: 'Excavated Terrace South ridge bronze datum', elementIds: [elCEntryThreshold], position: [0, yEntry + 0.02, 12.2], orientation: [0, 0, -1], materials: ['bronze_patinated', 'limestone_honed'], dimensionsMm: { width: 120, proudHeight: 15 } });
 
     // Stepped floor terraces & J-07 bronze step nosings (grounded foundation plinth under South entry ridge!)
@@ -155,12 +156,14 @@ export function buildExcavatedTerrace(ctx, recipe, plate) {
         cx: 8.35, y0: yCh2 + 2.4, cz: timingSlotZ, dx: 0.35, dy: 1.6, dz: 0.22,
         structuralRole: 'secondary', acousticRole: 'beam', collision: false,
     });
+    const cLightslotW = round(clamp(1.4 * (1 + ctx.tonal.lanternFlareFactor), 1.2, 1.65), 3);
+    const cLightslotReveal = Math.max(0.45, round(0.75 * (1 + ctx.tonal.revealDepthMod), 3));
     const opCTimingSlot = mb.addOpening({
         id: 'op-c-lightslot-timing-primary',
         hostElementId: elCRetainingE,
         kind: 'clerestory',
         center: [8.65, yCh2 + 3.2, timingSlotZ],
-        width: 1.4, height: 1.2, sillY: yCh2 + 2.6, revealDepth: 0.75, normal: [-1, 0, 0], glazed: true, connectsRooms: [rmCh2, 'exterior'],
+        width: cLightslotW, height: 1.2, sillY: yCh2 + 2.6, revealDepth: cLightslotReveal, normal: [-1, 0, 0], glazed: true, connectsRooms: [rmCh2, 'exterior'],
     });
 
     // Open sky cut apertures
@@ -209,6 +212,25 @@ export function buildExcavatedTerrace(ctx, recipe, plate) {
         confidence: ctx.peakCue.confidence ?? 0.8,
         reason: `Peak energy sets the deepest excavated chamber clear height to ${deepChamberH} m.`,
     });
+    if (ctx.tonal.active) {
+        const keySuffix = ctx.tonal.keyName ? ` in ${ctx.tonal.keyName}` : '';
+        const flarePct = Math.round(ctx.tonal.lanternFlareFactor * 100);
+        mb.addProvenance({
+            id: 'prov-c-tonal',
+            rule: 'tonal',
+            offSwitch: 'tonal',
+            musicalFeature: 'tonal.tensileStrain',
+            timeIntervalSec: [0, round(ctx.duration, 3)],
+            elementIds: [elCTimingFin, elCEntryThreshold],
+            openingIds: [opCTimingSlot],
+            parameter: 'lightSlotApertureAndThreshold',
+            baselineValue: 1.4,
+            computedValue: cLightslotW,
+            delta: round(cLightslotW - 1.4, 3),
+            confidence: 0.88,
+            reason: `Sustained tensile strain (${ctx.tonal.meanStrain.toFixed(2)}) flares the Mid Chamber light slot by ${flarePct}% (${cLightslotW.toFixed(2)} m) and peak cloud momentum (${ctx.tonal.peakMomentum.toFixed(2)}) widens the South ridge threshold to ${cThresholdW.toFixed(2)} m${keySuffix}.`,
+        });
+    }
     if (plate.active) {
         mb.addProvenance({
             id: 'prov-c-plate',
