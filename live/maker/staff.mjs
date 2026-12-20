@@ -1,34 +1,63 @@
+// @ts-check
 // Printed five-line staves. Pixel measurements are relative to each local
 // interline, not the nominal scanner DPI or the PDF media box.
 const cap = (x, a, b) => Math.min(b, Math.max(a, x));
-const median = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
-function threshold(gray, w, h) {
-    // Local box mean handles shadows and warm paper. The running column
-    // sums avoid a second full-page integer image.
-    const radius = cap(Math.round(w / 32), 18, 70),
-        cols = new Int32Array(w),
-        ink = new Uint8Array(w * h);
-    for (let y = 0; y < radius; y++) for (let x = 0; x < w; x++) cols[x] += gray[y * w + x];
+const median = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+
+/**
+ * Sauvola adaptive local thresholding using O(1) integral images (sum + sum-of-squares).
+ * T(x,y) = mu(x,y) * [1 + k * (sigma(x,y) / R - 1)], k = 0.2, R = 128.
+ * @param {Uint8Array} gray
+ * @param {number} w
+ * @param {number} h
+ * @returns {Uint8Array}
+ */
+export function threshold(gray, w, h) {
+    const radius = cap(Math.round(w / 32), 18, 70);
+    const k = 0.2;
+    const R = 128;
+    const stride = w + 1;
+    const sum = new Float64Array(stride * (h + 1));
+    const sumSq = new Float64Array(stride * (h + 1));
     for (let y = 0; y < h; y++) {
-        const end = y + radius,
-            start = y - radius - 1;
-        let sum = 0;
+        let rowSum = 0;
+        let rowSq = 0;
+        const gOff = y * w;
+        const prevOff = y * stride;
+        const curOff = (y + 1) * stride;
         for (let x = 0; x < w; x++) {
-            if (end < h) cols[x] += gray[end * w + x];
-            if (start >= 0) cols[x] -= gray[start * w + x];
-            if (x < radius) sum += cols[x];
+            const v = gray[gOff + x];
+            rowSum += v;
+            rowSq += v * v;
+            sum[curOff + x + 1] = sum[prevOff + x + 1] + rowSum;
+            sumSq[curOff + x + 1] = sumSq[prevOff + x + 1] + rowSq;
         }
-        const rows = Math.min(h, end + 1) - Math.max(0, start + 1);
+    }
+    const ink = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+        const y0 = Math.max(0, y - radius);
+        const y1 = Math.min(h, y + radius + 1);
+        const rows = y1 - y0;
+        const y0s = y0 * stride;
+        const y1s = y1 * stride;
+        const gRow = y * w;
         for (let x = 0; x < w; x++) {
-            if (x + radius < w) sum += cols[x + radius];
-            if (x > radius) sum -= cols[x - radius - 1];
-            const n = rows * (Math.min(w, x + radius + 1) - Math.max(0, x - radius));
-            const i = y * w + x;
-            ink[i] = +(gray[i] < Math.min(215, (sum * 0.86) / n));
+            const x0 = Math.max(0, x - radius);
+            const x1 = Math.min(w, x + radius + 1);
+            const n = rows * (x1 - x0);
+            const s = sum[y1s + x1] - sum[y0s + x1] - sum[y1s + x0] + sum[y0s + x0];
+            const s2 = sumSq[y1s + x1] - sumSq[y0s + x1] - sumSq[y1s + x0] + sumSq[y0s + x0];
+            const mean = s / n;
+            const variance = Math.max(0, s2 / n - mean * mean);
+            const sigma = Math.sqrt(variance);
+            const t = mean * (1 + k * (sigma / R - 1));
+            const i = gRow + x;
+            ink[i] = gray[i] < t ? 1 : 0;
         }
     }
     return ink;
 }
+
 function skew(bin, w, h) {
     const x = [],
         y = [];
@@ -64,6 +93,7 @@ function skew(bin, w, h) {
     sample(gradient - 2 / w, gradient + 2 / w, 0.2 / w);
     return gradient;
 }
+
 function peakLines(a, w) {
     const peaks = [];
     for (let y = 1; y < a.length - 1; y++) {
@@ -87,6 +117,7 @@ function peakLines(a, w) {
     }
     return peaks;
 }
+
 function quintets(peaks, w, a) {
     const result = [];
     for (let j = 0; j < peaks.length; j++)
@@ -114,8 +145,8 @@ function quintets(peaks, w, a) {
             }
             if (group.length !== 4) continue;
             group.push(peaks[k]);
-            const gap = group.reduce((a, p, i) => a + (i - 2) * p.y, 0) / 10;
-            const mid = group.reduce((a, p) => a + p.y / 5, 0);
+            const gap = group.reduce((acc, p, i) => acc + (i - 2) * p.y, 0) / 10;
+            const mid = group.reduce((acc, p) => acc + p.y / 5, 0);
             let quality = 0,
                 deviation = 0;
             for (let i = 0; i < 5; i++) {
@@ -146,6 +177,7 @@ function quintets(peaks, w, a) {
         }
     return result.sort((a, b) => b.quality - a.quality);
 }
+
 function refine(s, ink, w, h) {
     const { gap, mid } = s;
     const step = Math.max(4, Math.round(gap * 3)),
@@ -219,6 +251,7 @@ function refine(s, ink, w, h) {
         return null;
     return { ...s, x0, x1, anchors };
 }
+
 export function staffAt(staff, x) {
     const a = staff.anchors;
     let lo = 0,
@@ -233,6 +266,155 @@ export function staffAt(staff, x) {
         k = cap((x - p.x) / (q.x - p.x), 0, 1);
     return { y: p.y + k * (q.y - p.y), d: p.d + k * (q.d - p.d) };
 }
+
+/**
+ * Estimate median staff-line thickness in pixels from vertical runs across the 5 lines.
+ * @param {Uint8Array} ink
+ * @param {number} w
+ * @param {number} h
+ * @param {any} staff
+ * @returns {number}
+ */
+export function estimateStaffLineThickness(ink, w, h, staff) {
+    const samples = [];
+    const span = Math.max(1, staff.x1 - staff.x0);
+    const stepX = Math.max(1, Math.floor(span / 120));
+    const maxLine = Math.max(4, Math.round(0.35 * staff.gap));
+    for (let x = Math.max(0, staff.x0); x <= Math.min(w - 1, staff.x1); x += stepX) {
+        const at = staffAt(staff, x);
+        for (let j = -2; j <= 2; j++) {
+            const yc = Math.round(at.y + j * at.d);
+            let yHit = -1;
+            for (let dy = 0; dy <= 2; dy++) {
+                const yp = yc + dy;
+                if (yp >= 0 && yp < h && ink[yp * w + x]) {
+                    yHit = yp;
+                    break;
+                }
+                if (dy > 0) {
+                    const ym = yc - dy;
+                    if (ym >= 0 && ym < h && ink[ym * w + x]) {
+                        yHit = ym;
+                        break;
+                    }
+                }
+            }
+            if (yHit < 0) continue;
+            let top = yHit;
+            while (top > 0 && ink[(top - 1) * w + x] && yHit - top <= maxLine) top--;
+            let bot = yHit;
+            while (bot < h - 1 && ink[(bot + 1) * w + x] && bot - top + 1 <= maxLine) bot++;
+            const run = bot - top + 1;
+            if (run <= maxLine) samples.push(run);
+        }
+    }
+    if (samples.length < 10) return Math.max(1, Math.round(0.11 * staff.gap));
+    return Math.max(1, median(samples));
+}
+
+/**
+ * Remove staff lines using vertical run-length filtering:
+ * only erase pixels whose vertical black run <= 1.6 * staffLineThickness,
+ * preserving crossing noteheads, stems, beams, and slurs.
+ * @param {Uint8Array} ink
+ * @param {number} w
+ * @param {number} h
+ * @param {any[] | null} [staffs]
+ * @param {number | null} [thicknessOverride]
+ * @returns {Uint8Array}
+ */
+export function removeStaffLines(ink, w, h, staffs = null, thicknessOverride = null) {
+    const out = ink.slice();
+    const erasePixel = (x, y, maxRun) => {
+        if (!ink[y * w + x]) return;
+        const limit = Math.floor(maxRun);
+        let top = y;
+        while (top > 0 && ink[(top - 1) * w + x] && y - top < limit + 1) top--;
+        let bot = y;
+        while (bot < h - 1 && ink[(bot + 1) * w + x] && bot - top + 1 <= limit) bot++;
+        if (bot - top + 1 <= maxRun) out[y * w + x] = 0;
+    };
+    if (!staffs || !staffs.length) {
+        if (!(thicknessOverride > 0)) return out;
+        const maxRun = 1.6 * thicknessOverride;
+        for (let y = 0; y < h; y++)
+            for (let x = 0; x < w; x++) erasePixel(x, y, maxRun);
+        return out;
+    }
+    for (const staff of staffs) {
+        const thickness =
+            thicknessOverride && thicknessOverride > 0
+                ? thicknessOverride
+                : staff.lineThickness || estimateStaffLineThickness(ink, w, h, staff);
+        const maxRun = 1.6 * thickness;
+        const band = Math.max(2, Math.ceil(0.8 * thickness + 1));
+        const xStart = Math.max(0, staff.x0 - 2);
+        const xEnd = Math.min(w - 1, staff.x1 + 2);
+        for (let x = xStart; x <= xEnd; x++) {
+            const at = staffAt(staff, x);
+            for (let j = -2; j <= 2; j++) {
+                const yc = Math.round(at.y + j * at.d);
+                const y0 = Math.max(0, yc - band);
+                const y1 = Math.min(h - 1, yc + band);
+                for (let y = y0; y <= y1; y++) erasePixel(x, y, maxRun);
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * Check whether two consecutive staves are joined by a left barline or grand-staff brace.
+ * Accepts >= 72% vertical ink continuity with gap tolerance <= 3 px.
+ * @param {{ ink: Uint8Array, w: number, h: number }} page
+ * @param {any} a
+ * @param {any} b
+ * @returns {boolean}
+ */
+export function connectsStaves(page, a, b) {
+    if (!a || b.mid - a.mid > 24 * b.gap) return false;
+    const lo = Math.max(0, Math.max(a.x0, b.x0));
+    const hi = Math.min(page.w - 1, Math.min(a.x1, b.x1));
+    let linked = 0;
+    for (let x = lo; x < hi; x += x - lo < 5 * b.gap ? 1 : 2) {
+        const p = staffAt(a, x),
+            q = staffAt(b, x);
+        const start = Math.max(0, Math.round(p.y + p.d)),
+            end = Math.min(page.h, Math.round(q.y - q.d));
+        const span = end - start;
+        if (span < 8) continue;
+        let n = 0;
+        let gapRun = 0;
+        let bridged = 0;
+        let bestBridged = 0;
+        let seenInk = false;
+        for (let y = start; y < end; y++) {
+            const j = y * page.w + x;
+            const hit = !!(
+                page.ink[j] ||
+                (x + 1 < page.w && page.ink[j + 1]) ||
+                (x - 1 >= 0 && page.ink[j - 1])
+            );
+            if (hit) {
+                n++;
+                bridged += seenInk && gapRun <= 3 ? gapRun + 1 : 1;
+                if (bridged > bestBridged) bestBridged = bridged;
+                gapRun = 0;
+                seenInk = true;
+            } else if (seenInk) {
+                gapRun++;
+                if (gapRun > 3) {
+                    bridged = 0;
+                    seenInk = false;
+                }
+            }
+        }
+        if (n >= 0.72 * span && bestBridged >= 0.72 * span) linked++;
+        if (linked >= 2 || (linked && x - lo < 5 * b.gap)) return true;
+    }
+    return false;
+}
+
 export function findStaffs(gray, w, h) {
     if (w < 90 || h < 44 || w * h > 9000000 || gray.length !== w * h)
         throw Error('Page dimensions are unsupported.');
@@ -293,24 +475,36 @@ export function findStaffs(gray, w, h) {
     for (const q of candidates.slice(0, 160)) {
         if (staffs.some((s) => Math.abs(s.mid - q.mid) < 2.4 * (q.gap + s.gap))) continue;
         const staff = refine(q, ink, w, h);
-        if (staff) staffs.push(staff);
+        if (staff) {
+            staff.lineThickness = estimateStaffLineThickness(ink, w, h, staff);
+            staffs.push(staff);
+        }
     }
-    return { w, h, slope, ink, staffs: staffs.sort((a, b) => a.mid - b.mid) };
+    staffs.sort((a, b) => a.mid - b.mid);
+    const cleanInk = removeStaffLines(ink, w, h, staffs);
+    return { w, h, slope, ink, cleanInk, staffs };
 }
+
 // Rectify just the music strip. In local units, y=108 is the middle
 // line and 12 pixels are one line interval.
 export const center = 108;
 export function stripFor(page, staff) {
-    const { ink, w, h } = page;
+    const { ink, cleanInk, w, h } = page;
     const width = Math.ceil((12 * (staff.x1 - staff.x0)) / staff.gap);
     const pixels = new Uint8Array(width * (2 * center + 1));
+    const clean = cleanInk ? new Uint8Array(width * (2 * center + 1)) : null;
     for (let i = 0; i < width; i++) {
         const x = Math.min(w - 1, Math.round(staff.x0 + (i * staff.gap) / 12));
         const at = staffAt(staff, x);
         for (let j = 0; j <= 2 * center; j++) {
             const row = Math.round(at.y + ((j - center) * at.d) / 12);
-            if (row >= 0 && row < h) pixels[j * width + i] = ink[row * w + x];
+            if (row >= 0 && row < h) {
+                const src = row * w + x;
+                const dst = j * width + i;
+                pixels[dst] = ink[src];
+                if (clean) clean[dst] = cleanInk[src];
+            }
         }
     }
-    return { pixels, width };
+    return { pixels, clean: clean || pixels, width };
 }

@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import { target, pdfTarget } from './tests/print-fixture.mjs';
+import { shapes } from './maker/symbols.mjs';
 import { scannedPDF } from './tests/scanned-pdf.mjs';
 import { generate } from './maker/building.mjs';
 import { response } from './maker/plate.mjs';
@@ -283,6 +284,65 @@ try {
     console.log(
         'PDF, PNG, JPEG, WebP, batch, edits, phone, recovery, cancellation, GLB, sheets and JSON passed.',
     );
+    // Degraded illumination gradient + 16th-note beams + quarter rest + tight second + triage UI
+    const degraded = (() => {
+        const width = 950, height = 240, gap = 12, mid = 120;
+        const { gray } = target({ width, height, gap, head: false });
+        const ink = (x, y) => {
+            if (x >= 0 && x < width && y >= 0 && y < height) gray[y * width + x] = 10;
+        };
+        const stamp = (name, x, y) => {
+            const [w, base, ...rows] = shapes[name];
+            for (const [j, bits] of rows.entries())
+                for (let i = 0; i < w; i++) if (Math.floor(bits / 2 ** i) % 2) ink(x + i, y + j - base);
+        };
+        stamp('treble', 44, mid + gap);
+        // Tight second (F4 + G4)
+        for (let dy = -6; dy <= 6; dy++) {
+            for (let dx = -7; dx <= 7; dx++) {
+                if (((dx + 0.45 * dy) / (0.57 * gap)) ** 2 + (dy / (0.48 * gap)) ** 2 < 1) {
+                    ink(220 + dx, mid + 18 + dy);
+                    ink(233 + dx, mid + 12 + dy);
+                }
+            }
+        }
+        for (let y = mid - 24; y <= mid + 18; y++) { ink(226, y); ink(227, y); }
+        // Quarter rest
+        stamp('rest', 340, mid);
+        // Two 16th notes (double beam)
+        stamp('black', 440, mid + 6);
+        stamp('black', 484, mid + 6);
+        for (let y = mid - 38; y <= mid + 6; y++) {
+            ink(453, y); ink(454, y);
+            ink(497, y); ink(498, y);
+        }
+        for (let b = 0; b < 2; b++)
+            for (let dy = 0; dy < 4; dy++)
+                for (let x = 453; x <= 498; x++) ink(x, mid - 38 + b * 8 + dy);
+        // Apply uneven shadow gradient across the score
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const bg = Math.round(248 - 160 * (x / width));
+                const i = y * width + x;
+                gray[i] = gray[i] < 128 ? Math.max(8, Math.round(bg * 0.35)) : bg;
+            }
+        }
+        return { gray, width, height };
+    })();
+    const upgraded = await upload(await bitmap(degraded, 'image/png'));
+    assert.ok(upgraded.ready);
+    assert.equal(upgraded.drive.scan.notes, 4, 'Tight second + 16th pair should yield 4 notes');
+    assert.ok(upgraded.drive.seconds >= 1.25, 'Quarter rest must advance total duration');
+    await review();
+    assert.ok(Number(await editor('triage-badge').textContent()) >= 0);
+    await editor('triage').click();
+    assert.equal(await editor('triage').getAttribute('aria-pressed'), 'true');
+    assert.ok((await p.locator('#cs-triage-list .cs-triage-item').count()) >= 1);
+    await p.setViewportSize({ width: 360, height: 800 });
+    assert.ok(await p.locator('#cs').evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+    await p.setViewportSize({ width: 1400, height: 900 });
+    await editor('discard').click();
+    console.log('Degraded gradient, tight seconds, 16th beams, rests, and triage UI passed.');
     // Optional local scans. Store only a view of the generated hall.
     for (const input of process.argv.slice(2)) {
         const current = await upload(input);

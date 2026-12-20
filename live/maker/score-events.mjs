@@ -1,8 +1,10 @@
+// @ts-check
 import { spectrum } from './plate.mjs';
 import { noteHz, timed } from './input.mjs';
 // Diatonic step at the middle line, with C0 as step zero.
 export const centers = { treble: 34, bass: 22, alto: 28, tenor: 26 };
 const sharpOrder = [3, 0, 4, 1, 5, 2, 6];
+
 export function pitch(row, note, carried) {
     const degree = centers[row.clef] + note.step;
     const i = degree % 7;
@@ -19,12 +21,14 @@ export function pitch(row, note, carried) {
         hz: noteHz(midi),
     };
 }
+
 export function readings(row) {
     const events = [];
     let bar = 0;
     const carried = new Map();
+    const bars = Array.isArray(row.bars) ? row.bars : [];
     for (const note of row.notes.slice().sort((a, b) => a.x - b.x)) {
-        while (bar < row.bars.length && note.x >= row.bars[bar]) {
+        while (bar < bars.length && note.x >= bars[bar]) {
             carried.clear();
             bar++;
         }
@@ -34,6 +38,20 @@ export function readings(row) {
     }
     return events;
 }
+
+function measureBounds(bars, x) {
+    let lo = -Infinity;
+    let hi = Infinity;
+    for (const b of bars || []) {
+        if (b <= x) lo = Math.max(lo, b);
+        else if (b > x) {
+            hi = Math.min(hi, b);
+            break;
+        }
+    }
+    return [lo, hi];
+}
+
 export function printedDrive(pages) {
     const events = [];
     let seconds = 0,
@@ -49,20 +67,54 @@ export function printedDrive(pages) {
             skipped.push(page.number);
             continue;
         }
-        const groups = [];
+        /** @type {Array<Array<{ rowIndex: number, row: any }>>} */
+        const systemRows = [];
         let any = false;
         for (const [rowIndex, row] of page.rows.entries()) {
-            if (!row.joined || groups.length === 0) groups.push([]);
-            if (!row.enabled || !row.notes.length) continue;
+            if (!row.joined || systemRows.length === 0) systemRows.push([]);
+            const rowRests = Array.isArray(row.rests) ? row.rests : [];
+            if (!row.enabled || (!row.notes.length && !rowRests.length)) continue;
             staves++;
             any = true;
-            for (const { note, hz } of readings(row)) {
-                if (note.uncertain || (row.weakClef && !note.checked)) uncertain++;
-                groups.at(-1).push({ x: note.x, gap: row.gap, hz, beats: note.beats, voice: 'staff-' + rowIndex });
-            }
+            systemRows.at(-1).push({ rowIndex, row });
         }
         if (!any) skipped.push(page.number);
-        for (const group of groups) {
+        for (const activeRows of systemRows) {
+            if (!activeRows.length) continue;
+            const group = [];
+            for (const { rowIndex, row } of activeRows) {
+                for (const { note, hz } of readings(row)) {
+                    if (note.uncertain || (row.weakClef && !note.checked)) uncertain++;
+                    group.push({
+                        x: note.x,
+                        gap: row.gap,
+                        hz,
+                        beats: note.beats,
+                        voice: 'staff-' + rowIndex,
+                        rest: false,
+                    });
+                }
+                const rowRests = Array.isArray(row.rests) ? row.rests : [];
+                for (const rest of rowRests) {
+                    if (rest.kind === 'whole' && activeRows.length > 1) {
+                        const [lo, hi] = measureBounds(row.bars, rest.x);
+                        const covered = activeRows.some(
+                            (other) =>
+                                other.row !== row &&
+                                other.row.notes.some((n) => n.x >= lo && n.x < hi),
+                        );
+                        if (covered) continue;
+                    }
+                    group.push({
+                        x: rest.x,
+                        gap: row.gap,
+                        hz: null,
+                        beats: rest.beats,
+                        voice: 'staff-' + rowIndex,
+                        rest: true,
+                    });
+                }
+            }
             if (!group.length) continue;
             systems++;
             const columns = [];
@@ -73,9 +125,17 @@ export function printedDrive(pages) {
             let end = seconds;
             for (const chord of columns) {
                 let advance = Infinity;
-                for (const note of chord) {
-                    const duration = note.beats * 0.5;
-                    events.push({ hz: note.hz, voice: note.voice, start: seconds, end: seconds + duration, power: 1 });
+                for (const item of chord) {
+                    const duration = item.beats * 0.5;
+                    if (!item.rest) {
+                        events.push({
+                            hz: item.hz,
+                            voice: item.voice,
+                            start: seconds,
+                            end: seconds + duration,
+                            power: 1,
+                        });
+                    }
                     end = Math.max(end, seconds + duration);
                     advance = Math.min(advance, duration);
                 }
