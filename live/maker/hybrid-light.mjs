@@ -7,6 +7,7 @@ import * as T from 'three';
 import { LightProbeGrid } from 'three/addons/lighting/LightProbeGrid.js';
 import { LightMapper } from 'three/addons/lighting/LightMapper.js';
 import { lightProbeGridIrradiance } from 'three/addons/tsl/lighting/LightProbeGridNode.js';
+import { createPatchRadiositySession } from './webgpu-radiosity.mjs';
 
 const BAKE_CACHE = new Map();
 const BAKE_CACHE_LIMIT = 6;
@@ -983,7 +984,28 @@ export function fillScaleWhenBaked(baked) {
 }
 
 export function createGpuBakeSession(renderer, scene, meshes, options = {}) {
-    if (!renderer?.backend?.isWebGPUBackend || !meshes?.length) return null;
+    const isNativeWebGPU = Boolean(renderer?.backend?.isWebGPUBackend && renderer?.isWebGPURenderer !== false);
+    if (!isNativeWebGPU || options.constrainedWebGPU || !meshes?.length) return null;
+    if (options.model && Array.isArray(options.charts) && options.charts.length > 0 && !options.useLightProbeGrid) {
+        const radiositySession = createPatchRadiositySession(renderer, options.model, options.charts, {
+            constrainedWebGPU: options.constrainedWebGPU,
+            atlasSize: options.atlasSize || 512,
+            maxBounces: options.maxBounces ?? (options.quality === 'high' ? 6 : 6),
+            maxPatches: options.maxPatches ?? 256,
+            sun: options.sun,
+            sunColor: options.sunColor,
+            sunIntensity: options.sunIntensity,
+            hemiSky: options.hemiSky,
+            hemiGround: options.hemiGround,
+            hemiIntensity: options.hemiIntensity,
+            basins: options.basins,
+            palette: options.palette,
+            gutterPx: options.gutterPx ?? 1,
+            tsl: options.tsl,
+            THREE: options.THREE || T,
+        });
+        if (radiositySession) return radiositySession;
+    }
     try {
         const bounds = options.bounds;
         const width = Math.max(8, bounds?.size?.[0] || 24);

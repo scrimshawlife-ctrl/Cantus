@@ -25,7 +25,7 @@ import {
     fillScaleWhenBaked,
     createGpuBakeSession,
 } from './hybrid-light.mjs';
-import { createWaterSurface } from './water-surface.mjs';
+import { createWaterSurface, buildShorelineCausticsNode } from './water-surface.mjs';
 
 export const QUALITY_PRESETS = Object.freeze({
     low: Object.freeze({
@@ -251,6 +251,9 @@ export class WorldView {
             lightmap: null,
             gpu: null,
             water: null,
+            caustics: null,
+            causticsLoading: false,
+            causticsBoundMaterials: [],
             slope: 0.45,
         };
 
@@ -490,6 +493,7 @@ export class WorldView {
     _releaseRenderer() {
         this._pipeline?.dispose();
         this._pipeline = null;
+        this._detachCaustics();
         this._hybrid?.gpu?.dispose();
         if (this._hybrid) this._hybrid.gpu = null;
         this._daylight?.dispose();
@@ -548,6 +552,10 @@ export class WorldView {
             this._pipeline ??= lightPipeline(renderer, this.scene, this.camera, {
                 ssgi: enhanced && Boolean(preset.ssgi),
                 godrays: enhanced && Boolean(preset.godrays) && this.lightingMode === 'morning' && !this._appleCPU,
+                caustics: enhanced && !this.clayMode && this._hybrid.basins.length > 0,
+                causticsSunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
+                causticsSunDir: this._sunInfo.direction,
+                clayMode: this.clayMode,
                 light: this.sunLight,
                 quality: this.quality,
                 shaftTint: this._hybrid.palette?.shaft || [1, 0.9, 0.72],
@@ -749,7 +757,84 @@ export class WorldView {
         return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
     }
 
+    _isNativeWebGPU() {
+        return Boolean(
+            this.rendererKind === 'webgpu' &&
+            this.renderer?.isWebGPURenderer &&
+            this.renderer?.backend?.isWebGPUBackend &&
+            !this._constrainedWebGPU,
+        );
+    }
+
+    _detachCaustics() {
+        if (!this._hybrid) return;
+        for (const mat of this._hybrid.causticsBoundMaterials || []) {
+            if (mat && '_baseEmissiveNode' in mat.userData) {
+                mat.emissiveNode = mat.userData._baseEmissiveNode;
+                delete mat.userData._baseEmissiveNode;
+                mat.needsUpdate = true;
+            }
+        }
+        this._hybrid.causticsBoundMaterials = [];
+        this._hybrid.caustics?.dispose?.();
+        this._hybrid.caustics = null;
+    }
+
+    _bindCausticsToMaterials(caustics) {
+        if (!caustics?.node || !this.materials?.getAll) return;
+        const targets = ['limestone_ashlar', 'limestone_honed', 'timber_soffit', 'timber_endgrain', 'court_gravel'];
+        const bound = [];
+        for (const key of targets) {
+            const mat = this.materials.get(key);
+            if (!mat || !mat.isNodeMaterial) continue;
+            if (!('_baseEmissiveNode' in mat.userData)) {
+                mat.userData._baseEmissiveNode = mat.emissiveNode ?? null;
+            }
+            const base = mat.userData._baseEmissiveNode;
+            mat.emissiveNode = base ? base.add(caustics.node) : caustics.node;
+            mat.needsUpdate = true;
+            bound.push(mat);
+        }
+        this._hybrid.causticsBoundMaterials = bound;
+    }
+
+    _syncCaustics() {
+        const basins = this._appleCPU ? [] : this._hybrid.basins;
+        const canRun = this._isNativeWebGPU() && this._enhancedWebGPU && !this._appleCPU;
+        const shouldEnable = canRun && !this.clayMode && basins.length > 0;
+        if (this._hybrid.caustics) {
+            this._hybrid.caustics.update({
+                enabled: shouldEnable,
+                clayMode: this.clayMode,
+                basins,
+                sunDirection: this._sunInfo.direction,
+                sunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
+            });
+            return;
+        }
+        if (!shouldEnable || this._hybrid.causticsLoading) return;
+        this._hybrid.causticsLoading = true;
+        import('three/tsl')
+            .then((tsl) => {
+                this._hybrid.causticsLoading = false;
+                if (this._disposed || !this._isNativeWebGPU() || !this._enhancedWebGPU) return;
+                if (!this._hybrid.basins.length) return;
+                const caustics = buildShorelineCausticsNode(tsl, this._hybrid.basins, {
+                    enabled: !this.clayMode,
+                    clayMode: this.clayMode,
+                    sunDirection: this._sunInfo.direction,
+                    sunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
+                });
+                this._hybrid.caustics = caustics;
+                this._bindCausticsToMaterials(caustics);
+            })
+            .catch(() => {
+                this._hybrid.causticsLoading = false;
+            });
+    }
+
     _clearHybridLight() {
+        this._detachCaustics();
         this._hybrid.gpu?.dispose();
         this._hybrid.gpu = null;
         this._hybrid.water?.dispose();
@@ -782,36 +867,50 @@ export class WorldView {
         const basins = this._appleCPU ? [] : this._hybrid.basins;
         if (!basins.length) {
             this.waterGroup.visible = false;
+            this._syncCaustics();
             return;
         }
         this._hybrid.water = createWaterSurface(basins, {
             palette: this._hybrid.palette,
             sun: this._sunInfo.direction,
             sunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
-            webgpu: this.rendererKind === 'webgpu' && this._enhancedWebGPU && !this._constrainedWebGPU,
+            webgpu: this._isNativeWebGPU() && this._enhancedWebGPU,
+            constrainedWebGPU: this._constrainedWebGPU,
+            clayMode: this.clayMode,
             quality: this.quality,
         });
         this.waterGroup.add(this._hybrid.water.group);
         this.waterGroup.visible = true;
+        this._syncCaustics();
+    }
+
+    _createGpuBake(atlasSize) {
+        if (!this._isNativeWebGPU() || !this._enhancedWebGPU || !this._buildingMeshes.length) return null;
+        const lighting = LIGHTING_PRESETS[this.lightingMode];
+        return createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
+            bounds: this.shadowBounds || this.bounds,
+            quality: this.quality,
+            atlasSize,
+            constrainedWebGPU: this._constrainedWebGPU,
+            model: this.model,
+            charts: this._hybrid.charts,
+            basins: this._hybrid.basins,
+            palette: this._hybrid.palette,
+            sun: this._sunInfo.direction,
+            sunColor: this._hexRgb(lighting.sunColor),
+            sunIntensity: lighting.sunIntensity,
+            hemiSky: this._hexRgb(lighting.hemiSkyColor),
+            hemiGround: this._hexRgb(lighting.hemiGroundColor),
+            hemiIntensity: lighting.hemiIntensity,
+        });
     }
 
     _syncWaterBackend() {
         if (!this.model) return;
         this._rebuildWater();
-        if (
-            this.rendererKind === 'webgpu' &&
-            this._enhancedWebGPU &&
-            !this._constrainedWebGPU &&
-            this.renderer &&
-            !this._hybrid.gpu &&
-            this._buildingMeshes.length
-        ) {
+        if (this._isNativeWebGPU() && this._enhancedWebGPU && !this._hybrid.gpu && this._buildingMeshes.length) {
             const atlasSize = QUALITY_PRESETS[this.quality]?.lightmapSize ?? 512;
-            this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
-                bounds: this.shadowBounds || this.bounds,
-                quality: this.quality,
-                atlasSize,
-            });
+            this._hybrid.gpu = this._createGpuBake(atlasSize);
         }
     }
 
@@ -871,12 +970,8 @@ export class WorldView {
             const [r, g, b] = this._hybrid.palette.shaft;
             this._pipeline.shaftTint.value.set(r, g, b);
         }
-        if (this.rendererKind === 'webgpu' && this._enhancedWebGPU && !this._constrainedWebGPU && this.renderer) {
-            this._hybrid.gpu = createGpuBakeSession(this.renderer, this.scene, this._buildingMeshes, {
-                bounds: this.shadowBounds || this.bounds,
-                quality: this.quality,
-                atlasSize,
-            });
+        if (this._isNativeWebGPU() && this._enhancedWebGPU) {
+            this._hybrid.gpu = this._createGpuBake(atlasSize);
         }
     }
 
@@ -888,10 +983,11 @@ export class WorldView {
         if (this._modelFrameCount < 6) return;
         if (this._drawMs > 35 && this._metrics.frameCount % 2 === 1) return;
         gpu.tick();
-        if (gpu.done && gpu.mapper?.texture) {
-            gpu.mapper.texture.channel = 1;
-            gpu.mapper.texture.colorSpace = T.LinearSRGBColorSpace;
-            this._hybrid.lightmap = { ...this._hybrid.lightmap, texture: gpu.mapper.texture };
+        const nextTex = gpu.texture || gpu.mapper?.texture;
+        if (gpu.done && nextTex) {
+            nextTex.channel = 1;
+            nextTex.colorSpace = T.LinearSRGBColorSpace;
+            this._hybrid.lightmap = { ...this._hybrid.lightmap, texture: nextTex };
             this._bindHybridLightmaps();
         }
     }
@@ -971,6 +1067,7 @@ export class WorldView {
         this.bounceLight.color.setHex(preset.bounceColor);
         this.bounceLight.intensity = preset.bounceIntensity * fill.bounce;
         this._hybrid.water?.setSun(this._sunInfo.direction, preset.sunColor);
+        this._syncCaustics();
 
         this.sunVolume.visible = !this._appleCPU && this.lightingMode === 'morning';
         const key = [this.lightingMode, ...this._sunInfo.direction].join('/');
@@ -1000,6 +1097,9 @@ export class WorldView {
             const matKey = mesh.userData?.materialKey || mesh.name;
             mesh.material = this.materials.get(matKey, { clayMode: this.clayMode });
         }
+        const causticsOn = !next && this._hybrid.basins.length > 0 && this._isNativeWebGPU() && this._enhancedWebGPU;
+        this._hybrid.water?.setCausticsEnabled(causticsOn, next);
+        this._hybrid.caustics?.update({ enabled: causticsOn, clayMode: next, basins: this._hybrid.basins });
         return this.clayMode;
     }
 
@@ -1780,6 +1880,9 @@ export class WorldView {
             lightmapCharts: this._hybrid.lightmap?.chartCount ?? 0,
             artPatches: this._fields.artSummary()?.patchCount ?? 0,
             gpuBake: this._hybrid.gpu ? (this._hybrid.gpu.failed ? 'failed' : this._hybrid.gpu.done ? 'ready' : 'baking') : 'off',
+            radiosityMode: this._hybrid.gpu?.mode || 'cpu',
+            radiosityBounces: this._hybrid.gpu?.pass ?? 0,
+            causticsActive: Boolean(this._hybrid.caustics?.active && !this.clayMode && this._hybrid.basins.length > 0 && this._isNativeWebGPU()),
         };
     }
 
