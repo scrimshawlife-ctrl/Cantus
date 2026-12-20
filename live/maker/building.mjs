@@ -59,10 +59,26 @@ function redistribution(r, c, along) {
             i = Math.min(N - 1, Math.floor(x));
         return mix(nodes[i], nodes[i + 1], x - i);
     };
-    return { at, nodes };
+    const inv = (u) => {
+        const y = limit(u);
+        let lo = 0,
+            hi = N;
+        while (lo + 1 < hi) {
+            const mid = (lo + hi) >> 1;
+            if (nodes[mid] <= y) lo = mid;
+            else hi = mid;
+        }
+        const span = nodes[lo + 1] - nodes[lo];
+        const frac = span > 1e-12 ? (y - nodes[lo]) / span : 0;
+        return (lo + limit(frac)) / N;
+    };
+    return { at, inv, nodes };
 }
-function transform(g, xyz) {
+function transform(g, xyz, meta = {}) {
     const point = (p) => p.map((x, i) => xyz[i](x));
+    const scale = Number.isFinite(meta.scale) ? meta.scale : 1;
+    const lift = Number.isFinite(meta.lift) ? meta.lift : 1;
+    const inv = Array.isArray(meta.inv) ? meta.inv : null;
     const buffers = {};
     for (const [k, a] of Object.entries(g.buffers)) {
         const next = new Float32Array(a.length);
@@ -77,7 +93,125 @@ function transform(g, xyz) {
     const floors = g.faces
         .filter((f) => ['floor', 'riser'].includes(f.role))
         .map((f) => f.p.map(point));
-    return { buffers, members, floors };
+    const ground = (wx, wz) => {
+        if (!g.ground || !inv) return 0;
+        return xyz[1](g.ground(inv[0](wx), inv[2](wz)));
+    };
+    const floorLimit = (wx, wz, pad = 0) => {
+        if (!g.limit || !inv) return true;
+        return g.limit(inv[0](wx), inv[2](wz), pad / Math.max(1e-6, scale));
+    };
+    const cells = (g.cells || []).map((cell) => ({
+        name: cell.name,
+        volume: Math.max(1, (cell.volume || 100) * scale * scale * scale * lift),
+        loss: Math.max(0, (cell.loss || 0) * scale * scale),
+        contains: (wx, wz, wy = 1.5) => {
+            if (!cell.contains || !inv) return true;
+            return Boolean(cell.contains(inv[0](wx), inv[2](wz), inv[1](wy)));
+        },
+    }));
+    const ports = (g.ports || []).map((p) => ({
+        a: p.a,
+        b: p.b,
+        area: Math.max(0.01, (p.area || 1) * scale * scale * lift),
+        transmission: Number.isFinite(p.transmission) ? p.transmission : 1,
+    }));
+    const blocks = (g.blocks || []).map((b) => {
+        if (b.a && b.b) {
+            return {
+                a: [xyz[0](b.a[0]), xyz[2](b.a[1])],
+                b: [xyz[0](b.b[0]), xyz[2](b.b[1])],
+                r: Math.max(0.02, (b.r || 0.045) * scale),
+            };
+        }
+        if (Number.isFinite(b.r)) {
+            return {
+                x: xyz[0](b.x),
+                z: xyz[2](b.z),
+                r: Math.max(0.04, b.r * scale),
+            };
+        }
+        const x0 = xyz[0](b.x - b.w * 0.5),
+            x1 = xyz[0](b.x + b.w * 0.5),
+            z0 = xyz[2](b.z - b.d * 0.5),
+            z1 = xyz[2](b.z + b.d * 0.5);
+        return {
+            x: 0.5 * (x0 + x1),
+            z: 0.5 * (z0 + z1),
+            w: Math.max(0.02, Math.abs(x1 - x0)),
+            d: Math.max(0.02, Math.abs(z1 - z0)),
+        };
+    });
+    const stations = (g.stations || []).map((s) => {
+        const wx = xyz[0](s.x);
+        const wz = xyz[2](s.z);
+        const fy = xyz[1](g.ground ? g.ground(s.x, s.z) : 0);
+        return {
+            name: s.name,
+            x: wx,
+            y: fy + 1.6,
+            z: wz,
+            floorY: fy,
+            yaw: Number.isFinite(s.yaw) ? s.yaw : 0,
+            pitch: Number.isFinite(s.pitch) ? s.pitch : 0,
+        };
+    });
+    const faces = [];
+    for (const f of g.faces || []) {
+        if (!Array.isArray(f.p) || f.p.length < 3) continue;
+        const pts = f.p.map(point);
+        const a = pts[0], b = pts[1], c = pts[2];
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        const nx = uy * vz - uz * vy,
+            ny = uz * vx - ux * vz,
+            nz = ux * vy - uy * vx;
+        const nl = Math.hypot(nx, ny, nz);
+        if (!(nl > 1e-7)) continue;
+        let area = 0.5 * nl;
+        if (pts.length >= 4) {
+            const d = pts[3];
+            const wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
+            const cx2 = vy * wz - vz * wy,
+                cy2 = vz * wx - vx * wz,
+                cz2 = vx * wy - vy * wx;
+            area += 0.5 * Math.hypot(cx2, cy2, cz2);
+        }
+        let sx = 0, sy = 0, sz = 0;
+        for (const p of pts) {
+            sx += p[0];
+            sy += p[1];
+            sz += p[2];
+        }
+        faces.push({
+            p: pts,
+            n: [nx / nl, ny / nl, nz / nl],
+            area,
+            m: f.m,
+            role: f.role,
+            center: [sx / pts.length, sy / pts.length, sz / pts.length],
+            zone: Number.isInteger(f.zone) ? f.zone : 0,
+        });
+    }
+    const planBounds = Array.isArray(g.bounds) && g.bounds.length === 4
+        ? [xyz[0](g.bounds[0]), xyz[0](g.bounds[1]), xyz[2](g.bounds[2]), xyz[2](g.bounds[3])]
+        : null;
+    return {
+        buffers,
+        members,
+        floors,
+        cells,
+        ports,
+        blocks,
+        stations,
+        faces,
+        ground,
+        limit: floorLimit,
+        outside: Boolean(g.outside),
+        planBounds,
+        scale,
+        lift,
+    };
 }
 function precedent(r, c) {
     const g = build({ id: c.id }),
@@ -91,8 +225,13 @@ function precedent(r, c) {
         (y) => y * scale * lift,
         (z) => size[2] * scale * (Z.at((z - low[2]) / size[2]) - 0.5),
     ];
+    const inv = [
+        (wx) => low[0] + size[0] * X.inv(wx / c.span + 0.5),
+        (wy) => wy / Math.max(1e-6, scale * lift),
+        (wz) => low[2] + size[2] * Z.inv(wz / Math.max(1e-6, size[2] * scale) + 0.5),
+    ];
     return {
-        ...transform(g, maps),
+        ...transform(g, maps, { scale, lift, inv }),
         rules: {
             family: c.id,
             kind: 'Adapted plan',
@@ -295,8 +434,25 @@ function freeHall(r, c) {
         scale = c.span / size[0],
         f = (x) => scale * x;
     const origin = low[2] + size[2] * 0.5;
+    const invScale = 1 / Math.max(1e-6, scale);
+    const worldRows = rows.map((row) => ({
+        z: f(row.z - origin),
+        x: [f(row.x[0]), f(row.x[1])],
+        boundary: f(row.boundary),
+        eave: f(row.eave),
+        rise: f(row.rise),
+        t: row.t,
+        drive: row.drive,
+        motion: row.motion,
+    }));
     return {
-        ...transform(g, [f, f, (z) => f(z - origin)]),
+        ...transform(g, [f, f, (z) => f(z - origin)], {
+            scale,
+            lift: 1,
+            inv: [(wx) => wx * invScale, (wy) => wy * invScale, (wz) => wz * invScale + origin],
+        }),
+        worldRows,
+        spaces: spaces.slice(),
         rules: {
             family: 'hall',
             kind: 'Generated hall',

@@ -68,8 +68,8 @@ const PROPOSAL_META = Object.freeze({
     },
     'cymatic-hall': {
         title: 'Cymatic Hall',
-        subtitle: 'Legacy vibrating-plate column hall',
-        group: 'legacy',
+        subtitle: 'Vibrating-plate vaulted column hall',
+        group: 'proposals',
     },
 });
 
