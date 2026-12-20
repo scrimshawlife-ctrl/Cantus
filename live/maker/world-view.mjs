@@ -814,7 +814,7 @@ export class WorldView {
         }
         if (!shouldEnable || this._hybrid.causticsLoading) return;
         this._hybrid.causticsLoading = true;
-        import('three/tsl')
+        import('./tsl-subset.mjs')
             .then((tsl) => {
                 this._hybrid.causticsLoading = false;
                 if (this._disposed || !this._isNativeWebGPU() || !this._enhancedWebGPU) return;

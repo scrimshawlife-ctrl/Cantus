@@ -1148,7 +1148,7 @@ export function createPatchRadiositySession(renderer, model, charts, options = {
         }
         if (!loadingTsl) {
             loadingTsl = true;
-            import('three/tsl')
+            import('./tsl-subset.mjs')
                 .then((mod) => {
                     if (disposed) return;
                     computePass = buildRadiosityComputePass(mod, buffers, { maxBounces });
