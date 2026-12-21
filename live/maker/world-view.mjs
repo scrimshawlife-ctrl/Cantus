@@ -44,6 +44,15 @@ import {
     resolveCymaticModeFromHz,
 } from './cymatics-engine.mjs';
 import { createCymaticSandSystem } from './cymatic-sand.mjs';
+import {
+    DEFAULT_ENVIRONMENT_ID,
+    resolveEnvironmentId,
+    createEnvironmentSystem,
+} from './environments.mjs';
+import {
+    DEFAULT_REPRESENTATION_ID,
+    getRepresentationPalette,
+} from './material-palettes.mjs';
 
 export const QUALITY_PRESETS = Object.freeze({
     low: Object.freeze({
@@ -174,7 +183,12 @@ export class WorldView {
 
         this.quality = QUALITY_PRESETS[options.quality] ? options.quality : 'default';
         this.lightingMode = LIGHTING_PRESETS[options.lightingMode] ? options.lightingMode : 'morning';
-        this.clayMode = Boolean(options.clayMode);
+        const initialPalette = getRepresentationPalette(
+            options.clayMode ? 'plaster-clay' : (options.representation || DEFAULT_REPRESENTATION_ID),
+        );
+        this.representation = initialPalette.id;
+        this.clayMode = Boolean(options.clayMode || initialPalette.clayMode);
+        this.environmentId = options.environment || DEFAULT_ENVIRONMENT_ID;
         this.architecturalStillMode = Boolean(options.architecturalStillMode);
         this.reducedMotion = Boolean(options.reducedMotion);
         this.refineOnIdle = Boolean(options.refineOnIdle);
@@ -191,6 +205,9 @@ export class WorldView {
             fields: this.canvas ? this._fields : null,
             useTextures: options.useTextures !== false,
         });
+        if (this.representation !== DEFAULT_REPRESENTATION_ID) {
+            this.materials.setRepresentation(this.representation);
+        }
 
         this.scene = new T.Scene();
         this.camera = new T.PerspectiveCamera(
@@ -222,6 +239,10 @@ export class WorldView {
             reducedMotion: this.reducedMotion,
         });
         this.cymaticsGroup = this._cymaticSand.group;
+        this._environment = createEnvironmentSystem({
+            reducedMotion: this.reducedMotion,
+        });
+        this.environmentGroup = this._environment.group;
         this.scene.add(
             this.buildingGroup,
             this.ghostGroup,
@@ -231,6 +252,7 @@ export class WorldView {
             this.waterGroup,
             this.foliageGroup,
             this.cymaticsGroup,
+            this.environmentGroup,
         );
         this._instancedFoliage = null;
         this._idleRefine = {
@@ -569,7 +591,7 @@ export class WorldView {
             const enhanced = this._enhancedWebGPU && !this._constrainedWebGPU;
             this._pipeline ??= lightPipeline(renderer, this.scene, this.camera, {
                 ssgi: enhanced && Boolean(preset.ssgi),
-                godrays: enhanced && Boolean(preset.godrays) && (this.lightingMode === 'morning' || this.lightingMode === 'golden') && !this._appleCPU,
+                godrays: enhanced && Boolean(preset.godrays) && ['morning', 'golden', 'chiaroscuro'].includes(this.lightingMode) && !this._appleCPU,
                 ssr: enhanced && !this.clayMode,
                 bloom: enhanced && !this.clayMode,
                 contactShadows: enhanced && !this.clayMode && this.lightingMode !== 'overcast',
@@ -784,7 +806,7 @@ export class WorldView {
         if (!renderer || this._capturing || !this.model) throw Error('Studio Still requires an active view.');
         const model = this.model;
         const generation = this._daylight;
-        const style = () => [this.overlay, this.clayMode, this.quality, this._highlightState.elementId].join('/');
+        const style = () => [this.overlay, this.clayMode, this.representation, this.environmentId, this.quality, this._highlightState.elementId].join('/');
         const initialStyle = style();
         const { width, height } = renderer.domElement;
         const isValid = () =>
@@ -894,12 +916,34 @@ export class WorldView {
         }
     }
 
+    _usesDoubleSidedShells() {
+        return Boolean(this.model?.renderHints?.doubleSidedShells);
+    }
+
     _clearVolume() {
         this.scene.remove(this.sunVolume);
         for (const mesh of this.sunVolume.children) {
             mesh.geometry.dispose();
             mesh.material.dispose();
         }
+    }
+
+    _rebuildSunVolume() {
+        this._clearVolume();
+        if (!this.model) {
+            this.sunVolume = new T.Group();
+            this.scene.add(this.sunVolume);
+            return;
+        }
+        const preset = this._activeLightingPreset();
+        this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette, {
+            stainedGlass: this.representation === 'alabaster-stained',
+            intensityBoost: Number.isFinite(preset?.shaftBoost)
+                ? preset.shaftBoost
+                : (this.lightingMode === 'golden' ? 1.35 : 1.0),
+        });
+        this.sunVolume.visible = !this._appleCPU && ['morning', 'golden', 'chiaroscuro', 'nocturne'].includes(this.lightingMode);
+        this.scene.add(this.sunVolume);
     }
 
     // --- Model Loading & Geometry Management ---
@@ -925,6 +969,8 @@ export class WorldView {
             this._clearHybridLight();
             this._cymaticSand?.setModel(null, []);
             this._syncCymatics();
+            this._environment?.dispose?.();
+            this.horizonGround.visible = true;
             return this;
         }
 
@@ -942,8 +988,7 @@ export class WorldView {
         this.shadowBounds = computeBuildingShadowBounds(this.model, this.bounds);
         this._syncSunInfo();
         this._hybrid.palette = harmonicPalette(this.model);
-        this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
-        this.scene.add(this.sunVolume);
+        this._rebuildSunVolume();
 
         // Index meshGroups by material and by elementId for O(1)/fast picking and highlights
         const groups = Array.isArray(tess.meshGroups) ? tess.meshGroups : [];
@@ -980,7 +1025,10 @@ export class WorldView {
             geo.computeBoundingSphere();
             geo.computeBoundingBox();
 
-            const mat = this.materials.get(matKey, { clayMode: this.clayMode });
+            const mat = this.materials.get(matKey, {
+                clayMode: this.clayMode,
+                doubleSided: this._usesDoubleSidedShells(),
+            });
             const mesh = new T.Mesh(geo, mat);
             mesh.name = matKey;
             mesh.userData = {
@@ -1013,6 +1061,8 @@ export class WorldView {
             this.bounds.low[1] - 0.04,
             this.bounds.center[2],
         );
+        this._environment?.setEnvironment(this.environmentId, this.model, this._activeLightingPreset());
+        this.horizonGround.visible = false;
 
         // Rebuild bounded world-space indirect bounce probes & twilight architectural wash fixtures
         this._buildBounceProbes();
@@ -1111,6 +1161,8 @@ export class WorldView {
             r.x.toFixed(4), r.y.toFixed(4), this.camera.fov.toFixed(2),
             this.model?.revisionId || 'none',
             this.lightingMode,
+            this.representation,
+            this.environmentId,
             this.clayMode ? 1 : 0,
             this.overlay,
             this._sunInfo.direction.map((v) => v.toFixed(3)).join(','),
@@ -1269,6 +1321,7 @@ export class WorldView {
         const preset = this._activeLightingPreset();
         this._washLights = buildArchitecturalWashLights(this.model, this.shadowBounds || this.bounds, {
             enabled: Boolean(preset?.architecturalWash),
+            mode: this.lightingMode,
         });
         this.scene.add(this._washLights.group);
     }
@@ -1308,8 +1361,9 @@ export class WorldView {
         if (!caustics?.node || !this.materials?.getAll) return;
         const targets = ['limestone_ashlar', 'limestone_honed', 'timber_soffit', 'timber_endgrain', 'court_gravel'];
         const bound = [];
+        const doubleSided = this._usesDoubleSidedShells();
         for (const key of targets) {
-            const mat = this.materials.get(key);
+            const mat = this.materials.get(key, { clayMode: false, doubleSided });
             if (!mat || !mat.isNodeMaterial) continue;
             if (!('_baseEmissiveNode' in mat.userData)) {
                 mat.userData._baseEmissiveNode = mat.emissiveNode ?? null;
@@ -1582,6 +1636,7 @@ export class WorldView {
 
         // Sync sky dome sun vector strictly with directional light
         this._skyUniforms.uSunDir.value.set(sx, sy, sz).normalize();
+        this.materials?.setSunDirection?.(this._sunInfo.direction);
         this._csmRig?.updateBounds?.(sb);
     }
 
@@ -1608,10 +1663,12 @@ export class WorldView {
         this._hybrid.water?.setSun(this._sunInfo.direction, preset.sunColor);
         this._instancedFoliage?.setSunDirection?.(this._sunInfo.direction);
         this._syncCaustics();
-        this._washLights?.setEnabled(Boolean(preset.architecturalWash));
+        this._washLights?.setEnabled(Boolean(preset.architecturalWash), this.lightingMode);
+        this._environment?.setLighting(preset, this._sunInfo.direction);
+        this.materials?.setSunDirection?.(this._sunInfo.direction);
         this.scene.environmentIntensity = Number.isFinite(preset.envIntensity) ? preset.envIntensity : 0.42;
 
-        this.sunVolume.visible = !this._appleCPU && (this.lightingMode === 'morning' || this.lightingMode === 'golden');
+        this.sunVolume.visible = !this._appleCPU && ['morning', 'golden', 'chiaroscuro', 'nocturne'].includes(this.lightingMode);
         const key = [this.lightingMode, Boolean(preset.nishita), ...this._sunInfo.direction].join('/');
         if (this._skyKey !== key) {
             this._skyKey = key;
@@ -1656,13 +1713,12 @@ export class WorldView {
         }
 
         if (this.model) {
-            this._clearVolume();
-            this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
-            this.scene.add(this.sunVolume);
+            this._rebuildSunVolume();
             this._rebuildHybridLight();
             this._updateSunAndShadowFrustum();
         } else {
             this._skyUniforms.uSunDir.value.set(...this._sunInfo.direction).normalize();
+            this.materials?.setSunDirection?.(this._sunInfo.direction);
         }
         this._applyLightingPreset();
         this._pipeline?.dispose();
@@ -1688,18 +1744,87 @@ export class WorldView {
 
     // --- Diagnostic & Inspection Modes ---
 
+    setRepresentation(paletteId = DEFAULT_REPRESENTATION_ID) {
+        const palette = getRepresentationPalette(paletteId);
+        const prevStained = this.representation === 'alabaster-stained';
+        this.representation = palette.id;
+        this.materials.setRepresentation(palette.id);
+        this.materials.setSunDirection(this._sunInfo.direction);
+
+        const nextClay = Boolean(palette.clayMode);
+        if (nextClay !== this.clayMode) {
+            this.clayMode = nextClay;
+            const doubleSided = this._usesDoubleSidedShells();
+            for (const mesh of this._buildingMeshes) {
+                const matKey = mesh.userData?.materialKey || mesh.name;
+                mesh.material = this.materials.get(matKey, { clayMode: this.clayMode, doubleSided });
+            }
+            const causticsOn = !nextClay && this._hybrid.basins.length > 0 && this._isNativeWebGPU() && this._enhancedWebGPU;
+            this._hybrid.water?.setCausticsEnabled(causticsOn, nextClay);
+            this._hybrid.caustics?.update({ enabled: causticsOn, clayMode: nextClay, basins: this._hybrid.basins });
+            this._instancedFoliage?.setClayMode?.(nextClay);
+        }
+
+        const nextStained = this.representation === 'alabaster-stained';
+        if (this.model && nextStained !== prevStained) {
+            this._rebuildSunVolume();
+        }
+        this._disposeIdleRefine();
+        return this.representation;
+    }
+
+    getRepresentation() {
+        return this.representation;
+    }
+
+    setEnvironment(envId = DEFAULT_ENVIRONMENT_ID) {
+        this.environmentId = typeof envId === 'string' && envId.trim() ? envId.trim() : DEFAULT_ENVIRONMENT_ID;
+        const preset = this._activeLightingPreset();
+        if (this.model) {
+            this._environment.setEnvironment(this.environmentId, this.model, preset);
+            this.horizonGround.visible = false;
+        }
+        this._environment.setLighting(preset, this._sunInfo.direction);
+        this._disposeIdleRefine();
+        return this.getEnvironment();
+    }
+
+    getEnvironment() {
+        const st = this._environment?.getState?.();
+        if (this.model && st) return st;
+        const proposalId = this.model?.recipe?.proposalId || this.model?.proposalId || '';
+        return {
+            requestedId: this.environmentId,
+            activeId: resolveEnvironmentId(this.environmentId, proposalId),
+            meshCount: st?.meshCount ?? 0,
+            instanceCount: st?.instanceCount ?? 0,
+            padBounds: st?.padBounds ?? null,
+        };
+    }
+
     setClayMode(enabled) {
         const next = Boolean(enabled);
         if (next === this.clayMode) return this.clayMode;
+        const prevStained = this.representation === 'alabaster-stained';
         this.clayMode = next;
+        const nextRep = next
+            ? 'plaster-clay'
+            : (this.materials.getLastNonClayRepresentation?.() || DEFAULT_REPRESENTATION_ID);
+        this.representation = nextRep;
+        this.materials.setRepresentation(nextRep);
+        this.materials.setSunDirection(this._sunInfo.direction);
+        const doubleSided = this._usesDoubleSidedShells();
         for (const mesh of this._buildingMeshes) {
             const matKey = mesh.userData?.materialKey || mesh.name;
-            mesh.material = this.materials.get(matKey, { clayMode: this.clayMode });
+            mesh.material = this.materials.get(matKey, { clayMode: this.clayMode, doubleSided });
         }
         const causticsOn = !next && this._hybrid.basins.length > 0 && this._isNativeWebGPU() && this._enhancedWebGPU;
         this._hybrid.water?.setCausticsEnabled(causticsOn, next);
         this._hybrid.caustics?.update({ enabled: causticsOn, clayMode: next, basins: this._hybrid.basins });
         this._instancedFoliage?.setClayMode?.(next);
+        if (this.model && (this.representation === 'alabaster-stained') !== prevStained) {
+            this._rebuildSunVolume();
+        }
         this._disposeIdleRefine();
         return this.clayMode;
     }
@@ -1716,9 +1841,7 @@ export class WorldView {
         this.lightingMode = mode;
         this._syncSunInfo();
         if (this.model) {
-            this._clearVolume();
-            this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
-            this.scene.add(this.sunVolume);
+            this._rebuildSunVolume();
             this._rebuildHybridLight();
             this._updateSunAndShadowFrustum();
         }
@@ -2408,6 +2531,9 @@ export class WorldView {
     tick(dtSec, extraInput = {}) {
         if (this._disposed) return null;
         this._tickClapRipples(dtSec);
+        if (!this.reducedMotion) {
+            this._environment?.update?.(dtSec);
+        }
         if (this._cymaticState?.enabled && this._cymaticState?.sandEnabled) {
             this._cymaticSand?.update(dtSec, Math.max(0.35, this._fields?.playbackLevel?.() || 0.5));
         }
@@ -2499,6 +2625,10 @@ export class WorldView {
             quality: this.quality,
             lightingMode: this.lightingMode,
             clayMode: this.clayMode,
+            representation: this.representation,
+            environment: this._environment?.getState?.().activeId || 'none',
+            environmentRequested: this.environmentId,
+            doubleSidedShells: this._usesDoubleSidedShells(),
             architecturalStillMode: this.architecturalStillMode,
             bounceLightCount: this.bounceGroup.children.length,
             bakedGi: Boolean(this._hybrid.baked),
@@ -2535,6 +2665,8 @@ export class WorldView {
             quality: this.quality,
             lightingMode: this.lightingMode,
             clayMode: this.clayMode,
+            representation: this.representation,
+            environment: this.environmentId,
             architecturalStillMode: this.architecturalStillMode,
             reducedMotion: this.reducedMotion,
             sun: { ...this._sunInfo, direction: [...this._sunInfo.direction] },
@@ -2574,6 +2706,7 @@ export class WorldView {
         this.materials.dispose();
         this._fields?.dispose?.();
         this._cymaticSand?.dispose?.();
+        this._environment?.dispose?.();
         this._releaseRenderer();
         this.scene.clear();
         this.model = null;

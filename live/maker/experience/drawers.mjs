@@ -24,6 +24,8 @@ import {
     PRINTER_PRESETS,
     PRINT_SCALE_OPTIONS,
     DEFAULT_PRINT3D_STATE,
+    ENVIRONMENT_PRESETS,
+    REPRESENTATION_PALETTES,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -284,6 +286,12 @@ export function renderViewLightingPanelHTML(state) {
     const lightingBtns = LIGHTING_MODES.map(
         (m) => `<button type="button" class="cx-chip" data-cx="lighting:${m.id}" aria-pressed="${v.lighting === m.id && !sc.enabled}">${escapeHtml(m.label)}</button>`,
     ).join('');
+    const repBtns = REPRESENTATION_PALETTES.map(
+        (p) => `<button type="button" class="cx-chip cx-swatch-chip" data-cx="representation:${p.id}" aria-pressed="${v.representation === p.id}" title="${escapeHtml(p.description)}"><span class="cx-swatch-dot" style="background:${escapeHtml(p.swatchHex)};border-color:${escapeHtml(p.accentHex)}" aria-hidden="true"></span>${escapeHtml(p.label)}</button>`,
+    ).join('');
+    const envBtns = ENVIRONMENT_PRESETS.map(
+        (env) => `<button type="button" class="cx-chip" data-cx="environment:${env.id}" aria-pressed="${v.environment === env.id}" title="${escapeHtml(env.subtitle)}">${escapeHtml(env.label)}</button>`,
+    ).join('');
     const diagBtns = DIAGNOSTIC_MODES.map(
         (m) => `<button type="button" class="cx-chip" data-cx="diagnostic:${m.id}" aria-pressed="${v.diagnostic === m.id}">${escapeHtml(m.label)}</button>`,
     ).join('');
@@ -318,13 +326,18 @@ export function renderViewLightingPanelHTML(state) {
     </div>`
         : `<p class="cx-panel-note">CIE Standard Overcast Sky at 0.85 m AFF on a 1.0 m grid (10,000 lux exterior design sky).</p>`;
 
-    return `<aside class="cx-drawer cx-view-panel" aria-label="Lighting and View">
+    return `<aside class="cx-drawer cx-view-panel" aria-label="Lighting, Materials and Setting">
   <div class="cx-drawer-head">
-    <h2>Lighting &amp; View</h2>
+    <h2>Lighting, Materials &amp; Setting</h2>
     <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
   </div>
   <p class="cx-panel-note" data-cx-renderer>Checking the graphics device…</p>
   <fieldset><legend>Lighting</legend><div class="cx-chip-row">${lightingBtns}</div></fieldset>
+  <fieldset><legend>Architectural Representation</legend><div class="cx-chip-row">${repBtns}</div></fieldset>
+  <fieldset><legend>Surrounding Environment</legend>
+    <div class="cx-chip-row">${envBtns}</div>
+    <p class="cx-panel-note">Visual landscape setting only — automatically excluded from 3D print and CAD exports.</p>
+  </fieldset>
   <details class="cx-disclosure cx-solar-clock" ${v.solarClockExpanded ? 'open' : ''}>
     <summary>Solar Clock (Nishita Sky)</summary>
     <div class="cx-tech-grid">

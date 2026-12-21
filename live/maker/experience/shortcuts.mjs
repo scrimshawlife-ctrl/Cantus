@@ -20,6 +20,10 @@ import {
     DEFAULT_CYMATIC_STATE,
     DEFAULT_PRINT3D_STATE,
     PRINTER_PRESETS,
+    ENVIRONMENT_PRESETS,
+    DEFAULT_ENVIRONMENT_ID,
+    REPRESENTATION_PALETTES,
+    DEFAULT_REPRESENTATION_ID,
     PROPOSAL_CATALOG,
     MISSING_ITEM_LABELS,
     clamp,
@@ -69,6 +73,8 @@ export function createExperienceState(initial = {}) {
             lighting: 'morning-sun',
             overlay: 'none',
             diagnostic: initial.materialMode === 'plain-plaster' ? 'plain-plaster' : 'architectural',
+            representation: initial.materialMode === 'plain-plaster' ? 'plaster-clay' : (initial.representation || DEFAULT_REPRESENTATION_ID),
+            environment: initial.environment || DEFAULT_ENVIRONMENT_ID,
             quality: 'default',
             eyeHeight: 1.6,
             levelVerticals: true,
@@ -355,6 +361,16 @@ export function reduceExperienceState(state, action, context = {}) {
             if (!LIGHTING_MODES.some((m) => m.id === nextView.lighting)) nextView.lighting = state.view.lighting;
             if (!DIAGNOSTIC_MODES.some((m) => m.id === nextView.diagnostic)) nextView.diagnostic = state.view.diagnostic;
             if (!QUALITY_PRESETS.some((q) => q.id === nextView.quality)) nextView.quality = state.view.quality;
+            if (!REPRESENTATION_PALETTES.some((p) => p.id === nextView.representation)) nextView.representation = state.view.representation;
+            if (!ENVIRONMENT_PRESETS.some((e) => e.id === nextView.environment)) nextView.environment = state.view.environment;
+            if (patch.representation !== undefined) {
+                nextView.diagnostic = nextView.representation === 'plaster-clay' ? 'plain-plaster' : 'architectural';
+            } else if (patch.diagnostic !== undefined) {
+                if (patch.diagnostic === 'plain-plaster') nextView.representation = 'plaster-clay';
+                else if (patch.diagnostic === 'architectural' && state.view.representation === 'plaster-clay') {
+                    nextView.representation = DEFAULT_REPRESENTATION_ID;
+                }
+            }
             if (patch.solarClock) {
                 const sc = { ...(state.view.solarClock || DEFAULT_SOLAR_CLOCK), ...patch.solarClock };
                 sc.enabled = Boolean(sc.enabled);

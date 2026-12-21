@@ -1353,7 +1353,9 @@ function createWorldController() {
                         'morning-sun': 'morning',
                         'overcast-sky': 'overcast',
                         golden: 'golden',
+                        chiaroscuro: 'chiaroscuro',
                         twilight: 'twilight',
+                        nocturne: 'nocturne',
                         morning: 'morning',
                         overcast: 'overcast',
                     };
@@ -1361,7 +1363,14 @@ function createWorldController() {
                     if (viewState.solarClock) {
                         worldView.setSolarClock(viewState.solarClock);
                     }
-                    worldView.setClayMode(viewState.diagnostic === 'plain-plaster');
+                    if (viewState.representation) {
+                        worldView.setRepresentation?.(viewState.representation);
+                    } else {
+                        worldView.setClayMode(viewState.diagnostic === 'plain-plaster');
+                    }
+                    if (viewState.environment) {
+                        worldView.setEnvironment?.(viewState.environment);
+                    }
                     worldView.setOverlay(viewState.overlay || 'none');
                     worldView.setQuality(viewState.quality || 'default');
                     worldView.setArchitecturalStillMode(Boolean(viewState.levelVerticals));
@@ -1642,6 +1651,12 @@ function createWorldController() {
         document.querySelector('main').inert = true;
         recording = rawAudio;
         worldView.setModel(revision.model, { tess });
+        if (shell?.state?.view?.representation) {
+            worldView.setRepresentation?.(shell.state.view.representation);
+        }
+        if (shell?.state?.view?.environment) {
+            worldView.setEnvironment?.(shell.state.view.environment);
+        }
         if (revision.pose) {
             worldView.getWalker().jumpToCamera(revision.pose);
             worldView.setCameraPose(revision.pose);
@@ -1826,6 +1841,18 @@ function createWorldController() {
         setCymaticState: (patch) => {
             if (shell) shell.dispatch({ type: 'SET_CYMATICS', patch });
             return syncCymaticsToView(shell?.state?.cymatics || patch);
+        },
+        setRepresentation: (paletteId) => {
+            if (shell) shell.dispatch({ type: 'SET_VIEW', patch: { representation: paletteId } });
+            const res = worldView?.setRepresentation?.(paletteId);
+            worldView?.renderFrame?.();
+            return res;
+        },
+        setEnvironment: (envId) => {
+            if (shell) shell.dispatch({ type: 'SET_VIEW', patch: { environment: envId } });
+            const res = worldView?.setEnvironment?.(envId);
+            worldView?.renderFrame?.();
+            return res;
         },
         getPrintPreflight: (printOpts) => refreshPrintPreflight(printOpts),
         export3dPrint: export3dPrintFile,
@@ -2106,6 +2133,8 @@ async function init() {
                 worldCtrl.worldView?.setClayMode(Boolean(on));
                 worldCtrl.worldView?.renderFrame();
             },
+            setRepresentation: (paletteId) => worldCtrl.setRepresentation(paletteId),
+            setEnvironment: (envId) => worldCtrl.setEnvironment(envId),
             setQuality: (q) => {
                 worldCtrl.worldView?.setQuality(q);
                 worldCtrl.worldView?.renderFrame();

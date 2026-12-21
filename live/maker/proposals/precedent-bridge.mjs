@@ -996,6 +996,75 @@ function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durati
     return { waypoints, routes };
 }
 
+/** @param {string} id @param {any[]} els @param {any[]} ops @param {any} bounds @param {any} gen @param {string | null} [hId] @param {string} [rId] @param {boolean} [clay] */
+function addMonumentLandmarks(id, els, ops, bounds, gen, hId, rId, clay = false) {
+    if (!['rome', 'paris', 'york', 'istanbul', 'karnak', 'athens'].includes(id)) return;
+    const { low: L, high: H, size: S } = bounds, { cos, sin, abs, min, max, hypot } = Math, TAU = Math.PI * 2;
+    const host = hId || els[0]?.id || null, room = rId || els[0]?.roomId || 'rm-main', cl = clamp, rd = (v) => round(v, 3);
+    const sc = Number.isFinite(gen?.scale) ? gen.scale : 1, lf = Number.isFinite(gen?.lift) ? gen.lift : 1, mX = (L[0] + H[0]) / 2, mZ = (L[2] + H[2]) / 2;
+    const st = (i, k) => (Number.isFinite(gen?.stations?.[i]?.[k]) ? gen.stations[i][k] : k === 'x' ? mX : mZ);
+    const Q = (t, a, b, c, d) => t.push([...a, ...b, ...c], [...a, ...c, ...d]);
+    const tube = (t, f, g) => { for (let i = 0; i < 4; i++) Q(t, f[i], f[(i + 1) & 3], g[(i + 1) & 3], g[i]); };
+    const bar = (t, p0, p1, w, d) => {
+        const dv = [0, 1, 2].map((k) => p1[k] - p0[k]), l = hypot(...dv);
+        if (!(l > 0.02)) return;
+        const a = dv.map((v) => v / l), X = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+        const u0 = X(a, abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]), ul = hypot(...u0);
+        if (!(ul > 1e-6)) return;
+        const u = u0.map((v) => v / ul), v = X(a, u), mk = (p) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([su, sv]) => [0, 1, 2].map((k) => p[k] + (u[k] * su * w + v[k] * sv * d) / 2));
+        const f = mk(p0), g = mk(p1); tube(t, f, g); Q(t, f[3], f[2], f[1], f[0]); Q(t, g[0], g[1], g[2], g[3]);
+    };
+    const box = (t, x, y, z, dx, dy, dz) => bar(t, [x, y - dy / 2, z], [x, y + dy / 2, z], dz, dx);
+    const ring = (t, x, y, z, rx, rz, tr, ta, seg, ax) => {
+        const r = [[max(0.08, rx - tr / 2), max(0.08, rz - tr / 2)], [rx + tr / 2, rz + tr / 2]], ha = ta / 2;
+        const mk = (a) => { const c = cos(a), s = sin(a); return [[0, -1], [1, -1], [1, 1], [0, 1]].map(([o, q]) => (ax === 'y' ? [x + r[o][0] * c, y + q * ha, z + r[o][1] * s] : [x + r[o][0] * c, y + r[o][1] * s, z + q * ha])); };
+        for (let i = 0; i < seg; i++) tube(t, mk((TAU * i) / seg), mk((TAU * (i + 1)) / seg));
+    };
+    const emit = (elId, raw, kind = 'trim', mat = 'bronze_patinated') => {
+        if (!raw.length || L.some((v, k) => v + 0.08 >= H[k])) return;
+        const b = buildIndexedMeshSolid(raw.map((tr) => tr.map((v, k) => cl(v, L[k % 3] + 0.04, H[k % 3] - 0.04))));
+        if (b.triCount > 0) els.push({ id: elId, roomId: room, kind, material: resolveMaterialKey(mat, { clayMode: clay }) || mat, solid: b.solid, size: [0, 1, 2].map((k) => round(max(0.01, b.bounds.high[k] - b.bounds.low[k]), 4)), bounds: b.bounds, structuralRole: kind === 'glazing' ? 'enclosure' : 'trim', acousticRole: 'none', collision: false });
+    };
+    const open = (opId, c, n, W, Hh, kind = 'clerestory') => {
+        const sky = abs(n[1]) > 0.85, rev = 0.28, w = rd(min(W, max(0.2, S[0] - 0.82))), h = rd(min(Hh, max(0.2, (sky ? S[2] : S[1]) - 0.82)));
+        const y0 = sky ? L[1] + 1.5 : L[1] + h / 2 + 0.22, y1 = sky ? H[1] - 0.22 : H[1] - h / 2 - 0.22;
+        if (!(w >= 0.3 && h >= 0.3) || y0 > y1) return;
+        const p = (k) => (sky ? (k ? h : w) : abs(n[k]) * rev + (1 - abs(n[k])) * w) / 2 + 0.34;
+        const cen = [0, 1, 2].map((k) => (k === 1 ? rd(cl(c[1], y0, y1)) : rd(L[k] + p(k) <= H[k] - p(k) ? cl(c[k], L[k] + p(k), H[k] - p(k)) : (L[k] + H[k]) / 2)));
+        ops.push({ id: opId, hostElementId: host, elementId: host, kind, sealed: false, center: cen, width: w, height: h, sillY: sky ? cen[1] : rd(cen[1] - h / 2), revealDepth: rev, normal: n.map((v) => round(v, 4)), glazed: true, glazingInset: 0.12, connectsRooms: [room, 'exterior'] });
+    };
+    /** @type {number[][]} */
+    const t = [], cx = st(id === 'paris' || id === 'york' ? 0 : 1, 'x'), cz = st(1, 'z');
+    if (id === 'rome') {
+        const rOc = cl(4.45 * sc, 1.05, min(S[0], S[2]) * 0.24), rO = min(rOc * 1.9, S[0] * 0.42), rT = cl(0.32 * sc, 0.12, 0.34), oT = cl(0.16 * sc, 0.07, 0.18);
+        const ocY = cl(H[1] - max(0.28, 0.6 * sc), L[1] + S[1] * 0.86, H[1] - 0.24), yO = max(L[1] + S[1] * 0.65, ocY - rO * 0.16 * lf), sp = rd(cl(rOc * 1.92, 1.6, 8.6));
+        ring(t, cx, ocY, cz, rOc, rOc, rT, rT * 1.15, 32, 'y'); ring(t, cx, yO, cz, rO, rO, oT, oT, 32, 'y');
+        for (let i = 0; i < 16; i++) { const a = (TAU * i) / 16, c = cos(a), s = sin(a); bar(t, [cx + rOc * c, ocY - 0.04, cz + rOc * s], [cx + rO * c, yO, cz + rO * s], oT * 0.85, oT * 0.85); }
+        emit('el-rome-oculus-bronze', t); open('op-pantheon-oculus', [cx, ocY - 0.25, cz], [0, 1, 0], sp, sp, 'oculus');
+    } else if (id === 'paris' || id === 'york') {
+        const P = id === 'paris', rR = cl(P ? 3.8 * sc : 3.8, 1.35, min(S[0] * 0.135, S[1] * 0.14, 3.8)), rt = cl(rR * 0.09, 0.1, 0.28), rZ = P ? H[2] - 0.65 : L[2] + 0.72;
+        const rY = cl(L[1] + S[1] * (P ? 0.62 : 0.56), L[1] + rR + 0.5, H[1] - rR - 0.45), nX = P ? cl(6.5 * sc, 2.1, S[0] * 0.34) : cl(S[0] * 0.44, 3, S[0] * 0.46);
+        const lY = L[1] + S[1] * (P ? 0.64 : 0.48), lH = cl(S[1] * 0.16, 1.2, 3.8), spZ = S[2] * (P ? 0.56 : 0.36), cZ = P ? mZ + S[2] * 0.1 : cz;
+        /** @type {number[][]} */
+        const g = [];
+        ring(g, cx, rY, rZ, rR * 0.48, rR * 0.48, rR * 0.96, 0.05, 32, 'z'); ring(t, cx, rY, rZ, rR, rR, rt, 0.18, 32, 'z'); ring(t, cx, rY, rZ, rR * 0.24, rR * 0.24, rt * 0.7, 0.18, 16, 'z');
+        for (let i = 0; i < 12; i++) { const a = (TAU * i) / 12, c = cos(a), s = sin(a); bar(t, [cx + rR * 0.24 * c, rY + rR * 0.24 * s, rZ], [cx + rR * 0.97 * c, rY + rR * 0.97 * s, rZ], rt * 0.4, 0.14); }
+        for (const s of [-1, 1]) for (let k = 0, xw = cx + s * nX, bw = cl(spZ / 6.4, 0.65, 2.4); k < 4; k++) { const zb = cZ + ((k - 1.5) / 3.2) * spZ; box(g, xw, lY, zb, 0.05, lH, bw); for (const d of [-0.5, 0.5]) box(t, xw, lY, zb + d * bw, 0.12, lH + 0.08, 0.08); }
+        emit(`el-${id}-rose-glazing`, g, 'glazing', 'glazing_clear'); emit(`el-${id}-rose-tracery`, t);
+        const rw = rd(cl(rR * 1.45, 1.4, 4.8)), cW = rd(cl(spZ * 0.24, 1.2, 4.2)), cH = rd(cl(lH * 0.72, 0.8, 2.4));
+        open(`op-${id}-rose-clerestory`, [cx, rY, rZ], [0, 0, P ? -1 : 1], rw, rw); for (const s of [-1, 1]) open(`op-${id}-clerestory-${s < 0 ? 'w' : 'e'}`, [cx + s * nX, lY, cZ], [-s, 0, 0], cW, cH);
+    } else if (id === 'istanbul') {
+        const dY = L[1] + S[1] * 0.66, dH = cl(3.1 * sc * lf, 0.7, S[1] * 0.12), rx = cl(15.3 * sc, 2, S[0] * 0.42), rz = cl(16.1 * sc, 2, S[2] * 0.38), rT = cl(0.26 * sc, 0.12, 0.26);
+        ring(t, cx, dY, cz, rx, rz, rT, rT, 32, 'y'); ring(t, cx, dY + dH, cz, rx, rz, rT * 0.8, rT * 0.8, 32, 'y'); emit('el-istanbul-drum-cornice', t);
+        for (let k = 0, w = rd(cl(rx * 0.3, 0.65, 1.8)), h = rd(cl(dH * 0.82, 0.55, 1.35)); k < 8; k++) { const a = (TAU * k) / 8; open(`op-istanbul-drum-${k + 1}`, [cx + rx * 0.96 * sin(a), dY + dH / 2, cz + rz * 0.96 * cos(a)], [sin(a), 0, cos(a)], w, h); }
+    } else {
+        const K = id === 'karnak', fY = L[1] + S[1] * (K ? 0.84 : 0.64), runZ = max(1.2, S[2] - 1.4), bH = cl(S[1] * 0.025, 0.09, 0.24), bT = cl(S[0] * 0.008, 0.08, 0.2);
+        const hX = K ? cl(5.15 * sc, 0.9, S[0] * 0.24) : cl(S[0] * 0.45, 3, S[0] * 0.47), clX = K ? cl(8 * sc, 1.2, S[0] * 0.32) : cl(9.2 * sc, 2.2, S[0] * 0.34), clY = L[1] + S[1] * (K ? 0.72 : 0.66);
+        for (const s of [-1, 1]) { box(t, mX + s * hX, fY, mZ, bT, bH, runZ); box(t, mX, fY, mZ + s * runZ * 0.48, hX * 2, bH, bT); if (!K) box(t, mX + s * clX, L[1] + S[1] * 0.68, mZ, bT, bH, runZ * 0.62); }
+        emit(`el-${id}-frieze-bronze`, t); for (const s of [-1, 1]) open(`op-${id}-nave-clerestory-${s < 0 ? 'w' : 'e'}`, [mX + s * clX, clY, mZ], [-s, 0, 0], rd(cl(S[2] * (K ? 0.24 : 0.14), 1, 4)), rd(cl(S[1] * (K ? 0.16 : 0.1), 0.45, 1.35)));
+    }
+}
+
 /**
  * Main builder for Cymatic Hall (`cymatic-hall`) and the 12 Adapted Precedents.
  *
@@ -1363,6 +1432,8 @@ export function buildBridgedProposal(proposalId, ctx, recipe, plate) {
         },
     ];
 
+    addMonumentLandmarks(proposalId, elements, openings, { low, high, size }, generated, hostElementId, primaryRoomId, clayMode);
+
     // 4. Walkable Floors, Obstacles, Waypoints, Routes & Cameras
     const floors = buildWalkableFloors(proposalId, generated, planBounds, roomIds, high[1]);
     const obstacles = buildObstacles(proposalId, generated, low[1], high[1]);
@@ -1698,6 +1769,7 @@ export function buildBridgedProposal(proposalId, ctx, recipe, plate) {
         proposalId,
         title,
         units: CANONICAL_UNITS,
+        renderHints: { doubleSidedShells: true },
         bounds,
         site,
         rooms,

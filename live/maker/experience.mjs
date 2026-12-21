@@ -26,6 +26,10 @@ import {
     PRINTER_PRESETS,
     PRINT_SCALE_OPTIONS,
     DEFAULT_PRINT3D_STATE,
+    ENVIRONMENT_PRESETS,
+    DEFAULT_ENVIRONMENT_ID,
+    REPRESENTATION_PALETTES,
+    DEFAULT_REPRESENTATION_ID,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -99,6 +103,10 @@ export {
     PRINTER_PRESETS,
     PRINT_SCALE_OPTIONS,
     DEFAULT_PRINT3D_STATE,
+    ENVIRONMENT_PRESETS,
+    DEFAULT_ENVIRONMENT_ID,
+    REPRESENTATION_PALETTES,
+    DEFAULT_REPRESENTATION_ID,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -778,6 +786,12 @@ export class ExperienceShell {
             }
         } else if (cmd.startsWith('lighting:')) {
             this.dispatch({ type: 'SET_VIEW', patch: { lighting: cmd.slice(9) } });
+            this.callbacks.onViewChange?.(this.state.view);
+        } else if (cmd.startsWith('representation:')) {
+            this.dispatch({ type: 'SET_VIEW', patch: { representation: cmd.slice(15) } });
+            this.callbacks.onViewChange?.(this.state.view);
+        } else if (cmd.startsWith('environment:')) {
+            this.dispatch({ type: 'SET_VIEW', patch: { environment: cmd.slice(12) } });
             this.callbacks.onViewChange?.(this.state.view);
         } else if (cmd.startsWith('diagnostic:')) {
             this.dispatch({ type: 'SET_VIEW', patch: { diagnostic: cmd.slice(11) } });

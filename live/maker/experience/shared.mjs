@@ -25,6 +25,16 @@ import {
     PRINTER_PRESETS,
     PRINT_SCALE_OPTIONS,
 } from '../exchange/study-model.mjs';
+import {
+    ENVIRONMENT_PRESETS,
+    DEFAULT_ENVIRONMENT_ID,
+    resolveEnvironmentId,
+} from '../environments.mjs';
+import {
+    REPRESENTATION_PALETTES,
+    DEFAULT_REPRESENTATION_ID,
+    getRepresentationPalette,
+} from '../material-palettes.mjs';
 
 export {
     ACOUSTIC_TARGET_PRESETS,
@@ -39,6 +49,12 @@ export {
     resolveCymaticModeFromHz,
     PRINTER_PRESETS,
     PRINT_SCALE_OPTIONS,
+    ENVIRONMENT_PRESETS,
+    DEFAULT_ENVIRONMENT_ID,
+    resolveEnvironmentId,
+    REPRESENTATION_PALETTES,
+    DEFAULT_REPRESENTATION_ID,
+    getRepresentationPalette,
 };
 
 export const DEFAULT_PRINT3D_STATE = Object.freeze({
@@ -71,7 +87,9 @@ export const EXPERIENCE_MODES = Object.freeze([
 export const LIGHTING_MODES = Object.freeze([
     { id: 'morning-sun', label: 'Morning Sun', azimuthDeg: 102, altitudeDeg: 32 },
     { id: 'golden', label: 'Golden Hour', azimuthDeg: 118, altitudeDeg: 14 },
+    { id: 'chiaroscuro', label: 'Cathedral Chiaroscuro', azimuthDeg: 124, altitudeDeg: 22 },
     { id: 'twilight', label: 'Twilight', azimuthDeg: 134, altitudeDeg: 4.5 },
+    { id: 'nocturne', label: 'Celestial Nocturne', azimuthDeg: 148, altitudeDeg: 20 },
     { id: 'overcast-sky', label: 'Overcast Sky', azimuthDeg: 180, altitudeDeg: 58 },
 ]);
 
