@@ -8,6 +8,27 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 const ARCHITECTURAL_WASH_COLOR = 0xffb974; // ~2900 K warm museum tungsten grazing wash
 const MAX_ARCHITECTURAL_WASH_LIGHTS = 6;
 
+const WASH_MOOD_PROFILES = Object.freeze({
+    twilight: Object.freeze({
+        color: ARCHITECTURAL_WASH_COLOR, // 2900 K museum tungsten grazing wash
+        intensityMultiplier: 1.0,
+        distanceMultiplier: 1.0,
+        yOffsetFactor: 1.0,
+    }),
+    chiaroscuro: Object.freeze({
+        color: 0xff9f4a, // 2400 K rich amber candlelight / brazier uplight pools
+        intensityMultiplier: 1.35,
+        distanceMultiplier: 1.05,
+        yOffsetFactor: 0.45,
+    }),
+    nocturne: Object.freeze({
+        color: 0xffc068, // glowing golden interior lantern illumination
+        intensityMultiplier: 1.75,
+        distanceMultiplier: 1.25,
+        yOffsetFactor: 0.92,
+    }),
+});
+
 /**
  * @param {number} v
  * @param {number} lo
@@ -238,15 +259,17 @@ function polygonMetricsXZ(poly) {
 }
 
 /**
- * Deterministically compute up to 6 bounded world-space warm 2900 K (0xffb974)
- * architectural grazing wash PointLights placed near interior colonnade piers,
- * galleries, and lantern chambers (derived from model.rooms / model.elements,
- * NEVER camera-attached).
+ * Deterministically compute up to 6 bounded world-space architectural grazing wash
+ * PointLights placed near interior colonnade piers, galleries, and lantern chambers
+ * (derived from model.rooms / model.elements, NEVER camera-attached), with per-mood
+ * tuning for Twilight (2900 K), Chiaroscuro (2400 K low brazier pools), and Nocturne
+ * (glowing golden interior lanterns).
  *
  * @param {any} model
  * @param {any} bounds
  * @param {{
  *   enabled?: boolean,
+ *   mode?: 'twilight' | 'chiaroscuro' | 'nocturne' | string,
  *   maxLights?: number,
  *   color?: number,
  *   intensityScale?: number,
@@ -261,7 +284,8 @@ export function buildArchitecturalWashLights(model, bounds, options = {}) {
         0,
         MAX_ARCHITECTURAL_WASH_LIGHTS,
     );
-    const color = Number.isFinite(options?.color) ? Number(options.color) : ARCHITECTURAL_WASH_COLOR;
+    const hasCustomColor = Number.isFinite(options?.color);
+    const customColor = hasCustomColor ? Number(options.color) : ARCHITECTURAL_WASH_COLOR;
     const intensityScale = Number.isFinite(options?.intensityScale) ? Math.max(0, Number(options.intensityScale)) : 1.0;
 
     const radius = extractRadius(bounds);
@@ -275,6 +299,7 @@ export function buildArchitecturalWashLights(model, bounds, options = {}) {
      *   score: number,
      *   x: number,
      *   y: number,
+     *   floorY: number,
      *   z: number,
      *   intensity: number,
      *   distance: number,
@@ -304,6 +329,7 @@ export function buildArchitecturalWashLights(model, bounds, options = {}) {
                 score: clearH * 10 + poly.area,
                 x: poly.cx,
                 y: floorY + clamp(clearH * 0.52, 2.2, 5.2),
+                floorY,
                 z: poly.cz,
                 intensity: 16.0 * intensityScale,
                 distance: 22.0,
@@ -316,6 +342,7 @@ export function buildArchitecturalWashLights(model, bounds, options = {}) {
                 score: poly.area,
                 x: poly.cx,
                 y: floorY + clamp(clearH * 0.68, 1.9, 3.6),
+                floorY,
                 z: poly.cz,
                 intensity: (isCovered ? 9.5 : 11.5) * intensityScale,
                 distance: isCovered ? 15.0 : 17.5,
@@ -342,6 +369,7 @@ export function buildArchitecturalWashLights(model, bounds, options = {}) {
                 score: h * 8,
                 x: cx,
                 y: lo[1] + clamp(h * 0.45, 2.0, 4.8),
+                floorY: lo[1],
                 z: cz,
                 intensity: 15.0 * intensityScale,
                 distance: 21.0,
@@ -362,6 +390,7 @@ export function buildArchitecturalWashLights(model, bounds, options = {}) {
                 score: h * 4,
                 x: cx + (toCenterX / len) * offset,
                 y: lo[1] + clamp(h * 0.62, 1.6, 3.2),
+                floorY: lo[1],
                 z: cz + (toCenterZ / len) * offset,
                 intensity: 8.5 * intensityScale,
                 distance: 14.0,
@@ -402,46 +431,89 @@ export function buildArchitecturalWashLights(model, bounds, options = {}) {
             score: 1,
             x: bCx,
             y: floorY + 2.4,
+            floorY,
             z: bCz,
             intensity: 11.0 * intensityScale,
             distance: 18.0,
         });
     }
 
+    /**
+     * @param {string | undefined} mode
+     * @returns {'twilight' | 'chiaroscuro' | 'nocturne'}
+     */
+    const resolveMood = (mode) => {
+        if (mode === 'chiaroscuro' || mode === 'nocturne' || mode === 'twilight') {
+            return mode;
+        }
+        return 'twilight';
+    };
+
     const initialEnabled = Boolean(options?.enabled ?? false);
-    /** @type {Array<{ light: T.PointLight, baseIntensity: number }>} */
+    /** @type {'twilight' | 'chiaroscuro' | 'nocturne'} */
+    let activeMode = resolveMood(options?.mode);
+    /** @type {Array<{ light: T.PointLight, baseIntensity: number, baseDistance: number, baseY: number, floorY: number }>} */
     const entries = [];
     /** @type {T.PointLight[]} */
     const lights = [];
 
     for (const c of selected) {
-        const light = new T.PointLight(color, initialEnabled ? c.intensity : 0, c.distance, 2);
+        const light = new T.PointLight(customColor, 0, c.distance, 2);
         light.name = c.id;
         light.position.set(c.x, c.y, c.z);
         light.castShadow = false;
-        light.visible = initialEnabled;
+        light.visible = false;
         group.add(light);
-        entries.push({ light, baseIntensity: c.intensity });
+        entries.push({
+            light,
+            baseIntensity: c.intensity,
+            baseDistance: c.distance,
+            baseY: c.y,
+            floorY: c.floorY,
+        });
         lights.push(light);
     }
 
-    group.visible = initialEnabled;
+    /**
+     * @param {boolean} enabled
+     * @param {'twilight' | 'chiaroscuro' | 'nocturne' | string} [mode='twilight']
+     */
+    const applyMood = (enabled, mode = 'twilight') => {
+        const next = Boolean(enabled);
+        const moodKey = resolveMood(mode);
+        activeMode = moodKey;
+        const profile = WASH_MOOD_PROFILES[moodKey];
+        const lightColor = moodKey === 'twilight' && hasCustomColor ? customColor : profile.color;
+
+        group.visible = next;
+        for (const entry of entries) {
+            entry.light.color.setHex(lightColor);
+            entry.light.distance = entry.baseDistance * profile.distanceMultiplier;
+            const relY = Math.max(0.65, (entry.baseY - entry.floorY) * profile.yOffsetFactor);
+            entry.light.position.y = entry.floorY + relY;
+            entry.light.visible = next;
+            entry.light.intensity = next ? entry.baseIntensity * profile.intensityMultiplier : 0;
+        }
+        return next;
+    };
+
+    applyMood(initialEnabled, activeMode);
 
     return {
         group,
         lights,
-        /** @param {boolean} enabled */
-        setEnabled(enabled) {
-            const next = Boolean(enabled);
-            group.visible = next;
-            for (const entry of entries) {
-                entry.light.visible = next;
-                entry.light.intensity = next ? entry.baseIntensity : 0;
-            }
-            return next;
+        /**
+         * @param {boolean} enabled
+         * @param {'twilight' | 'chiaroscuro' | 'nocturne' | string} [mode='twilight']
+         */
+        setEnabled(enabled, mode = 'twilight') {
+            return applyMood(enabled, mode);
         },
         isEnabled() {
             return group.visible;
+        },
+        getMode() {
+            return activeMode;
         },
         dispose() {
             for (const entry of entries) {

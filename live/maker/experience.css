@@ -1249,3 +1249,17 @@
     border: 1px solid var(--cx-delta-border);
     color: var(--cx-accent);
 }
+
+.cx-swatch-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.cx-swatch-dot {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    border: 2px solid;
+    flex-shrink: 0;
+}

@@ -1,6 +1,10 @@
 # Cantus handoff
 
-See the [release notes](CHANGELOG.md) for the current package version (`2.0.0-rc.13`) and the [production checks](docs/production-smoke.md) for live verification.
+See the [release notes](CHANGELOG.md) for the current package version (`2.0.0-rc.14`) and the [production checks](docs/production-smoke.md) for live verification.
+
+## Architecture 2.0 RC 14 — Monumental Reference Models, 6 Environments, 7 Material Palettes & Dramatic Lighting
+
+- **Reference Monuments, Environments & Materiality:** Fixed single-sided shell backface culling on all 12 bridged historical monuments (Pantheon dome, Notre-Dame Gothic vaults, Hagia Sophia pendentives) with landmark bronze oculus/rose tracery and volumetric sunbeam apertures; added 6 render-only selectable procedural environments (`environments.mjs`, strictly excluded from 3D print/CAD); added 7 real-time TSL architectural representation palettes (`material-palettes.mjs`, including Basalt & Molten Gold, Translucent Alabaster & Stained Glass, Board-Formed Concrete & Corten, Carrara Marble & Lapis, and Museum Basswood Maquette); and added **Cathedral Chiaroscuro**, **Celestial Nocturne** (680-star dome), procedural sunlit clouds, and oculus/stained-glass volumetric shafts (`373/373` tests passing, `5.93 MB` offline bundle, `0` Dawn WebGPU errors).
 
 ## Architecture 2.0 RC 13 — Living Cymatics Lab, WebGPU Visual Fidelity & 3D Print Studio
 

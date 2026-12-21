@@ -1,3 +1,4 @@
+// @ts-check
 // Procedural, deterministic, 100% local/offline Three.js PBR material system
 // for Cantus (`cantus/architecture/2`), aligned with `MATERIAL_PALETTE` in `craft.mjs`.
 //
@@ -7,7 +8,13 @@
 import * as T from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { MATERIAL_PALETTE, resolveMaterialKey } from './craft.mjs';
-import { applyProceduralPbrNodes, createPhysicalGlazingMaterial } from './procedural-materials.mjs';
+import { DEFAULT_REPRESENTATION_ID, getRepresentationPalette } from './material-palettes.mjs';
+import {
+    applyProceduralPbrNodes,
+    createPhysicalGlazingMaterial,
+    createRepresentationUniforms,
+    updateRepresentationUniforms,
+} from './procedural-materials.mjs';
 
 export const MATERIAL_KEYS = Object.freeze(Object.keys(MATERIAL_PALETTE));
 
@@ -500,6 +507,127 @@ function makeTextureFromRGBA(rgba, width, height, { srgb = false, repeatX = 1, r
 
 // --- Material Library Factory ---
 
+/**
+ * Apply representation palette updates to a single material instance.
+ * NodeMaterials are driven live by shared `repUniforms` (zero recompile), while
+ * standard `MeshStandardMaterial` fallbacks (WebGL 2 / headless) update scalar PBR props.
+ * @param {any} mat
+ * @param {string} key
+ * @param {import('./material-palettes.mjs').RepresentationPalette} palette
+ */
+function applyPaletteToMaterial(mat, key, palette) {
+    if (!mat) return;
+    const spec = mat.userData?.spec || MATERIAL_SPECS[key] || MATERIAL_SPECS.limestone_ashlar;
+
+    if (key === 'plain_plaster') {
+        mat.color.set(palette.clayMode ? (palette.plasterColor || '#e2ddd4') : spec.colorHex);
+        mat.roughness = spec.roughness;
+        mat.metalness = 0.0;
+        mat.needsUpdate = true;
+        return;
+    }
+
+    if (mat.isNodeMaterial) {
+        // Shared TSL repUniforms drive color, roughness, metalness, SSS, and stained glass live.
+        if (key === 'bronze_patinated') {
+            mat.metalness = palette.metalMetalness;
+        }
+        return;
+    }
+
+    const isDefault = palette.id === DEFAULT_REPRESENTATION_ID;
+    const baseMap = mat.userData?.baseMap ?? null;
+    const scaleRough = (target) => (
+        mat.roughnessMap
+            ? Math.max(0.18, Math.min(1.0, target / Math.max(0.2, spec.roughness)))
+            : target
+    );
+
+    if (isDefault) {
+        if (mat.map !== baseMap) {
+            mat.map = baseMap;
+            mat.needsUpdate = true;
+        }
+        mat.color.set(baseMap ? 0xffffff : spec.colorHex);
+        mat.roughness = mat.roughnessMap ? 1.0 : spec.roughness;
+        mat.metalness = spec.metalness;
+        if (key === 'glazing_clear') {
+            mat.opacity = spec.opacity;
+        }
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+        mat.needsUpdate = true;
+        return;
+    }
+
+    if (key === 'limestone_ashlar') {
+        if (mat.map !== baseMap) mat.map = baseMap;
+        mat.color.set(palette.stoneColor);
+        mat.roughness = scaleRough(palette.stoneRoughness);
+        mat.metalness = 0.0;
+        if (palette.sssStrength > 0.2) {
+            mat.emissive.set('#d6ae6c');
+            mat.emissiveIntensity = 0.14;
+        } else {
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+        }
+        mat.needsUpdate = true;
+    } else if (key === 'limestone_honed') {
+        if (mat.map !== baseMap) mat.map = baseMap;
+        mat.color.set(palette.floorColor);
+        mat.roughness = scaleRough(palette.floorRoughness);
+        mat.metalness = 0.0;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+        mat.needsUpdate = true;
+    } else if (key === 'timber_soffit') {
+        if (mat.map !== baseMap) mat.map = baseMap;
+        mat.color.set(palette.timberColor);
+        mat.roughness = scaleRough(palette.timberRoughness);
+        mat.metalness = 0.0;
+        mat.needsUpdate = true;
+    } else if (key === 'timber_endgrain') {
+        if (mat.map !== baseMap) mat.map = baseMap;
+        mat.color.set(palette.timberEndgrainColor || palette.timberColor);
+        mat.roughness = scaleRough(palette.timberRoughness);
+        mat.metalness = 0.0;
+        mat.needsUpdate = true;
+    } else if (key === 'bronze_patinated') {
+        // Detach dark bronze albedo map on non-default palettes so molten gold, Corten,
+        // ultramarine lapis, and brass render with true chroma while keeping normal/roughness maps.
+        if (mat.map !== null) mat.map = null;
+        mat.color.set(palette.metalColor);
+        mat.metalness = palette.metalMetalness;
+        mat.roughness = scaleRough(palette.metalRoughness);
+        mat.needsUpdate = true;
+    } else if (key === 'glazing_clear') {
+        if (palette.stainedGlass > 0.5) {
+            mat.color.set('#a82846');
+            mat.opacity = 0.76;
+            mat.roughness = 0.16;
+            mat.emissive.set('#9c2e48');
+            mat.emissiveIntensity = 0.35;
+        } else {
+            mat.color.set(spec.colorHex);
+            mat.opacity = spec.opacity;
+            mat.roughness = spec.roughness;
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+        }
+        mat.needsUpdate = true;
+    } else if (key === 'court_gravel') {
+        if (mat.map !== baseMap) mat.map = baseMap;
+        mat.color.set(palette.floorColor);
+        mat.needsUpdate = true;
+    }
+}
+
+/**
+ * Create a calibrated PBR material library with live TSL representation uniforms,
+ * lazy DoubleSide monument shell variants, and clean CPU/headless fallback.
+ * @param {Record<string, any>} [options={}]
+ */
 export function createMaterialLibrary(options = {}) {
     const quality = ['low', 'default', 'high'].includes(options.quality) ? options.quality : 'default';
     const textureSize = Number.isFinite(options.textureSize)
@@ -509,9 +637,26 @@ export function createMaterialLibrary(options = {}) {
     const anisotropy = Math.min(maxAnisotropy, quality === 'high' ? 8 : quality === 'low' ? 1 : 4);
     const useTextures = options.useTextures !== false;
 
+    const repUniforms = createRepresentationUniforms();
     const materials = new Map();
+    const doubleSidedVariants = new Map();
     const textures = [];
+    const sunDirection = new T.Vector3(0.830, 0.530, 0.176).normalize();
+    let activeRepresentationId = DEFAULT_REPRESENTATION_ID;
+    let lastNonClayRepresentationId = DEFAULT_REPRESENTATION_ID;
+    let currentEnvMap = null;
     let disposed = false;
+
+    function bindNodeLayers(mat, key) {
+        if (!options.fields) return;
+        applyProceduralPbrNodes(mat, key, repUniforms);
+        options.fields.bind(mat, key);
+        if (mat.userData?.baseEmissiveNode && key !== 'glazing_clear') {
+            mat.emissiveNode = mat.emissiveNode
+                ? mat.emissiveNode.add(mat.userData.baseEmissiveNode)
+                : mat.userData.baseEmissiveNode;
+        }
+    }
 
     for (const key of MATERIAL_KEYS) {
         const spec = MATERIAL_SPECS[key] || MATERIAL_SPECS.limestone_ashlar;
@@ -558,7 +703,7 @@ export function createMaterialLibrary(options = {}) {
         const depthWrite = 'depthWrite' in spec ? Boolean(spec.depthWrite) : !isGlass;
         let mat;
         if (isGlass && options.fields) {
-            mat = createPhysicalGlazingMaterial(spec, { name: key });
+            mat = createPhysicalGlazingMaterial(spec, { name: key, repUniforms });
         } else {
             const Material = options.fields ? MeshStandardNodeMaterial : T.MeshStandardMaterial;
             mat = new Material({
@@ -584,23 +729,138 @@ export function createMaterialLibrary(options = {}) {
         }
 
         mat.userData = {
+            ...mat.userData,
             materialKey: key,
             spec,
+            baseMap: map,
             baseRoughness: isGlass && options.fields ? mat.roughness : spec.roughness,
             baseMetalness: spec.metalness,
             isGlazing: isGlass,
+            doubleSided: mat.side === T.DoubleSide,
+            repUniforms,
         };
 
-        if (options.fields) {
-            applyProceduralPbrNodes(mat, key);
-            options.fields.bind(mat, key);
-        }
+        bindNodeLayers(mat, key);
         materials.set(key, mat);
     }
 
-    function get(materialKey, { clayMode = false } = {}) {
-        const resolved = resolveMaterialKey(materialKey, { clayMode });
-        return materials.get(resolved) || materials.get('limestone_ashlar');
+    function getOrCreateDoubleSided(key, baseMat) {
+        const dsKey = `${key}__ds`;
+        const cached = doubleSidedVariants.get(dsKey);
+        if (cached) return cached;
+
+        const spec = baseMat.userData?.spec || MATERIAL_SPECS[key] || MATERIAL_SPECS.limestone_ashlar;
+        const Material = baseMat.isNodeMaterial ? MeshStandardNodeMaterial : T.MeshStandardMaterial;
+        const dsMat = new Material({
+            name: dsKey,
+            color: baseMat.color.clone(),
+            map: baseMat.map,
+            roughness: baseMat.roughness,
+            roughnessMap: baseMat.roughnessMap,
+            bumpMap: baseMat.bumpMap,
+            bumpScale: baseMat.bumpScale,
+            ...(baseMat.normalMap
+                ? { normalMap: baseMat.normalMap, normalScale: baseMat.normalScale.clone() }
+                : {}),
+            metalness: baseMat.metalness,
+            transparent: baseMat.transparent,
+            opacity: baseMat.opacity,
+            depthWrite: baseMat.depthWrite,
+            side: T.DoubleSide,
+            shadowSide: T.DoubleSide,
+            emissive: baseMat.emissive.clone(),
+            emissiveIntensity: baseMat.emissiveIntensity,
+            envMapIntensity: baseMat.envMapIntensity,
+        });
+
+        dsMat.envMap = baseMat.envMap || currentEnvMap || null;
+        dsMat.lightMap = baseMat.lightMap || null;
+        dsMat.lightMapIntensity = baseMat.lightMapIntensity;
+
+        dsMat.userData = {
+            materialKey: key,
+            spec,
+            baseMap: baseMat.userData?.baseMap ?? baseMat.map ?? null,
+            baseRoughness: baseMat.userData?.baseRoughness ?? spec.roughness,
+            baseMetalness: baseMat.userData?.baseMetalness ?? spec.metalness,
+            isGlazing: Boolean(baseMat.userData?.isGlazing),
+            doubleSided: true,
+            repUniforms,
+        };
+
+        if (dsMat.isNodeMaterial) {
+            bindNodeLayers(dsMat, key);
+        } else if (activeRepresentationId !== DEFAULT_REPRESENTATION_ID) {
+            applyPaletteToMaterial(dsMat, key, getRepresentationPalette(activeRepresentationId));
+        }
+
+        doubleSidedVariants.set(dsKey, dsMat);
+        return dsMat;
+    }
+
+    /**
+     * Resolve a material by key, supporting clay mode and lazy DoubleSide monument shell variants.
+     * @param {string} materialKey
+     * @param {{ clayMode?: boolean, doubleSided?: boolean }} [opts={}]
+     */
+    function get(materialKey, { clayMode = undefined, doubleSided = false } = {}) {
+        const effectiveClayMode = clayMode !== undefined
+            ? Boolean(clayMode)
+            : activeRepresentationId === 'plaster-clay';
+        const resolved = resolveMaterialKey(materialKey, { clayMode: effectiveClayMode });
+        const baseMat = materials.get(resolved) || materials.get('limestone_ashlar');
+        if (!doubleSided || !baseMat || baseMat.side === T.DoubleSide) {
+            return baseMat;
+        }
+        return getOrCreateDoubleSided(resolved, baseMat);
+    }
+
+    /**
+     * Switch the active architectural representation palette (updates TSL uniforms live
+     * with zero shader recompile and syncs standard fallback materials).
+     * @param {string | import('./material-palettes.mjs').RepresentationPalette} paletteId
+     */
+    function setRepresentation(paletteId) {
+        const palette = getRepresentationPalette(paletteId);
+        activeRepresentationId = palette.id;
+        if (!palette.clayMode) {
+            lastNonClayRepresentationId = palette.id;
+        }
+        updateRepresentationUniforms(repUniforms, palette, sunDirection);
+        for (const [key, mat] of materials.entries()) {
+            applyPaletteToMaterial(mat, key, palette);
+        }
+        for (const mat of doubleSidedVariants.values()) {
+            applyPaletteToMaterial(mat, mat.userData?.materialKey || 'limestone_ashlar', palette);
+        }
+        return palette;
+    }
+
+    /**
+     * Update sun direction uniform for backlit subsurface scattering (alabaster / marble).
+     * @param {number[] | T.Vector3 | { x: number, y: number, z: number }} sunDir
+     */
+    function setSunDirection(sunDir) {
+        if (!sunDir) return;
+        let sx = sunDirection.x;
+        let sy = sunDirection.y;
+        let sz = sunDirection.z;
+        if (Array.isArray(sunDir) && sunDir.length >= 3) {
+            sx = Number(sunDir[0]);
+            sy = Number(sunDir[1]);
+            sz = Number(sunDir[2]);
+        } else if (typeof sunDir === 'object' && 'x' in sunDir) {
+            sx = Number(sunDir.x);
+            sy = Number(sunDir.y);
+            sz = Number(sunDir.z);
+        }
+        if (Number.isFinite(sx) && Number.isFinite(sy) && Number.isFinite(sz)) {
+            const len = Math.hypot(sx, sy, sz);
+            if (len > 1e-6) {
+                sunDirection.set(sx / len, sy / len, sz / len);
+                updateRepresentationUniforms(repUniforms, null, sunDirection);
+            }
+        }
     }
 
     function setAnisotropy(nextAnisotropy) {
@@ -612,10 +872,23 @@ export function createMaterialLibrary(options = {}) {
     }
 
     function setEnvMap(envMap) {
+        currentEnvMap = envMap || null;
         for (const mat of materials.values()) {
-            mat.envMap = envMap || null;
+            mat.envMap = currentEnvMap;
             mat.needsUpdate = true;
         }
+        for (const mat of doubleSidedVariants.values()) {
+            mat.envMap = currentEnvMap;
+            mat.needsUpdate = true;
+        }
+    }
+
+    function getAll() {
+        const merged = new Map(materials);
+        for (const [k, mat] of doubleSidedVariants.entries()) {
+            merged.set(k, mat);
+        }
+        return merged;
     }
 
     function dispose() {
@@ -624,22 +897,31 @@ export function createMaterialLibrary(options = {}) {
         for (const mat of materials.values()) {
             mat.dispose();
         }
+        for (const mat of doubleSidedVariants.values()) {
+            mat.dispose();
+        }
         for (const tex of textures) {
             tex.dispose();
         }
         materials.clear();
+        doubleSidedVariants.clear();
         textures.length = 0;
     }
 
     return {
         quality,
         textureSize,
+        repUniforms,
         get,
         has: (key) => materials.has(key),
         keys: () => [...materials.keys()],
-        getAll: () => new Map(materials),
+        getAll,
         getTextureCount: () => textures.length,
         isDisposed: () => disposed,
+        setRepresentation,
+        getRepresentation: () => activeRepresentationId,
+        getLastNonClayRepresentation: () => lastNonClayRepresentationId,
+        setSunDirection,
         setAnisotropy,
         setEnvMap,
         dispose,

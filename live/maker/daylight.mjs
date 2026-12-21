@@ -131,6 +131,62 @@ export const ARCHITECTURAL_LIGHTING_PRESETS = Object.freeze({
         castShadow: true,
         architecturalWash: false,
     }),
+    chiaroscuro: Object.freeze({
+        id: 'chiaroscuro',
+        sunAltitudeOverrideDeg: 22,
+        sunAzimuthOffsetDeg: 22,
+        nishita: true,
+        turbidity: 2.9,
+        sunColor: 0xffd296,
+        sunIntensity: 4.35,
+        hemiSkyColor: 0x566c8a,
+        hemiGroundColor: 0x5c4632,
+        hemiIntensity: 0.26,
+        bounceColor: 0xe8a85e,
+        bounceIntensity: 0.22,
+        exposure: 1.04,
+        envIntensity: 0.28,
+        fogColor: 0x3b3532,
+        fogDensity: 0.0048,
+        horizonGroundColor: 0x4b433b,
+        skyZenith: Object.freeze([0.09, 0.16, 0.30]),
+        skyHorizon: Object.freeze([0.78, 0.54, 0.34]),
+        skyGround: Object.freeze([0.22, 0.19, 0.16]),
+        sunDiscColor: Object.freeze([1.0, 0.84, 0.56]),
+        sunDiscStrength: 1.35,
+        castShadow: true,
+        architecturalWash: true,
+        shaftBoost: 1.85,
+        cloudCoverage: 0.52,
+    }),
+    nocturne: Object.freeze({
+        id: 'nocturne',
+        sunAltitudeOverrideDeg: 20,
+        sunAzimuthOffsetDeg: 46,
+        nishita: false,
+        starfield: true,
+        sunColor: 0x9cbef5,
+        sunIntensity: 0.62,
+        hemiSkyColor: 0x223659,
+        hemiGroundColor: 0x2e241c,
+        hemiIntensity: 0.28,
+        bounceColor: 0xd9944e,
+        bounceIntensity: 0.20,
+        exposure: 1.24,
+        envIntensity: 0.26,
+        fogColor: 0x101829,
+        fogDensity: 0.0044,
+        horizonGroundColor: 0x1a202c,
+        skyZenith: Object.freeze([0.015, 0.032, 0.095]),
+        skyHorizon: Object.freeze([0.08, 0.13, 0.24]),
+        skyGround: Object.freeze([0.03, 0.04, 0.06]),
+        sunDiscColor: Object.freeze([0.82, 0.90, 1.0]),
+        sunDiscStrength: 0.95,
+        castShadow: true,
+        architecturalWash: true,
+        shaftBoost: 0.85,
+        cloudCoverage: 0.28,
+    }),
 });
 
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -669,27 +725,297 @@ export function computeNishitaSunLight(sunDir, options = {}) {
     };
 }
 
+/**
+ * Fast deterministic integer lattice hash on a 2D periodic grid -> [0, 1].
+ * @param {number} ix
+ * @param {number} iy
+ * @param {number} period
+ */
+function periodicHash2D(ix, iy, period) {
+    const px = ((ix % period) + period) % period;
+    const py = ((iy % period) + period) % period;
+    let h = Math.imul(px, 374761393) + Math.imul(py, 668265263) + Math.imul(period, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) * (1 / 4294967295);
+}
+
+/**
+ * Zero-allocation C2-continuous 2D periodic value noise in [0, 1].
+ * @param {number} x
+ * @param {number} y
+ * @param {number} period
+ */
+function valueNoise2D(x, y, period) {
+    const fx = Math.floor(x);
+    const fy = Math.floor(y);
+    const tx = x - fx;
+    const ty = y - fy;
+    const sx = tx * tx * tx * (tx * (tx * 6 - 15) + 10);
+    const sy = ty * ty * ty * (ty * (ty * 6 - 15) + 10);
+    const v00 = periodicHash2D(fx, fy, period);
+    const v10 = periodicHash2D(fx + 1, fy, period);
+    const v01 = periodicHash2D(fx, fy + 1, period);
+    const v11 = periodicHash2D(fx + 1, fy + 1, period);
+    const nx0 = v00 + (v10 - v00) * sx;
+    const nx1 = v01 + (v11 - v01) * sx;
+    return nx0 + (nx1 - nx0) * sy;
+}
+
+/**
+ * Deterministic 2-octave periodic fBm cloud noise in [0, 1].
+ * Zero allocations for tight per-texel equirectangular sky dome synthesis.
+ * @param {number} u
+ * @param {number} v
+ */
+export function skyCloudNoise(u, v) {
+    const n1 = valueNoise2D(u * 1.15 + 3.7, v * 0.85 + 1.9, 64);
+    const n2 = valueNoise2D(u * 2.45 + 11.3 + n1 * 0.45, v * 2.15 + 7.1 - n1 * 0.35, 128);
+    return n1 * 0.65 + n2 * 0.35;
+}
+
+/**
+ * Fast deterministic 32-bit integer grid hash for crisp night-sky starfields.
+ * @param {number} ix
+ * @param {number} iz
+ */
+function starCellHash(ix, iz) {
+    let h = Math.imul(ix | 0, 374761393) ^ Math.imul(iz | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * Resolve physical cloud lighting palette & coverage parameters for a sky dome preset.
+ * @param {any} preset
+ * @param {boolean} isOvercast
+ * @param {number[]} sunRgb
+ * @param {number} sunY
+ * @param {any} options
+ * @param {number} height
+ */
+function resolveCloudProfile(preset, isOvercast, sunRgb, sunY, options, height) {
+    const id = String(preset?.id || '');
+    const isStarfield = Boolean(preset?.starfield);
+    const starGrid = Math.max(24, Math.round(height * 0.34));
+    const coverage = clamp(
+        Number.isFinite(options?.cloudCoverage)
+            ? Number(options.cloudCoverage)
+            : Number.isFinite(preset?.cloudCoverage)
+              ? Number(preset.cloudCoverage)
+              : isOvercast
+                ? 0.82
+                : id === 'golden'
+                  ? 0.42
+                  : id === 'twilight'
+                    ? 0.38
+                    : id === 'morning'
+                      ? 0.26
+                      : 0.30,
+        0,
+        1,
+    );
+    const threshold = clamp(0.76 - coverage * 0.56, 0.14, 0.78);
+    const softness = 0.26 + 0.12 * coverage;
+
+    if (isOvercast) {
+        return {
+            coverage,
+            threshold,
+            softness,
+            starGrid,
+            opacity: 0.34,
+            shadowR: 0.60, shadowG: 0.65, shadowB: 0.72,
+            litR: 0.88, litG: 0.91, litB: 0.95,
+            rimR: 0.14, rimG: 0.15, rimB: 0.17,
+        };
+    }
+    if (id === 'nocturne' || isStarfield) {
+        return {
+            coverage,
+            threshold,
+            softness,
+            starGrid,
+            opacity: 0.62,
+            shadowR: 0.025, shadowG: 0.042, shadowB: 0.095,
+            litR: 0.14, litG: 0.20, litB: 0.32,
+            rimR: 0.46, rimG: 0.56, rimB: 0.74,
+        };
+    }
+    if (id === 'twilight') {
+        return {
+            coverage,
+            threshold,
+            softness,
+            starGrid,
+            opacity: 0.66,
+            shadowR: 0.08, shadowG: 0.11, shadowB: 0.22,
+            litR: 0.74, litG: 0.36, litB: 0.30,
+            rimR: 0.95, rimG: 0.48, rimB: 0.32,
+        };
+    }
+    if (id === 'chiaroscuro') {
+        return {
+            coverage,
+            threshold,
+            softness,
+            starGrid,
+            opacity: 0.74,
+            shadowR: 0.16, shadowG: 0.21, shadowB: 0.32,
+            litR: 0.96, litG: 0.66, litB: 0.38,
+            rimR: 1.55, rimG: 1.08, rimB: 0.56,
+        };
+    }
+    if (id === 'golden' || sunY < 0.26) {
+        return {
+            coverage,
+            threshold,
+            softness,
+            starGrid,
+            opacity: 0.68,
+            shadowR: 0.34, shadowG: 0.27, shadowB: 0.34,
+            litR: 1.14, litG: 0.64, litB: 0.38,
+            rimR: 1.45, rimG: 0.82, rimB: 0.40,
+        };
+    }
+    const sr = Number.isFinite(sunRgb?.[0]) ? sunRgb[0] : 1.0;
+    const sg = Number.isFinite(sunRgb?.[1]) ? sunRgb[1] : 0.96;
+    const sb = Number.isFinite(sunRgb?.[2]) ? sunRgb[2] : 0.90;
+    return {
+        coverage,
+        threshold,
+        softness,
+        starGrid,
+        opacity: 0.58,
+        shadowR: 0.44, shadowG: 0.52, shadowB: 0.64,
+        litR: 0.96 * sr, litG: 0.94 * sg, litB: 0.90 * sb,
+        rimR: 0.95 * sr, rimG: 0.86 * sg, rimB: 0.68 * sb,
+    };
+}
+
+/**
+ * Blend procedural volumetric cloud deck (up > 0.04) and optional pinpoint starfield (up > 0.08)
+ * into outRgb[0..2] in-place with zero allocations.
+ * @param {Float64Array} outRgb
+ * @param {number} dirX
+ * @param {number} up
+ * @param {number} dirZ
+ * @param {number} cosSun
+ * @param {ReturnType<typeof resolveCloudProfile>} profile
+ * @param {boolean} starfield
+ */
+function blendSkyCloudsAndStars(outRgb, dirX, up, dirZ, cosSun, profile, starfield) {
+    let cloudDensity = 0;
+    if (up > 0.04 && profile.coverage > 0.001) {
+        const invH = 0.42 / (up + 0.18);
+        const cu = dirX * invH;
+        const cv = dirZ * invH;
+        const n = skyCloudNoise(cu, cv);
+        const horizonFade = clamp((up - 0.04) / 0.20, 0, 1);
+        const hSmooth = horizonFade * horizonFade * (3 - 2 * horizonFade);
+        const raw = clamp((n - profile.threshold) / profile.softness, 0, 1);
+        cloudDensity = raw * raw * (3 - 2 * raw) * hSmooth;
+        if (cloudDensity > 1e-4) {
+            const forward = cosSun > 0.5 ? Math.pow((cosSun - 0.5) * 2.0, 2.3) : 0;
+            const litFactor = clamp(0.32 + 0.48 * (1 - cloudDensity * 0.55) + 0.28 * Math.max(0, cosSun), 0, 1);
+            const rim = forward * clamp(1.0 - cloudDensity * 0.6, 0.28, 1.0);
+            const cr = profile.shadowR + (profile.litR - profile.shadowR) * litFactor + profile.rimR * rim;
+            const cg = profile.shadowG + (profile.litG - profile.shadowG) * litFactor + profile.rimG * rim;
+            const cb = profile.shadowB + (profile.litB - profile.shadowB) * litFactor + profile.rimB * rim;
+            const alpha = cloudDensity * profile.opacity;
+            const invA = 1 - alpha;
+            outRgb[0] = outRgb[0] * invA + cr * alpha;
+            outRgb[1] = outRgb[1] * invA + cg * alpha;
+            outRgb[2] = outRgb[2] * invA + cb * alpha;
+        }
+    }
+
+    // Subtle Milky Way / high-altitude nocturnal sheen only; crisp 1-px pinpoint stars are rendered by
+    // the 3D starfield dome in environments.mjs so low-res equirectangular texels never produce blurry blobs.
+    if (starfield && up > 0.10) {
+        const band = Math.exp(-Math.pow((dirX * 0.65 - dirZ * 0.76) * 2.4, 2));
+        const cloudVis = clamp(1 - cloudDensity * 1.15, 0, 1);
+        const elevFade = clamp((up - 0.10) / 0.25, 0, 1);
+        const milky = band * cloudVis * elevFade * 0.022;
+        outRgb[0] += milky * 0.72;
+        outRgb[1] += milky * 0.84;
+        outRgb[2] += milky * 1.15;
+    }
+    return;
+    if (false && starfield && up > 0.08) {
+        const lambert = Math.sqrt(2 / (1 + up));
+        const sx = dirX * lambert * profile.starGrid;
+        const sz = dirZ * lambert * profile.starGrid;
+        const ix = Math.floor(sx);
+        const iz = Math.floor(sz);
+        const h = starCellHash(ix, iz);
+        if ((h & 0xffff) > 61200) {
+            const jx = 0.18 + ((h >>> 16) & 0xff) * (0.64 / 255);
+            const jz = 0.18 + ((h >>> 24) & 0xff) * (0.64 / 255);
+            const ddx = sx - ix - jx;
+            const ddz = sz - iz - jz;
+            const dist2 = ddx * ddx + ddz * ddz;
+            const r2 = 0.19;
+            if (dist2 < r2) {
+                const falloff = 1 - dist2 / r2;
+                const core = falloff * falloff * falloff;
+                const h2 = starCellHash(ix + 131, iz - 97);
+                const magRand = (h2 & 0xffff) * (1 / 65535);
+                const tempRand = ((h2 >>> 16) & 0xffff) * (1 / 65535);
+                const mag = 0.35 + 2.1 * magRand * magRand * magRand;
+                const elevFade = clamp((up - 0.08) / 0.18, 0, 1);
+                const cloudVis = clamp(1 - cloudDensity * 1.25, 0, 1);
+                const moonFade = cosSun > 0.8 ? clamp(1 - Math.pow((cosSun - 0.8) * 5, 2) * 0.85, 0.15, 1) : 1;
+                const power = core * mag * elevFade * cloudVis * moonFade;
+                let sr = 0.98;
+                let sg = 0.97;
+                let sb = 0.94;
+                if (tempRand < 0.36) {
+                    sr = 0.74; sg = 0.86; sb = 1.0;
+                } else if (tempRand > 0.72) {
+                    sr = 1.0; sg = 0.83; sb = 0.60;
+                }
+                outRgb[0] += sr * power;
+                outRgb[1] += sg * power;
+                outRgb[2] += sb * power;
+            }
+        }
+    }
+}
+
 // Same scene-linear sky for direct view and roughness-filtered reflections.
 // Lower hemisphere represents warm paving, with a cooler open zenith.
-// Supports both canonical presets (Morning / Overcast) and physical Nishita sky.
+// Supports canonical presets, dramatic chiaroscuro/nocturne moods, and physical Nishita sky
+// with procedural sunlit volumetric cloud decks and optional starfield.
 /**
  * @param {any} renderer
  * @param {any} preset
  * @param {number[]} sun
- * @param {{ nishita?: boolean, turbidity?: number, overcast?: boolean }} [options]
+ * @param {{ nishita?: boolean, turbidity?: number, overcast?: boolean, cloudCoverage?: number, width?: number, height?: number }} [options]
  */
 export function daylight(renderer, preset, sun, options = {}) {
-    const useNishita = Boolean(options?.nishita || preset?.nishita);
-    const width = 512;
-    const height = 256;
+    const useNishita = Boolean(options?.nishita !== undefined ? options.nishita : preset?.nishita);
+    const width = Number.isFinite(options?.width) ? Math.max(32, Math.round(Number(options.width))) : 256;
+    const height = Number.isFinite(options?.height) ? Math.max(16, Math.round(Number(options.height))) : Math.round(width / 2);
     const data = new Uint16Array(width * height * 4);
     const half = T.DataUtils.toHalfFloat;
     /** @param {number} v */
     const safeHalf = (v) => half(Number.isFinite(v) ? clamp(v, 0, 65000) : 0);
 
     const sLen = Math.hypot(sun?.[0] || 0, sun?.[1] || 0, sun?.[2] || 0) || 1;
-    const sunVec = [(sun?.[0] || 0) / sLen, (sun?.[1] || 0) / sLen, (sun?.[2] || 0) / sLen];
-    const sunY = sunVec[1];
+    const sunX = (sun?.[0] || 0) / sLen;
+    const sunY = (sun?.[1] || 0) / sLen;
+    const sunZ = (sun?.[2] || 0) / sLen;
+    const sunVec = [sunX, sunY, sunZ];
+    const hasStarfield = Boolean(preset?.starfield);
+    const outRgb = new Float64Array(3);
+
+    const cosPhiTable = new Float32Array(width);
+    const sinPhiTable = new Float32Array(width);
+    for (let x = 0; x < width; x++) {
+        const phi = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
+        cosPhiTable[x] = Math.cos(phi);
+        sinPhiTable[x] = Math.sin(phi);
+    }
 
     if (useNishita) {
         const isOvercast = Boolean(
@@ -697,42 +1023,63 @@ export function daylight(renderer, preset, sun, options = {}) {
                 ? options.overcast
                 : preset?.overcast || preset?.id === 'overcast',
         );
-        const turbidity = Number.isFinite(options?.turbidity)
-            ? options.turbidity
-            : Number.isFinite(preset?.turbidity)
-              ? preset.turbidity
-              : 2.2;
-        const nOpts = {
-            turbidity,
-            overcast: isOvercast,
-            includeSunDisc: !isOvercast && preset?.id !== 'twilight',
-        };
-        const sunMetrics = evaluateSunTransmittance([sunVec[0], Math.max(0.015, sunY), sunVec[2]], { turbidity });
+        const turbidity = clamp(
+            Number.isFinite(options?.turbidity)
+                ? Number(options.turbidity)
+                : Number.isFinite(preset?.turbidity)
+                  ? Number(preset.turbidity)
+                  : 2.2,
+            1.0,
+            8.0,
+        );
+        const includeSunDisc = !isOvercast && preset?.id !== 'twilight';
+        const sunMetrics = evaluateSunTransmittance([sunX, Math.max(0.015, sunY), sunZ], { turbidity });
+        const cloudProfile = resolveCloudProfile(preset, isOvercast, sunMetrics.sunRgb, sunY, options, height);
         const duskFactor = !isOvercast && sunY < 0.12 ? Math.pow(clamp((0.12 - sunY) / 0.12, 0, 1), 0.72) : 0;
-        const sunHorizLen = Math.hypot(sunVec[0], sunVec[2]) || 1;
-        const sunHx = sunVec[0] / sunHorizLen;
-        const sunHz = sunVec[2] / sunHorizLen;
+        const sunHorizLen = Math.hypot(sunX, sunZ) || 1;
+        const sunHx = sunX / sunHorizLen;
+        const sunHz = sunZ / sunHorizLen;
         const groundAlbedo = [0.34, 0.31, 0.27];
         const skyFill = 0.28 + 0.52 * clamp(sunY, 0.02, 1);
         const grBase = groundAlbedo[0] * skyFill * (0.65 + 0.35 * sunMetrics.sunRgb[0]);
         const ggBase = groundAlbedo[1] * skyFill * (0.65 + 0.35 * sunMetrics.sunRgb[1]);
         const gbBase = groundAlbedo[2] * skyFill * (0.65 + 0.35 * sunMetrics.sunRgb[2]);
 
-        // Precompute horizon ring once per azimuth column for clean, fast lower-hemisphere grounding
+        const mieScale = turbidity / 2.2;
+        const betaM = BETA_M_BASE * mieScale;
+        const betaMExt = 1.11 * betaM;
+        const g2 = MIE_G * MIE_G;
+        const miePhasePrefactor = (3 * (1 - g2)) / (8 * Math.PI * (2 + g2));
+        const rayleighPhasePrefactor = 3 / (16 * Math.PI);
+        const sunStrength = 14.0;
+        const sunElevVis = clamp((sunY + 0.08) / 1.08, 0.04, 1);
+        const msR = 0.045 * sunElevVis * 0.72;
+        const msG = 0.045 * sunElevVis * 0.85;
+        const msB = 0.045 * sunElevVis * 1.12;
+        const clampedSunY = Math.max(0.01, sunY);
+        const sNorm2 = Math.hypot(sunX, clampedSunY, sunZ) || 1;
+        const usx = sunX / sNorm2;
+        const usy = clampedSunY / sNorm2;
+        const usz = sunZ / sNorm2;
+        const rOrigin = EARTH_RADIUS + 1;
+        const rOrigin2 = rOrigin * rOrigin;
+        const rEarthBlock2 = (EARTH_RADIUS - 500) * (EARTH_RADIUS - 500);
+        const rAtmo2 = ATMOSPHERE_RADIUS * ATMOSPHERE_RADIUS;
+
+        // Precompute azimuth tables & horizon ring once per column
         const horizonR = new Float32Array(width);
         const horizonG = new Float32Array(width);
         const horizonB = new Float32Array(width);
-        const cosPhiTable = new Float32Array(width);
-        const sinPhiTable = new Float32Array(width);
         const azGlowTable = new Float32Array(width);
-        const horizonOpts = { ...nOpts, includeSunDisc: false };
+        const azSunDotTable = new Float32Array(width);
+        const azUsunDotTable = new Float32Array(width);
+        const horizonOpts = { turbidity, overcast: isOvercast, includeSunDisc: false };
 
         for (let x = 0; x < width; x++) {
-            const phi = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
-            const cPhi = Math.cos(phi);
-            const sPhi = Math.sin(phi);
-            cosPhiTable[x] = cPhi;
-            sinPhiTable[x] = sPhi;
+            const cPhi = cosPhiTable[x];
+            const sPhi = sinPhiTable[x];
+            azSunDotTable[x] = cPhi * sunX + sPhi * sunZ;
+            azUsunDotTable[x] = cPhi * usx + sPhi * usz;
             const azCos = cPhi * sunHx + sPhi * sunHz;
             const azGlow = 0.28 + 0.72 * Math.pow(clamp(azCos * 0.5 + 0.5, 0, 1), 2.2);
             azGlowTable[x] = azGlow;
@@ -752,6 +1099,27 @@ export function daylight(renderer, preset, sun, options = {}) {
             horizonB[x] = hb;
         }
 
+        // Reusable 8-step view-ray buffers & 25-sample azimuth optical-depth LUT per row
+        const nView = 8;
+        const stepDR = new Float64Array(nView);
+        const stepDM = new Float64Array(nView);
+        const stepMidOdR = new Float64Array(nView);
+        const stepMidOdM = new Float64Array(nView);
+        const stepMidOdO = new Float64Array(nView);
+        const stepPxScale = new Float64Array(nView);
+        const stepPy = new Float64Array(nView);
+        const stepP2 = new Float64Array(nView);
+        const azBins = 24;
+        const azSamples = azBins + 1;
+        const lutR0 = new Float64Array(azSamples);
+        const lutR1 = new Float64Array(azSamples);
+        const lutR2 = new Float64Array(azSamples);
+        const lutM0 = new Float64Array(azSamples);
+        const lutM1 = new Float64Array(azSamples);
+        const lutM2 = new Float64Array(azSamples);
+        const usunHoriz = Math.hypot(usx, usz);
+        const overcastLz = 0.95 * (0.45 + 0.55 * sunElevVis);
+
         for (let y = 0; y < height; y++) {
             const lat = ((y + 0.5) / height - 0.5) * Math.PI;
             const up = Math.sin(lat);
@@ -763,33 +1131,174 @@ export function daylight(renderer, preset, sun, options = {}) {
                 const oneMinus = 1 - mixGround;
                 for (let x = 0; x < width; x++) {
                     const i = rowOffset + x * 4;
-                    const r = horizonR[x] * oneMinus + grBase * mixGround;
-                    const g = horizonG[x] * oneMinus + ggBase * mixGround;
-                    const b = horizonB[x] * oneMinus + gbBase * mixGround;
-                    data[i] = safeHalf(r);
-                    data[i + 1] = safeHalf(g);
-                    data[i + 2] = safeHalf(b);
+                    data[i] = safeHalf(horizonR[x] * oneMinus + grBase * mixGround);
+                    data[i + 1] = safeHalf(horizonG[x] * oneMinus + ggBase * mixGround);
+                    data[i + 2] = safeHalf(horizonB[x] * oneMinus + gbBase * mixGround);
+                    data[i + 3] = half(1);
+                }
+            } else if (isOvercast) {
+                const cieRatio = (1 + 2 * clamp(up, 0, 1)) / 3;
+                const baseR = Math.max(0, overcastLz * cieRatio * 0.93);
+                const baseG = Math.max(0, overcastLz * cieRatio * 0.97);
+                const baseB = Math.max(0, overcastLz * cieRatio * 1.03);
+                for (let x = 0; x < width; x++) {
+                    outRgb[0] = baseR;
+                    outRgb[1] = baseG;
+                    outRgb[2] = baseB;
+                    if (up > 0.04) {
+                        const dirX = cosLat * cosPhiTable[x];
+                        const dirZ = cosLat * sinPhiTable[x];
+                        const cosSun = clamp(cosLat * azSunDotTable[x] + up * sunY, -1, 1);
+                        blendSkyCloudsAndStars(outRgb, dirX, up, dirZ, cosSun, cloudProfile, hasStarfield);
+                    }
+                    const i = rowOffset + x * 4;
+                    data[i] = safeHalf(outRgb[0]);
+                    data[i + 1] = safeHalf(outRgb[1]);
+                    data[i + 2] = safeHalf(outRgb[2]);
                     data[i + 3] = half(1);
                 }
             } else {
                 const horizonBand = duskFactor > 0 ? Math.exp(-Math.pow(up / 0.13, 1.45)) : 0;
                 const zenithLift = duskFactor > 0 ? duskFactor * clamp((up - 0.05) / 0.65, 0, 1) : 0;
+
+                const vy = Math.max(0.004, up);
+                const vNorm = Math.hypot(cosLat, vy) || 1;
+                const cosLatNorm = cosLat / vNorm;
+                const uvy = vy / vNorm;
+                const bView = rOrigin * uvy;
+                const discView = bView * bView - (rOrigin2 - rAtmo2);
+                const viewDist = discView > 0 ? Math.max(0, -bView + Math.sqrt(discView)) : 0;
+                const stepLen = viewDist / nView;
+
+                let cumOdR = 0;
+                let cumOdM = 0;
+                let cumOdO = 0;
+                for (let s = 0; s < nView; s++) {
+                    const t = (s + 0.5) * stepLen;
+                    const p2 = t * t + 2 * rOrigin * uvy * t + rOrigin2;
+                    const h = Math.max(0, Math.sqrt(p2) - EARTH_RADIUS);
+                    const dR = Math.exp(-h / H_RAYLEIGH) * stepLen;
+                    const dM = Math.exp(-h / H_MIE) * stepLen;
+                    const dO = Math.max(0, 1 - Math.abs(h - 25000) / 15000) * stepLen;
+                    stepDR[s] = dR;
+                    stepDM[s] = dM;
+                    stepMidOdR[s] = cumOdR + dR * 0.5;
+                    stepMidOdM[s] = cumOdM + dM * 0.5;
+                    stepMidOdO[s] = cumOdO + dO * 0.5;
+                    stepPxScale[s] = cosLatNorm * t;
+                    stepPy[s] = rOrigin + uvy * t;
+                    stepP2[s] = p2;
+                    cumOdR += dR;
+                    cumOdM += dM;
+                    cumOdO += dO;
+                }
+
+                // Populate smooth azimuth in-scattering LUT across azUsun in [-usunHoriz, +usunHoriz]
+                for (let k = 0; k < azSamples; k++) {
+                    const azUsun = ((2 * k) / azBins - 1) * usunHoriz;
+                    let sumR0 = 0, sumR1 = 0, sumR2 = 0;
+                    let sumM0 = 0, sumM1 = 0, sumM2 = 0;
+                    for (let s = 0; s < nView; s++) {
+                        const p2 = stepP2[s];
+                        const bS = stepPxScale[s] * azUsun + stepPy[s] * usy;
+                        const cE = p2 - rEarthBlock2;
+                        if (bS < 0 && bS * bS - cE > 0) continue;
+
+                        const discS = bS * bS - (p2 - rAtmo2);
+                        let sunOdR = 0;
+                        let sunOdM = 0;
+                        let sunOdO = 0;
+                        if (discS > 0) {
+                            const distS = Math.max(0, -bS + Math.sqrt(discS));
+                            const stepS = distS * 0.25;
+                            for (let j = 0; j < 4; j++) {
+                                const ts = (j + 0.5) * stepS;
+                                const q2 = p2 + 2 * bS * ts + ts * ts;
+                                const hs = Math.max(0, Math.sqrt(q2) - EARTH_RADIUS);
+                                sunOdR += Math.exp(-hs / H_RAYLEIGH) * stepS;
+                                sunOdM += Math.exp(-hs / H_MIE) * stepS;
+                                sunOdO += Math.max(0, 1 - Math.abs(hs - 25000) / 15000) * stepS;
+                            }
+                        }
+
+                        const totR = stepMidOdR[s] + sunOdR;
+                        const totM = stepMidOdM[s] + sunOdM;
+                        const totO = stepMidOdO[s] + sunOdO;
+                        const attR = Math.exp(-(BETA_R[0] * totR + betaMExt * totM + BETA_O[0] * totO));
+                        const attG = Math.exp(-(BETA_R[1] * totR + betaMExt * totM + BETA_O[1] * totO));
+                        const attB = Math.exp(-(BETA_R[2] * totR + betaMExt * totM + BETA_O[2] * totO));
+
+                        const dR = stepDR[s];
+                        const dM = stepDM[s];
+                        sumR0 += dR * attR;
+                        sumR1 += dR * attG;
+                        sumR2 += dR * attB;
+                        sumM0 += dM * attR;
+                        sumM1 += dM * attG;
+                        sumM2 += dM * attB;
+                    }
+                    lutR0[k] = sumR0;
+                    lutR1[k] = sumR1;
+                    lutR2[k] = sumR2;
+                    lutM0[k] = sumM0;
+                    lutM1[k] = sumM1;
+                    lutM2[k] = sumM2;
+                }
+
+                const invUsunHoriz = usunHoriz > 1e-6 ? 1 / usunHoriz : 0;
                 for (let x = 0; x < width; x++) {
-                    const dir = [cosLat * cosPhiTable[x], up, cosLat * sinPhiTable[x]];
-                    const sample = evaluateNishitaSky(dir, sunVec, nOpts);
-                    let r = sample.r;
-                    let g = sample.g;
-                    let b = sample.b;
+                    const azSun = azSunDotTable[x];
+                    const azUsun = azUsunDotTable[x];
+                    const uNorm = usunHoriz > 1e-6 ? clamp((azUsun * invUsunHoriz + 1) * 0.5, 0, 1) * azBins : azBins * 0.5;
+                    const idx0 = Math.min(azBins - 1, Math.floor(uNorm));
+                    const frac = uNorm - idx0;
+                    const idx1 = idx0 + 1;
+
+                    const sumR0 = lutR0[idx0] + (lutR0[idx1] - lutR0[idx0]) * frac;
+                    const sumR1 = lutR1[idx0] + (lutR1[idx1] - lutR1[idx0]) * frac;
+                    const sumR2 = lutR2[idx0] + (lutR2[idx1] - lutR2[idx0]) * frac;
+                    const sumM0 = lutM0[idx0] + (lutM0[idx1] - lutM0[idx0]) * frac;
+                    const sumM1 = lutM1[idx0] + (lutM1[idx1] - lutM1[idx0]) * frac;
+                    const sumM2 = lutM2[idx0] + (lutM2[idx1] - lutM2[idx0]) * frac;
+
+                    const mu = clamp(cosLatNorm * azSun + uvy * sunY, -1, 1);
+                    const onePlusMu2 = 1 + mu * mu;
+                    const phaseR = rayleighPhasePrefactor * onePlusMu2;
+                    const phaseM = miePhasePrefactor * (onePlusMu2 / Math.pow(Math.max(1e-4, 1 + g2 - 2 * MIE_G * mu), 1.5));
+
+                    let r = sunStrength * (sumR0 * BETA_R[0] * phaseR + sumM0 * betaM * phaseM) + msR;
+                    let g = sunStrength * (sumR1 * BETA_R[1] * phaseR + sumM1 * betaM * phaseM) + msG;
+                    let b = sunStrength * (sumR2 * BETA_R[2] * phaseR + sumM2 * betaM * phaseM) + msB;
+
+                    if (includeSunDisc && sunY > 0 && mu > 0.9994) {
+                        const disc = clamp((mu - 0.9994) / (0.99992 - 0.9994), 0, 1);
+                        const discBoost = 6.5 * disc * disc * (3 - 2 * disc);
+                        r += sunMetrics.sunRgb[0] * discBoost;
+                        g += sunMetrics.sunRgb[1] * discBoost;
+                        b += sunMetrics.sunRgb[2] * discBoost;
+                    }
+
                     if (duskFactor > 0) {
                         const rim = duskFactor * horizonBand * azGlowTable[x];
                         r += rim * 0.62 + zenithLift * 0.015;
                         g += rim * 0.29 + zenithLift * 0.032;
                         b += rim * 0.13 + zenithLift * 0.085;
                     }
+
+                    outRgb[0] = Math.max(0, r);
+                    outRgb[1] = Math.max(0, g);
+                    outRgb[2] = Math.max(0, b);
+                    if (up > 0.04) {
+                        const dirX = cosLat * cosPhiTable[x];
+                        const dirZ = cosLat * sinPhiTable[x];
+                        const cosSun = clamp(cosLat * azSun + up * sunY, -1, 1);
+                        blendSkyCloudsAndStars(outRgb, dirX, up, dirZ, cosSun, cloudProfile, hasStarfield);
+                    }
+
                     const i = rowOffset + x * 4;
-                    data[i] = safeHalf(r);
-                    data[i + 1] = safeHalf(g);
-                    data[i + 2] = safeHalf(b);
+                    data[i] = safeHalf(outRgb[0]);
+                    data[i + 1] = safeHalf(outRgb[1]);
+                    data[i + 2] = safeHalf(outRgb[2]);
                     data[i + 3] = half(1);
                 }
             }
@@ -799,21 +1308,34 @@ export function daylight(renderer, preset, sun, options = {}) {
         const horizon = new T.Color(...preset.skyHorizon);
         const ground = new T.Color(...preset.skyGround);
         const sunColor = new T.Color(...preset.sunDiscColor);
-        const rgb = new T.Color();
+        const cloudProfile = resolveCloudProfile(preset, Boolean(preset?.overcast), preset.sunDiscColor || [1, 1, 1], sunY, options, height);
+        const base = new T.Color();
         for (let y = 0; y < height; y++) {
             const lat = ((y + 0.5) / height - 0.5) * Math.PI;
             const up = Math.sin(lat);
-            const base = horizon.clone().lerp(up < 0 ? ground : zenith,
-                up < 0 ? T.MathUtils.smoothstep(-up, 0, 0.16) : up ** 0.58);
+            const cosLat = Math.cos(lat);
+            base.copy(horizon).lerp(
+                up < 0 ? ground : zenith,
+                up < 0 ? T.MathUtils.smoothstep(-up, 0, 0.16) : up ** 0.58,
+            );
+            const rowOffset = y * width * 4;
             for (let x = 0; x < width; x++) {
-                const phi = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
-                const cosine = Math.max(0, up * sunVec[1] + Math.cos(lat) * (Math.cos(phi) * sunVec[0] + Math.sin(phi) * sunVec[2]));
+                const dirX = cosLat * cosPhiTable[x];
+                const dirZ = cosLat * sinPhiTable[x];
+                const cosRaw = up * sunY + dirX * sunX + dirZ * sunZ;
+                const cosine = Math.max(0, cosRaw);
                 const glow = 0.22 * cosine ** 16 + 2 * T.MathUtils.smoothstep(cosine, 0.9985, 0.9996);
-                rgb.copy(sunColor).multiplyScalar(preset.sunDiscStrength * glow).add(base);
-                const i = (y * width + x) * 4;
-                data[i] = safeHalf(rgb.r);
-                data[i + 1] = safeHalf(rgb.g);
-                data[i + 2] = safeHalf(rgb.b);
+                const discScale = preset.sunDiscStrength * glow;
+                outRgb[0] = base.r + sunColor.r * discScale;
+                outRgb[1] = base.g + sunColor.g * discScale;
+                outRgb[2] = base.b + sunColor.b * discScale;
+                if (up > 0.04) {
+                    blendSkyCloudsAndStars(outRgb, dirX, up, dirZ, clamp(cosRaw, -1, 1), cloudProfile, hasStarfield);
+                }
+                const i = rowOffset + x * 4;
+                data[i] = safeHalf(outRgb[0]);
+                data[i + 1] = safeHalf(outRgb[1]);
+                data[i + 2] = safeHalf(outRgb[2]);
                 data[i + 3] = half(1);
             }
         }
@@ -850,17 +1372,27 @@ function roomBounds(room) {
     return { minX, maxX, minZ, maxZ };
 }
 
+const STAINED_GLASS_JEWEL_PALETTE = Object.freeze([
+    Object.freeze([1.0, 0.26, 0.34]), // ruby
+    Object.freeze([0.24, 0.56, 1.0]), // sapphire
+    Object.freeze([1.0, 0.76, 0.22]), // amber gold
+    Object.freeze([0.24, 0.88, 0.54]), // emerald
+]);
+
 /** @param {any} model */
 function shaftOpenings(model) {
     const openings = Array.isArray(model?.openings) ? model.openings : [];
     const clerestory = [];
+    const oculi = [];
     const glazed = [];
     for (const o of openings) {
         if (!o || o.sealed || !(o.center?.[1] > 0)) continue;
+        const isHorizontalSky = Math.abs(o.normal?.[1] || 0) > 0.7;
         if (o.kind === 'clerestory') clerestory.push(o);
+        else if (o.kind === 'oculus' || isHorizontalSky) oculi.push(o);
         else if (o.glazed && o.center[1] > 1.2) glazed.push(o);
     }
-    return clerestory.concat(glazed);
+    return clerestory.concat(oculi, glazed);
 }
 
 /**
@@ -889,15 +1421,16 @@ function clippedTravel(center, ray, room) {
 }
 
 // Integrate a sparse volume with depth-tested slices. Each slab is a
-// projection of the glazed aperture along -sun, terminating at floor level
-// or the host room boundary. Clerestory openings stay first so existing
-// sun-vector checks keep reading the same leading vertices.
+// projection of the glazed aperture (or circular oculus beam cone) along -sun,
+// terminating at floor level or the host room boundary. Clerestory openings
+// stay first so existing sun-vector checks keep reading the same leading vertices.
 /**
  * @param {any} model
  * @param {number[]} sun
  * @param {any} [palette=null]
+ * @param {{ stainedGlass?: boolean, intensityBoost?: number }} [options={}]
  */
-export function clerestoryVolume(model, sun, palette = null) {
+export function clerestoryVolume(model, sun, palette = null, options = {}) {
     const group = new T.Group();
     /** @type {number[]} */
     const slices = [];
@@ -909,22 +1442,142 @@ export function clerestoryVolume(model, sun, palette = null) {
     const particleColors = [];
     const layers = 32;
     const ray = new T.Vector3(sun[0], sun[1], sun[2]);
+    const rayY = Math.max(1e-4, ray.y);
+    const stainedGlass = Boolean(options?.stainedGlass);
+    const intensityBoost = clamp(
+        Number.isFinite(options?.intensityBoost) ? Number(options.intensityBoost) : 1.0,
+        0.4,
+        2.2,
+    );
     let seed = 13;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const openings = shaftOpenings(model);
     const rooms = new Map((model?.rooms || []).map((room) => [room.id, room]));
     openings.forEach((o, index) => {
         const center = new T.Vector3(o.center[0], o.center[1], o.center[2]);
-        const uArr = o.normal?.[0] ? [0, 0, 1] : [1, 0, 0];
-        const vArr = o.normal?.[1] ? [0, 0, 1] : [0, 1, 0];
-        const u = new T.Vector3(uArr[0], uArr[1], uArr[2]).multiplyScalar(o.width);
-        const v = new T.Vector3(vArr[0], vArr[1], vArr[2]).multiplyScalar(o.height);
         const room = rooms.get(o.connectsRooms?.[0]) || rooms.get(o.connectsRooms?.[1]);
         const travel = clippedTravel(center, ray, room);
-        const tint = palette?.glass?.[index % (palette.glass.length || 1)] || palette?.shaft || [1, 0.87, 0.64];
+        const tint = stainedGlass
+            ? STAINED_GLASS_JEWEL_PALETTE[index % STAINED_GLASS_JEWEL_PALETTE.length]
+            : palette?.glass?.[index % (palette.glass.length || 1)] || palette?.shaft || [1, 0.87, 0.64];
+
+        if (o.kind === 'oculus') {
+            const floorY = Number.isFinite(room?.floorY) ? Number(room.floorY) : 0;
+            const drop = Math.max(0.2, center.y - floorY) * travel;
+            const rawW = Number.isFinite(o.width) ? Number(o.width) : Number.isFinite(o.radius) ? Number(o.radius) * 2 : 2.4;
+            const rawH = Number.isFinite(o.height) ? Number(o.height) : rawW;
+            const radius = Math.max(0.35, (rawW + rawH) * 0.25);
+            const sides = 8;
+            const cosOct = new Float64Array(sides + 1);
+            const sinOct = new Float64Array(sides + 1);
+            for (let s = 0; s <= sides; s++) {
+                const ang = (s / sides) * Math.PI * 2;
+                cosOct[s] = Math.cos(ang);
+                sinOct[s] = Math.sin(ang);
+            }
+
+            // Nested octagonal soft volumetric beam cone shells projecting along -sun to floorY.
+            // Shell 0 keeps constant radius with axial strips so leading vertices strictly match -sun.
+            const shells = [
+                { topScale: 0.92, bottomScale: 0.92, bands: 8, weight: 1.0 },
+                { topScale: 0.72, bottomScale: 0.78, bands: 4, weight: 1.05 },
+                { topScale: 1.0, bottomScale: 1.14, bands: 4, weight: 0.85 },
+                { topScale: 1.04, bottomScale: 1.28, bands: 4, weight: 0.65 },
+                { topScale: 1.08, bottomScale: 1.42, bands: 4, weight: 0.45 },
+            ];
+            for (const shell of shells) {
+                const tr = tint[0] * shell.weight;
+                const tg = tint[1] * shell.weight;
+                const tb = tint[2] * shell.weight;
+                for (let s = 0; s < sides; s++) {
+                    const c0 = cosOct[s];
+                    const s0 = sinOct[s];
+                    const c1 = cosOct[s + 1];
+                    const s1 = sinOct[s + 1];
+                    for (let i = 0; i < shell.bands; i++) {
+                        const t0 = i / shell.bands;
+                        const t1 = (i + 1) / shell.bands;
+                        const d0 = (t0 * drop) / rayY;
+                        const d1 = (t1 * drop) / rayY;
+                        const r0 = radius * (shell.topScale + (shell.bottomScale - shell.topScale) * t0);
+                        const r1 = radius * (shell.topScale + (shell.bottomScale - shell.topScale) * t1);
+
+                        const ax0 = center.x + c0 * r0 - ray.x * d0;
+                        const ay0 = center.y - ray.y * d0;
+                        const az0 = center.z + s0 * r0 - ray.z * d0;
+
+                        const bx0 = center.x + c1 * r0 - ray.x * d0;
+                        const by0 = ay0;
+                        const bz0 = center.z + s1 * r0 - ray.z * d0;
+
+                        const ax1 = center.x + c0 * r1 - ray.x * d1;
+                        const ay1 = center.y - ray.y * d1;
+                        const az1 = center.z + s0 * r1 - ray.z * d1;
+
+                        const bx1 = center.x + c1 * r1 - ray.x * d1;
+                        const by1 = ay1;
+                        const bz1 = center.z + s1 * r1 - ray.z * d1;
+
+                        slices.push(
+                            ax0, ay0, az0,
+                            bx0, by0, bz0,
+                            bx1, by1, bz1,
+                            ax0, ay0, az0,
+                            bx1, by1, bz1,
+                            ax1, ay1, az1,
+                        );
+                        for (let k = 0; k < 6; k++) sliceColors.push(tr, tg, tb);
+                    }
+                }
+            }
+
+            // Horizontal octagonal volumetric cross-sections for rich glow from steep/upward views
+            for (let i = 0; i < layers; i++) {
+                const t = (i + 0.5) / layers;
+                const d = (t * drop) / rayY;
+                const cx = center.x - ray.x * d;
+                const cy = center.y - ray.y * d;
+                const cz = center.z - ray.z * d;
+                const rSlice = radius * (1.0 + 0.22 * t);
+                const fade = 1.0 - 0.25 * t;
+                const sr = tint[0] * fade;
+                const sg = tint[1] * fade;
+                const sb = tint[2] * fade;
+                for (let s = 0; s < sides; s++) {
+                    slices.push(
+                        cx, cy, cz,
+                        cx + cosOct[s] * rSlice, cy, cz + sinOct[s] * rSlice,
+                        cx + cosOct[s + 1] * rSlice, cy, cz + sinOct[s + 1] * rSlice,
+                    );
+                    for (let k = 0; k < 3; k++) sliceColors.push(sr, sg, sb);
+                }
+            }
+
+            // Golden dust motes sparkling inside the descending oculus sunbeam
+            const moteTint = stainedGlass ? tint : [1.0, 0.88, 0.62];
+            for (let i = 0; i < 180; i++) {
+                const t = random();
+                const d = (t * drop) / rayY;
+                const rMote = radius * (0.95 + 0.22 * t) * Math.sqrt(random());
+                const ang = random() * Math.PI * 2;
+                const px = center.x + Math.cos(ang) * rMote - ray.x * d;
+                const py = center.y - ray.y * d;
+                const pz = center.z + Math.sin(ang) * rMote - ray.z * d;
+                const sz = 0.004 + 0.010 * random();
+                particles.push(px - sz, py, pz, px + sz, py, pz + sz, px, py + 2 * sz, pz);
+                for (let k = 0; k < 3; k++) particleColors.push(moteTint[0], moteTint[1], moteTint[2]);
+            }
+            return;
+        }
+
+        const isHorizontal = Math.abs(o.normal?.[1] || 0) > 0.7;
+        const uArr = isHorizontal ? [1, 0, 0] : Math.abs(o.normal?.[0] || 0) > 0.5 ? [0, 0, 1] : [1, 0, 0];
+        const vArr = isHorizontal ? [0, 0, 1] : [0, 1, 0];
+        const u = new T.Vector3(uArr[0], uArr[1], uArr[2]).multiplyScalar(o.width);
+        const v = new T.Vector3(vArr[0], vArr[1], vArr[2]).multiplyScalar(o.height);
         const point = (a, b, t) => {
             const p = center.clone().addScaledVector(u, a).addScaledVector(v, b);
-            return p.addScaledVector(ray, -t * travel * p.y / Math.max(1e-4, ray.y));
+            return p.addScaledVector(ray, -t * travel * p.y / rayY);
         };
         for (let i = 0; i < layers; i++) {
             const t = (i + 0.5) / layers;
@@ -956,7 +1609,7 @@ export function clerestoryVolume(model, sun, palette = null) {
         });
         group.add(new T.Mesh(geometry, material));
     }
-    add(slices, sliceColors, 0.105 / layers);
-    add(particles, particleColors, 0.45);
+    add(slices, sliceColors, (0.105 / layers) * intensityBoost);
+    add(particles, particleColors, Math.min(0.95, 0.45 * intensityBoost));
     return group;
 }
