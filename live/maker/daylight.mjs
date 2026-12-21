@@ -30,6 +30,109 @@ export const DEFAULT_SOLAR_CLOCK = Object.freeze({
     solarHour: 9.5,
 });
 
+export const ARCHITECTURAL_LIGHTING_PRESETS = Object.freeze({
+    morning: Object.freeze({
+        id: 'morning',
+        nishita: true,
+        turbidity: 2.0,
+        sunColor: 0xfff0d8,
+        sunIntensity: 3.35,
+        hemiSkyColor: 0xdbe2ea,
+        hemiGroundColor: 0xe2cba8,
+        hemiIntensity: 0.56,
+        bounceColor: 0xf4e3c8,
+        bounceIntensity: 0.26,
+        exposure: 1.08,
+        envIntensity: 0.42,
+        fogColor: 0xe9e1d4,
+        fogDensity: 0.0032,
+        horizonGroundColor: 0xb6afa0,
+        skyZenith: Object.freeze([0.22, 0.44, 0.72]),
+        skyHorizon: Object.freeze([0.96, 0.87, 0.74]),
+        skyGround: Object.freeze([0.68, 0.64, 0.57]),
+        sunDiscColor: Object.freeze([1.0, 0.95, 0.86]),
+        sunDiscStrength: 1.1,
+        castShadow: true,
+        architecturalWash: false,
+    }),
+    golden: Object.freeze({
+        id: 'golden',
+        sunAltitudeOverrideDeg: 14,
+        sunAzimuthOffsetDeg: 16,
+        nishita: true,
+        turbidity: 3.4,
+        sunColor: 0xffba70,
+        sunIntensity: 3.65,
+        hemiSkyColor: 0x9cb5d8,
+        hemiGroundColor: 0xd9a878,
+        hemiIntensity: 0.48,
+        bounceColor: 0xf0be86,
+        bounceIntensity: 0.30,
+        exposure: 1.06,
+        envIntensity: 0.38,
+        fogColor: 0xe6cdb0,
+        fogDensity: 0.0040,
+        horizonGroundColor: 0xa6947c,
+        skyZenith: Object.freeze([0.16, 0.30, 0.54]),
+        skyHorizon: Object.freeze([0.98, 0.68, 0.42]),
+        skyGround: Object.freeze([0.64, 0.52, 0.40]),
+        sunDiscColor: Object.freeze([1.0, 0.76, 0.48]),
+        sunDiscStrength: 1.25,
+        castShadow: true,
+        architecturalWash: false,
+    }),
+    twilight: Object.freeze({
+        id: 'twilight',
+        sunAltitudeOverrideDeg: 4.5,
+        sunAzimuthOffsetDeg: 32,
+        nishita: true,
+        turbidity: 2.8,
+        sunColor: 0x98b4e6,
+        sunIntensity: 0.38,
+        hemiSkyColor: 0x4c6894,
+        hemiGroundColor: 0x5c4738,
+        hemiIntensity: 0.42,
+        bounceColor: 0xd89d64,
+        bounceIntensity: 0.18,
+        exposure: 1.18,
+        envIntensity: 0.34,
+        fogColor: 0x2a3548,
+        fogDensity: 0.0052,
+        horizonGroundColor: 0x434852,
+        skyZenith: Object.freeze([0.06, 0.12, 0.28]),
+        skyHorizon: Object.freeze([0.46, 0.32, 0.28]),
+        skyGround: Object.freeze([0.18, 0.16, 0.15]),
+        sunDiscColor: Object.freeze([0.95, 0.62, 0.40]),
+        sunDiscStrength: 0.45,
+        castShadow: true,
+        architecturalWash: true,
+    }),
+    overcast: Object.freeze({
+        id: 'overcast',
+        nishita: true,
+        overcast: true,
+        sunColor: 0xe8eff6,
+        sunIntensity: 0.48,
+        hemiSkyColor: 0xdce4ec,
+        hemiGroundColor: 0xbcb5aa,
+        hemiIntensity: 1.25,
+        bounceColor: 0xdce2e8,
+        bounceIntensity: 0.28,
+        exposure: 1.14,
+        envIntensity: 0.48,
+        fogColor: 0xdce1e7,
+        fogDensity: 0.0040,
+        horizonGroundColor: 0xa6a39c,
+        skyZenith: Object.freeze([0.68, 0.73, 0.78]),
+        skyHorizon: Object.freeze([0.86, 0.88, 0.90]),
+        skyGround: Object.freeze([0.64, 0.63, 0.60]),
+        sunDiscColor: Object.freeze([0.92, 0.94, 0.96]),
+        sunDiscStrength: 0.06,
+        castShadow: true,
+        architecturalWash: false,
+    }),
+});
+
 const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -357,6 +460,26 @@ export function evaluateNishitaSky(dir, sunDir, options = {}) {
         };
     }
 
+    // Fast-path exact CIE Standard Overcast Sky when fully overcast (cloudCover === 1)
+    if (cloudCover >= 1.0) {
+        const sunElevVis = clamp((sy + 0.08) / 1.08, 0.04, 1);
+        const cieRatio = (1 + 2 * clamp(dy, 0, 1)) / 3;
+        const overcastLz = 0.95 * (0.45 + 0.55 * sunElevVis);
+        const r = Math.max(0, overcastLz * cieRatio * 0.93);
+        const g = Math.max(0, overcastLz * cieRatio * 0.97);
+        const b = Math.max(0, overcastLz * cieRatio * 1.03);
+        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        return {
+            r,
+            g,
+            b,
+            rgb: /** @type {[number, number, number]} */ ([r, g, b]),
+            luminance,
+            sunRgb: sunMetrics.sunRgb,
+            sunKelvin: sunMetrics.sunKelvin,
+        };
+    }
+
     // Clamp view elevation slightly above 0 to avoid singular horizon grazing
     const vy = Math.max(0.004, dy);
     const vNorm = Math.hypot(dx, vy, dz) || 1;
@@ -557,30 +680,118 @@ export function computeNishitaSunLight(sunDir, options = {}) {
  */
 export function daylight(renderer, preset, sun, options = {}) {
     const useNishita = Boolean(options?.nishita || preset?.nishita);
-    const width = useNishita ? 256 : 512;
-    const height = width / 2;
+    const width = 512;
+    const height = 256;
     const data = new Uint16Array(width * height * 4);
     const half = T.DataUtils.toHalfFloat;
+    /** @param {number} v */
+    const safeHalf = (v) => half(Number.isFinite(v) ? clamp(v, 0, 65000) : 0);
+
+    const sLen = Math.hypot(sun?.[0] || 0, sun?.[1] || 0, sun?.[2] || 0) || 1;
+    const sunVec = [(sun?.[0] || 0) / sLen, (sun?.[1] || 0) / sLen, (sun?.[2] || 0) / sLen];
+    const sunY = sunVec[1];
 
     if (useNishita) {
+        const isOvercast = Boolean(
+            options?.overcast !== undefined
+                ? options.overcast
+                : preset?.overcast || preset?.id === 'overcast',
+        );
+        const turbidity = Number.isFinite(options?.turbidity)
+            ? options.turbidity
+            : Number.isFinite(preset?.turbidity)
+              ? preset.turbidity
+              : 2.2;
         const nOpts = {
-            turbidity: options?.turbidity ?? 2.2,
-            overcast: Boolean(options?.overcast || preset?.id === 'overcast'),
-            includeSunDisc: true,
+            turbidity,
+            overcast: isOvercast,
+            includeSunDisc: !isOvercast && preset?.id !== 'twilight',
         };
+        const sunMetrics = evaluateSunTransmittance([sunVec[0], Math.max(0.015, sunY), sunVec[2]], { turbidity });
+        const duskFactor = !isOvercast && sunY < 0.12 ? Math.pow(clamp((0.12 - sunY) / 0.12, 0, 1), 0.72) : 0;
+        const sunHorizLen = Math.hypot(sunVec[0], sunVec[2]) || 1;
+        const sunHx = sunVec[0] / sunHorizLen;
+        const sunHz = sunVec[2] / sunHorizLen;
+        const groundAlbedo = [0.34, 0.31, 0.27];
+        const skyFill = 0.28 + 0.52 * clamp(sunY, 0.02, 1);
+        const grBase = groundAlbedo[0] * skyFill * (0.65 + 0.35 * sunMetrics.sunRgb[0]);
+        const ggBase = groundAlbedo[1] * skyFill * (0.65 + 0.35 * sunMetrics.sunRgb[1]);
+        const gbBase = groundAlbedo[2] * skyFill * (0.65 + 0.35 * sunMetrics.sunRgb[2]);
+
+        // Precompute horizon ring once per azimuth column for clean, fast lower-hemisphere grounding
+        const horizonR = new Float32Array(width);
+        const horizonG = new Float32Array(width);
+        const horizonB = new Float32Array(width);
+        const cosPhiTable = new Float32Array(width);
+        const sinPhiTable = new Float32Array(width);
+        const azGlowTable = new Float32Array(width);
+        const horizonOpts = { ...nOpts, includeSunDisc: false };
+
+        for (let x = 0; x < width; x++) {
+            const phi = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
+            const cPhi = Math.cos(phi);
+            const sPhi = Math.sin(phi);
+            cosPhiTable[x] = cPhi;
+            sinPhiTable[x] = sPhi;
+            const azCos = cPhi * sunHx + sPhi * sunHz;
+            const azGlow = 0.28 + 0.72 * Math.pow(clamp(azCos * 0.5 + 0.5, 0, 1), 2.2);
+            azGlowTable[x] = azGlow;
+
+            const hs = evaluateNishitaSky([cPhi, 0.02, sPhi], sunVec, horizonOpts);
+            let hr = hs.r;
+            let hg = hs.g;
+            let hb = hs.b;
+            if (duskFactor > 0) {
+                const rim = duskFactor * azGlow * 0.92;
+                hr += rim * 0.62;
+                hg += rim * 0.29;
+                hb += rim * 0.13;
+            }
+            horizonR[x] = hr;
+            horizonG[x] = hg;
+            horizonB[x] = hb;
+        }
+
         for (let y = 0; y < height; y++) {
             const lat = ((y + 0.5) / height - 0.5) * Math.PI;
             const up = Math.sin(lat);
             const cosLat = Math.cos(lat);
-            for (let x = 0; x < width; x++) {
-                const phi = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
-                const dir = [cosLat * Math.cos(phi), up, cosLat * Math.sin(phi)];
-                const sample = evaluateNishitaSky(dir, sun, nOpts);
-                const i = (y * width + x) * 4;
-                data[i] = half(sample.r);
-                data[i + 1] = half(sample.g);
-                data[i + 2] = half(sample.b);
-                data[i + 3] = half(1);
+            const rowOffset = y * width * 4;
+
+            if (up < 0) {
+                const mixGround = clamp(-up / 0.22, 0, 1);
+                const oneMinus = 1 - mixGround;
+                for (let x = 0; x < width; x++) {
+                    const i = rowOffset + x * 4;
+                    const r = horizonR[x] * oneMinus + grBase * mixGround;
+                    const g = horizonG[x] * oneMinus + ggBase * mixGround;
+                    const b = horizonB[x] * oneMinus + gbBase * mixGround;
+                    data[i] = safeHalf(r);
+                    data[i + 1] = safeHalf(g);
+                    data[i + 2] = safeHalf(b);
+                    data[i + 3] = half(1);
+                }
+            } else {
+                const horizonBand = duskFactor > 0 ? Math.exp(-Math.pow(up / 0.13, 1.45)) : 0;
+                const zenithLift = duskFactor > 0 ? duskFactor * clamp((up - 0.05) / 0.65, 0, 1) : 0;
+                for (let x = 0; x < width; x++) {
+                    const dir = [cosLat * cosPhiTable[x], up, cosLat * sinPhiTable[x]];
+                    const sample = evaluateNishitaSky(dir, sunVec, nOpts);
+                    let r = sample.r;
+                    let g = sample.g;
+                    let b = sample.b;
+                    if (duskFactor > 0) {
+                        const rim = duskFactor * horizonBand * azGlowTable[x];
+                        r += rim * 0.62 + zenithLift * 0.015;
+                        g += rim * 0.29 + zenithLift * 0.032;
+                        b += rim * 0.13 + zenithLift * 0.085;
+                    }
+                    const i = rowOffset + x * 4;
+                    data[i] = safeHalf(r);
+                    data[i + 1] = safeHalf(g);
+                    data[i + 2] = safeHalf(b);
+                    data[i + 3] = half(1);
+                }
             }
         }
     } else {
@@ -596,11 +807,14 @@ export function daylight(renderer, preset, sun, options = {}) {
                 up < 0 ? T.MathUtils.smoothstep(-up, 0, 0.16) : up ** 0.58);
             for (let x = 0; x < width; x++) {
                 const phi = ((x + 0.5) / width - 0.5) * 2 * Math.PI;
-                const cosine = Math.max(0, up * sun[1] + Math.cos(lat) * (Math.cos(phi) * sun[0] + Math.sin(phi) * sun[2]));
+                const cosine = Math.max(0, up * sunVec[1] + Math.cos(lat) * (Math.cos(phi) * sunVec[0] + Math.sin(phi) * sunVec[2]));
                 const glow = 0.22 * cosine ** 16 + 2 * T.MathUtils.smoothstep(cosine, 0.9985, 0.9996);
                 rgb.copy(sunColor).multiplyScalar(preset.sunDiscStrength * glow).add(base);
                 const i = (y * width + x) * 4;
-                data[i] = half(rgb.r); data[i + 1] = half(rgb.g); data[i + 2] = half(rgb.b); data[i + 3] = half(1);
+                data[i] = safeHalf(rgb.r);
+                data[i + 1] = safeHalf(rgb.g);
+                data[i + 2] = safeHalf(rgb.b);
+                data[i + 3] = half(1);
             }
         }
     }

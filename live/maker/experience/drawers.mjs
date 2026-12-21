@@ -345,6 +345,7 @@ export function renderViewLightingPanelHTML(state) {
     <p class="cx-panel-note">Acoustic Radiance (SPL) and Clarity (C80) are driven by the steady-state Acoustic Radiance Transfer (ART) surface patch solver.</p>
   </fieldset>
   <button type="button" class="cx-btn-primary" data-cx="studio-still">Save Studio Still</button>
+  <label class="cx-check-row"><input type="checkbox" data-cx-check="refine-on-idle" ${v.refineOnIdle ? 'checked' : ''} /><span>Refine on Idle (Path Trace)</span></label>
   <fieldset><legend>Diagnostic Finish</legend><div class="cx-chip-row">${diagBtns}</div></fieldset>
   <fieldset><legend>Quality</legend><div class="cx-chip-row">${qualBtns}</div></fieldset>
   <fieldset><legend>Camera &amp; Comfort</legend>

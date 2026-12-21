@@ -445,6 +445,18 @@ function projectChart(axis, x, y, z) {
     return [x, y];
 }
 
+function projectChartW(axis, x, y, z) {
+    if (axis === 1 || axis === 2) return y;
+    if (axis === 3 || axis === 4) return x;
+    return z;
+}
+
+function unprojectChart(axis, u, v, w) {
+    if (axis === 1 || axis === 2) return [u, w, v];
+    if (axis === 3 || axis === 4) return [w, v, u];
+    return [u, v, w];
+}
+
 export function packLightmapUVs(meshes, atlasSize = 512) {
     const charts = [];
     for (const mesh of meshes) {
@@ -500,6 +512,16 @@ export function packLightmapUVs(meshes, atlasSize = 512) {
             let maxU = -Infinity;
             let minV = Infinity;
             let maxV = -Infinity;
+            let minW = Infinity;
+            let maxW = -Infinity;
+            let sumU = 0;
+            let sumV = 0;
+            let sumW = 0;
+            let sumUU = 0;
+            let sumVV = 0;
+            let sumUW = 0;
+            let sumVW = 0;
+            let vCount = 0;
             let area = 0;
             let accNx = 0;
             let accNy = 0;
@@ -530,13 +552,35 @@ export function packLightmapUVs(meshes, atlasSize = 512) {
                 }
                 for (let k = 0; k < 3; k++) {
                     const idx = i0 + k;
-                    const [u, v] = projectChart(axis, pos.getX(idx), pos.getY(idx), pos.getZ(idx));
+                    const vx = pos.getX(idx);
+                    const vy = pos.getY(idx);
+                    const vz = pos.getZ(idx);
+                    const [u, v] = projectChart(axis, vx, vy, vz);
+                    const wCoord = projectChartW(axis, vx, vy, vz);
                     if (u < minU) minU = u;
                     if (u > maxU) maxU = u;
                     if (v < minV) minV = v;
                     if (v > maxV) maxV = v;
+                    if (wCoord < minW) minW = wCoord;
+                    if (wCoord > maxW) maxW = wCoord;
+                    sumU += u;
+                    sumV += v;
+                    sumW += wCoord;
+                    sumUU += u * u;
+                    sumVV += v * v;
+                    sumUW += u * wCoord;
+                    sumVW += v * wCoord;
+                    vCount += 1;
                 }
             }
+            const invV = vCount > 0 ? 1 / vCount : 1;
+            const meanU = sumU * invV;
+            const meanV = sumV * invV;
+            const planeW = sumW * invV;
+            const varU = sumUU * invV - meanU * meanU;
+            const varV = sumVV * invV - meanV * meanV;
+            const wSlopeU = varU > 1e-4 ? clamp((sumUW * invV - meanU * planeW) / varU, -4, 4) : 0;
+            const wSlopeV = varV > 1e-4 ? clamp((sumVW * invV - meanV * planeW) / varV, -4, 4) : 0;
             const nLen = Math.hypot(accNx, accNy, accNz);
             const normal = nLen > 1e-8
                 ? [accNx / nLen, accNy / nLen, accNz / nLen]
@@ -563,6 +607,13 @@ export function packLightmapUVs(meshes, atlasSize = 512) {
                 maxU,
                 minV,
                 maxV,
+                minW: Number.isFinite(minW) ? minW : 0,
+                maxW: Number.isFinite(maxW) ? maxW : 0,
+                planeW: Number.isFinite(planeW) ? planeW : 0,
+                meanU: Number.isFinite(meanU) ? meanU : 0,
+                meanV: Number.isFinite(meanV) ? meanV : 0,
+                wSlopeU,
+                wSlopeV,
                 width,
                 height,
                 _rawW: diag * Math.sqrt(aspect),
@@ -698,33 +749,236 @@ export function packLightmapUVs(meshes, atlasSize = 512) {
     return { atlasSize, gutterPx: chosenPad, charts, chartCount: charts.length };
 }
 
-function rayHitsBox(origin, dir, box, maxDist) {
-    let tmin = 0.04;
-    let tmax = maxDist;
-    for (let i = 0; i < 3; i++) {
-        const o = origin[i];
-        const d = dir[i];
-        if (Math.abs(d) < 1e-8) {
-            if (o < box.low[i] || o > box.high[i]) return false;
-            continue;
-        }
-        let t1 = (box.low[i] - o) / d;
-        let t2 = (box.high[i] - o) / d;
-        if (t1 > t2) {
-            const tmp = t1;
-            t1 = t2;
-            t2 = tmp;
-        }
-        if (t1 > tmin) tmin = t1;
-        if (t2 < tmax) tmax = t2;
-        if (tmin > tmax) return false;
+const BVH_STACK = new Int32Array(64);
+
+const SKY_DIRS = (() => {
+    const raw = [
+        [0, 1, 0],
+        [0.55, 0.75, 0.2],
+        [-0.5, 0.78, 0.25],
+        [0.2, 0.7, -0.6],
+        [-0.25, 0.72, -0.55],
+        [0.62, 0.55, -0.35],
+    ];
+    const out = new Float32Array(raw.length * 3);
+    for (let i = 0; i < raw.length; i++) {
+        const len = Math.hypot(raw[i][0], raw[i][1], raw[i][2]) || 1;
+        out[i * 3] = raw[i][0] / len;
+        out[i * 3 + 1] = raw[i][1] / len;
+        out[i * 3 + 2] = raw[i][2] / len;
     }
-    return tmax >= 0.04;
+    return out;
+})();
+
+function buildOccluderBvh(boxes) {
+    const count = boxes.length;
+    if (count === 0) return { count: 0 };
+    const order = new Int32Array(count);
+    const centroids = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+        order[i] = i;
+        const b = boxes[i];
+        centroids[i * 3] = (b.low[0] + b.high[0]) * 0.5;
+        centroids[i * 3 + 1] = (b.low[1] + b.high[1]) * 0.5;
+        centroids[i * 3 + 2] = (b.low[2] + b.high[2]) * 0.5;
+    }
+    const maxNodes = Math.max(2, count * 2);
+    const nodeBounds = new Float32Array(maxNodes * 6);
+    const nodeLeft = new Int32Array(maxNodes);
+    const nodeRight = new Int32Array(maxNodes);
+    let nodeCount = 0;
+
+    const buildNode = (start, end) => {
+        const nodeIdx = nodeCount++;
+        let minX = Infinity, minY = Infinity, minZ = Infinity;
+        let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+        let cMinX = Infinity, cMinY = Infinity, cMinZ = Infinity;
+        let cMaxX = -Infinity, cMaxY = -Infinity, cMaxZ = -Infinity;
+        for (let k = start; k < end; k++) {
+            const idx = order[k];
+            const b = boxes[idx];
+            if (b.low[0] < minX) minX = b.low[0];
+            if (b.low[1] < minY) minY = b.low[1];
+            if (b.low[2] < minZ) minZ = b.low[2];
+            if (b.high[0] > maxX) maxX = b.high[0];
+            if (b.high[1] > maxY) maxY = b.high[1];
+            if (b.high[2] > maxZ) maxZ = b.high[2];
+            const cx = centroids[idx * 3];
+            const cy = centroids[idx * 3 + 1];
+            const cz = centroids[idx * 3 + 2];
+            if (cx < cMinX) cMinX = cx;
+            if (cx > cMaxX) cMaxX = cx;
+            if (cy < cMinY) cMinY = cy;
+            if (cy > cMaxY) cMaxY = cy;
+            if (cz < cMinZ) cMinZ = cz;
+            if (cz > cMaxZ) cMaxZ = cz;
+        }
+        const off = nodeIdx * 6;
+        nodeBounds[off] = minX;
+        nodeBounds[off + 1] = minY;
+        nodeBounds[off + 2] = minZ;
+        nodeBounds[off + 3] = maxX;
+        nodeBounds[off + 4] = maxY;
+        nodeBounds[off + 5] = maxZ;
+
+        const span = end - start;
+        const ex = cMaxX - cMinX;
+        const ey = cMaxY - cMinY;
+        const ez = cMaxZ - cMinZ;
+        if (span <= 4 || (ex < 1e-4 && ey < 1e-4 && ez < 1e-4)) {
+            nodeLeft[nodeIdx] = ~start;
+            nodeRight[nodeIdx] = span;
+            return nodeIdx;
+        }
+        let axis = 0;
+        let mid = (cMinX + cMaxX) * 0.5;
+        if (ey > ex && ey >= ez) {
+            axis = 1;
+            mid = (cMinY + cMaxY) * 0.5;
+        } else if (ez > ex && ez > ey) {
+            axis = 2;
+            mid = (cMinZ + cMaxZ) * 0.5;
+        }
+        let i = start;
+        let j = end - 1;
+        while (i <= j) {
+            if (centroids[order[i] * 3 + axis] < mid) {
+                i++;
+            } else {
+                const tmp = order[i];
+                order[i] = order[j];
+                order[j] = tmp;
+                j--;
+            }
+        }
+        let split = i;
+        if (split === start || split === end) split = (start + end) >> 1;
+        const leftIdx = buildNode(start, split);
+        const rightIdx = buildNode(split, end);
+        nodeLeft[nodeIdx] = leftIdx;
+        nodeRight[nodeIdx] = rightIdx;
+        return nodeIdx;
+    };
+
+    buildNode(0, count);
+
+    const boxBounds = new Float32Array(count * 6);
+    const boxIds = new Array(count);
+    for (let k = 0; k < count; k++) {
+        const b = boxes[order[k]];
+        const off = k * 6;
+        boxBounds[off] = b.low[0];
+        boxBounds[off + 1] = b.low[1];
+        boxBounds[off + 2] = b.low[2];
+        boxBounds[off + 3] = b.high[0];
+        boxBounds[off + 4] = b.high[1];
+        boxBounds[off + 5] = b.high[2];
+        boxIds[k] = b.id || null;
+    }
+    return { count, nodeBounds, nodeLeft, nodeRight, boxBounds, boxIds };
 }
 
-function occluded(origin, dir, boxes, maxDist) {
-    for (const box of boxes) {
-        if (rayHitsBox(origin, dir, box, maxDist)) return true;
+function rayIntersectsNode(ox, oy, oz, invX, invY, invZ, maxDist, arr, off) {
+    let tmin = -Infinity;
+    let tmax = maxDist;
+    if (invX === 0) {
+        if (ox < arr[off] || ox > arr[off + 3]) return false;
+    } else {
+        const t1 = (arr[off] - ox) * invX;
+        const t2 = (arr[off + 3] - ox) * invX;
+        const lo = t1 < t2 ? t1 : t2;
+        const hi = t1 < t2 ? t2 : t1;
+        if (lo > tmin) tmin = lo;
+        if (hi < tmax) tmax = hi;
+        if (tmin > tmax) return false;
+    }
+    if (invY === 0) {
+        if (oy < arr[off + 1] || oy > arr[off + 4]) return false;
+    } else {
+        const t1 = (arr[off + 1] - oy) * invY;
+        const t2 = (arr[off + 4] - oy) * invY;
+        const lo = t1 < t2 ? t1 : t2;
+        const hi = t1 < t2 ? t2 : t1;
+        if (lo > tmin) tmin = lo;
+        if (hi < tmax) tmax = hi;
+        if (tmin > tmax) return false;
+    }
+    if (invZ === 0) {
+        if (oz < arr[off + 2] || oz > arr[off + 5]) return false;
+    } else {
+        const t1 = (arr[off + 2] - oz) * invZ;
+        const t2 = (arr[off + 5] - oz) * invZ;
+        const lo = t1 < t2 ? t1 : t2;
+        const hi = t1 < t2 ? t2 : t1;
+        if (lo > tmin) tmin = lo;
+        if (hi < tmax) tmax = hi;
+        if (tmin > tmax) return false;
+    }
+    return tmax >= 0.02;
+}
+
+function rayEntersBox(ox, oy, oz, invX, invY, invZ, maxDist, arr, off) {
+    let tmin = -Infinity;
+    let tmax = maxDist;
+    if (invX === 0) {
+        if (ox < arr[off] || ox > arr[off + 3]) return false;
+    } else {
+        const t1 = (arr[off] - ox) * invX;
+        const t2 = (arr[off + 3] - ox) * invX;
+        const lo = t1 < t2 ? t1 : t2;
+        const hi = t1 < t2 ? t2 : t1;
+        if (lo > tmin) tmin = lo;
+        if (hi < tmax) tmax = hi;
+        if (tmin > tmax) return false;
+    }
+    if (invY === 0) {
+        if (oy < arr[off + 1] || oy > arr[off + 4]) return false;
+    } else {
+        const t1 = (arr[off + 1] - oy) * invY;
+        const t2 = (arr[off + 4] - oy) * invY;
+        const lo = t1 < t2 ? t1 : t2;
+        const hi = t1 < t2 ? t2 : t1;
+        if (lo > tmin) tmin = lo;
+        if (hi < tmax) tmax = hi;
+        if (tmin > tmax) return false;
+    }
+    if (invZ === 0) {
+        if (oz < arr[off + 2] || oz > arr[off + 5]) return false;
+    } else {
+        const t1 = (arr[off + 2] - oz) * invZ;
+        const t2 = (arr[off + 5] - oz) * invZ;
+        const lo = t1 < t2 ? t1 : t2;
+        const hi = t1 < t2 ? t2 : t1;
+        if (lo > tmin) tmin = lo;
+        if (hi < tmax) tmax = hi;
+        if (tmin > tmax) return false;
+    }
+    return tmin >= 0.02 && tmin <= tmax;
+}
+
+function bvhOccluded(bvh, ox, oy, oz, dx, dy, dz, maxDist, skipId) {
+    if (!bvh || bvh.count === 0) return false;
+    const invX = Math.abs(dx) > 1e-8 ? 1 / dx : 0;
+    const invY = Math.abs(dy) > 1e-8 ? 1 / dy : 0;
+    const invZ = Math.abs(dz) > 1e-8 ? 1 / dz : 0;
+    const { nodeBounds, nodeLeft, nodeRight, boxBounds, boxIds } = bvh;
+    let sp = 0;
+    BVH_STACK[sp++] = 0;
+    while (sp > 0) {
+        const node = BVH_STACK[--sp];
+        if (!rayIntersectsNode(ox, oy, oz, invX, invY, invZ, maxDist, nodeBounds, node * 6)) continue;
+        const left = nodeLeft[node];
+        if (left < 0) {
+            const start = ~left;
+            const end = start + nodeRight[node];
+            for (let b = start; b < end; b++) {
+                if (skipId && boxIds[b] === skipId) continue;
+                if (rayEntersBox(ox, oy, oz, invX, invY, invZ, maxDist, boxBounds, b * 6)) return true;
+            }
+        } else {
+            BVH_STACK[sp++] = left;
+            BVH_STACK[sp++] = nodeRight[node];
+        }
     }
     return false;
 }
@@ -740,24 +994,22 @@ function collectOccluders(model) {
     return boxes;
 }
 
-function skyVisibility(point, normal, boxes) {
-    const samples = [
-        [0, 1, 0],
-        [0.55, 0.75, 0.2],
-        [-0.5, 0.78, 0.25],
-        [0.2, 0.7, -0.6],
-        [-0.25, 0.72, -0.55],
-        [0.62, 0.55, -0.35],
-    ];
+function skyVisibilityBvh(ox, oy, oz, nx, ny, nz, bvh, skipId) {
     let visible = 0;
-    const origin = [point[0] + normal[0] * 0.08, point[1] + normal[1] * 0.08, point[2] + normal[2] * 0.08];
-    for (const dir of samples) {
-        const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
-        const d = [dir[0] / len, dir[1] / len, dir[2] / len];
-        if (d[0] * normal[0] + d[1] * normal[1] + d[2] * normal[2] < -0.05) continue;
-        if (!occluded(origin, d, boxes, 48)) visible += 1;
+    const nDirs = SKY_DIRS.length / 3;
+    for (let i = 0; i < nDirs; i++) {
+        const dx = SKY_DIRS[i * 3];
+        const dy = SKY_DIRS[i * 3 + 1];
+        const dz = SKY_DIRS[i * 3 + 2];
+        if (dx * nx + dy * ny + dz * nz < -0.05) continue;
+        if (!bvhOccluded(bvh, ox, oy, oz, dx, dy, dz, 48, skipId)) visible += 1;
     }
-    return visible / samples.length;
+    return visible / nDirs;
+}
+
+function smooth01(t) {
+    const c = t < 0 ? 0 : t > 1 ? 1 : t;
+    return c * c * (3 - 2 * c);
 }
 
 export function bakeCpuIrradiance(model, options = {}) {
@@ -768,9 +1020,9 @@ export function bakeCpuIrradiance(model, options = {}) {
     const charts = options.charts || [];
     const atlasSize = options.atlasSize || 512;
     const boxes = collectOccluders(model);
+    const bvh = buildOccluderBvh(boxes);
     const data = new Uint8Array(atlasSize * atlasSize * 4);
     const owned = new Uint8Array(atlasSize * atlasSize);
-    const chartRgb = new Array(charts.length);
     const hemiSky = lighting.hemiSky || [0.70, 0.85, 0.83];
     const hemiGround = lighting.hemiGround || [0.84, 0.71, 0.55];
     const hemiIntensity = finite(lighting.hemiIntensity, 0.62);
@@ -778,136 +1030,386 @@ export function bakeCpuIrradiance(model, options = {}) {
     const sunIntensity = finite(lighting.sunIntensity, 2.85);
     const bounce = lighting.bounceColor || [0.96, 0.90, 0.80];
     const bounceIntensity = finite(lighting.bounceIntensity, 0.24);
+    const gutterPx = Math.max(1, Math.min(4, Math.floor(finite(options.gutterPx, 1))));
+    const sunStrength = clamp(sunIntensity / 2.85, 0.15, 1.35);
 
-    const paintInterior = (chart, rgb) => {
-        const r = clamp(Math.round(rgb[0] * 255), 0, 255);
-        const g = clamp(Math.round(rgb[1] * 255), 0, 255);
-        const b = clamp(Math.round(rgb[2] * 255), 0, 255);
-        const x0 = Math.max(0, chart.px);
-        const y0 = Math.max(0, chart.py);
-        const x1 = Math.min(atlasSize, chart.px + chart.pw);
-        const y1 = Math.min(atlasSize, chart.py + chart.ph);
-        for (let y = y0; y < y1; y++) {
-            for (let x = x0; x < x1; x++) {
-                const pIdx = y * atlasSize + x;
-                const i = pIdx * 4;
-                data[i] = r;
-                data[i + 1] = g;
-                data[i + 2] = b;
-                data[i + 3] = 255;
-                owned[pIdx] = 1;
+    // Precompute per-room vertical datum & XZ bounds for plinth/soffit & perimeter gradients.
+    const roomMap = new Map();
+    const openRoomIds = new Set(['exterior', 'site']);
+    for (const room of model?.rooms || []) {
+        if (!room || !room.id) continue;
+        const bounds = roomBounds(room);
+        const isOpen = room.kind === 'open-court' || room.kind === 'terrace' || room.ceilingY == null;
+        if (isOpen) openRoomIds.add(room.id);
+        roomMap.set(room.id, {
+            floorY: Number.isFinite(room.floorY) ? room.floorY : 0,
+            ceilingY: Number.isFinite(room.ceilingY) ? room.ceilingY : null,
+            bounds,
+            isOpen,
+        });
+    }
+
+    // Glazed openings (harmonic tint spill) & room-indexed unglazed daylight openings (court/exterior spill).
+    const allOpenings = Array.isArray(model?.openings) ? model.openings : [];
+    const glazedOpenings = Array.isArray(options.glazed)
+        ? options.glazed
+        : allOpenings.filter((o) => o && o.glazed && !o.sealed);
+    const daylightByRoom = new Map();
+    for (const o of allOpenings) {
+        if (!o || o.sealed || o.glazed || !Array.isArray(o.center)) continue;
+        const connects = Array.isArray(o.connectsRooms) ? o.connectsRooms : [];
+        const touchesOpen = connects.some((id) => openRoomIds.has(id));
+        if (!touchesOpen) continue;
+        for (const rid of connects) {
+            if (openRoomIds.has(rid)) continue;
+            let list = daylightByRoom.get(rid);
+            if (!list) {
+                list = [];
+                daylightByRoom.set(rid, list);
+            }
+            list.push(o);
+        }
+    }
+
+    // Reusable 5x5 max spatial sample grid buffer (25 * 3 floats = zero per-chart allocation)
+    const gridRgb = new Float32Array(25 * 3);
+
+    const evalPointIrradiance = (wx, wy, wz, nx, ny, nz, chart, outOffset) => {
+        const skipId = chart.elementId || null;
+        const ox = wx + nx * 0.09;
+        const oy = wy + ny * 0.09;
+        const oz = wz + nz * 0.09;
+        const sky = skyVisibilityBvh(ox, oy, oz, nx, ny, nz, bvh, skipId);
+        const nDotUp = clamp(ny * 0.5 + 0.5, 0, 1);
+        const skyFactor = 0.24 + 0.76 * sky;
+        let r = (hemiSky[0] * nDotUp + hemiGround[0] * (1 - nDotUp)) * hemiIntensity * skyFactor;
+        let g = (hemiSky[1] * nDotUp + hemiGround[1] * (1 - nDotUp)) * hemiIntensity * skyFactor;
+        let b = (hemiSky[2] * nDotUp + hemiGround[2] * (1 - nDotUp)) * hemiIntensity * skyFactor;
+
+        const sunDot = Math.max(0, nx * sun[0] + ny * sun[1] + nz * sun[2]);
+        const sunVis = sunDot > 1e-4 && !bvhOccluded(bvh, ox, oy, oz, sun[0], sun[1], sun[2], 64, skipId) ? 1 : 0;
+        const sunScale = sunIntensity * sunDot * sunVis * 0.22;
+        r += sunColor[0] * sunScale;
+        g += sunColor[1] * sunScale;
+        b += sunColor[2] * sunScale;
+
+        const roomInfo = roomMap.get(chart.roomId);
+        const floorRefY = roomInfo ? roomInfo.floorY : 0;
+
+        // Spatially varying warm limestone floor bounce spreading onto adjacent walls & overhead timber soffits.
+        if (ny < 0.65) {
+            const isSoffit = ny <= -0.35;
+            const probeY = floorRefY + 0.14;
+            const bx1 = isSoffit ? wx : wx + nx * 1.15;
+            const bz1 = isSoffit ? wz : wz + nz * 1.15;
+            const bx2 = isSoffit ? wx + sun[0] * 1.5 : wx + nx * 2.4;
+            const bz2 = isSoffit ? wz + sun[2] * 1.5 : wz + nz * 2.4;
+            let sunlitPool = 0;
+            if (sun[1] > 0.05) {
+                if (!bvhOccluded(bvh, bx1, probeY, bz1, sun[0], sun[1], sun[2], 64, null)) sunlitPool += 0.65;
+                if (!bvhOccluded(bvh, bx2, probeY, bz2, sun[0], sun[1], sun[2], 64, null)) sunlitPool += 0.35;
+            }
+            const hAbove = Math.max(0, wy - floorRefY);
+            const hAtten = isSoffit ? 1 / (1 + hAbove * 0.14) : Math.exp(-hAbove * 0.28);
+            const upBase = Math.max(0, 0.42 - ny * 0.72);
+            const bWeight = bounceIntensity * upBase * (0.55 + 1.15 * sunlitPool * hAtten * sunStrength);
+            r += bounce[0] * bWeight * 1.06;
+            g += bounce[1] * bWeight * 0.96;
+            b += bounce[2] * bWeight * 0.80;
+        }
+
+        // Distance-attenuated harmonic glazing spill
+        for (let gi = 0; gi < glazedOpenings.length; gi++) {
+            const opening = glazedOpenings[gi];
+            const c = opening.center;
+            if (!Array.isArray(c)) continue;
+            const dx = c[0] - wx;
+            const dy = c[1] - wy;
+            const dz = c[2] - wz;
+            const dist2 = dx * dx + dy * dy + dz * dz;
+            if (dist2 > 196) continue;
+            const dist = Math.sqrt(dist2) || 1;
+            const invD = 1 / dist;
+            const ux = dx * invD;
+            const uy = dy * invD;
+            const uz = dz * invD;
+            const facing = ux * nx + uy * ny + uz * nz;
+            if (facing < 0.08) continue;
+            if (bvhOccluded(bvh, ox, oy, oz, ux, uy, uz, dist - 0.2, skipId)) continue;
+            const glass = palette.glass[gi % palette.glass.length];
+            const fall = 1 - dist / 14;
+            const w = facing * fall * fall * 0.68;
+            r += glass[0] * w;
+            g += glass[1] * w;
+            b += glass[2] * w;
+        }
+
+        // Distance-attenuated court/exterior daylight spill through unsealed room bays
+        const roomDaylight = daylightByRoom.get(chart.roomId);
+        if (roomDaylight) {
+            let spillW = 0;
+            for (let di = 0; di < roomDaylight.length; di++) {
+                const c = roomDaylight[di].center;
+                const dx = c[0] - wx;
+                const dy = c[1] - wy;
+                const dz = c[2] - wz;
+                const dist2 = dx * dx + dy * dy + dz * dz;
+                if (dist2 > 110.25) continue;
+                const dist = Math.sqrt(dist2) || 1;
+                const invD = 1 / dist;
+                const ux = dx * invD;
+                const uy = dy * invD;
+                const uz = dz * invD;
+                const facing = ux * nx + uy * ny + uz * nz;
+                if (facing < 0.05) continue;
+                if (bvhOccluded(bvh, ox, oy, oz, ux, uy, uz, dist - 0.25, skipId)) continue;
+                const fall = 1 - dist / 10.5;
+                spillW += facing * fall * fall * (0.18 + 0.12 * sunStrength);
+                if (spillW >= 0.42) {
+                    spillW = 0.42;
+                    break;
+                }
+            }
+            if (spillW > 0) {
+                r += (hemiSky[0] * 0.45 + bounce[0] * 0.55) * spillW;
+                g += (hemiSky[1] * 0.45 + bounce[1] * 0.55) * spillW;
+                b += (hemiSky[2] * 0.45 + bounce[2] * 0.55) * spillW;
             }
         }
-        return [r, g, b];
-    };
 
-    const dilateGutter = (chart, rgbBytes) => {
-        const [r, g, b] = rgbBytes;
-        const x0 = Math.max(0, chart.px - 1);
-        const y0 = Math.max(0, chart.py - 1);
-        const x1 = Math.min(atlasSize, chart.px + chart.pw + 1);
-        const y1 = Math.min(atlasSize, chart.py + chart.ph + 1);
-        for (let y = y0; y < y1; y++) {
-            for (let x = x0; x < x1; x++) {
-                const pIdx = y * atlasSize + x;
-                if (owned[pIdx]) continue;
-                const i = pIdx * 4;
-                data[i] = r;
-                data[i + 1] = g;
-                data[i + 2] = b;
-                data[i + 3] = 255;
+        // Distance-attenuated reflecting water-basin cool sky bounce (closest point on basin rect)
+        for (let bi = 0; bi < basins.length; bi++) {
+            const basin = basins[bi];
+            const dy = wy - basin.floorY;
+            if (dy < -0.05) continue;
+            const cx = clamp(wx, basin.minX, basin.maxX);
+            const cz = clamp(wz, basin.minZ, basin.maxZ);
+            const dx = cx - wx;
+            const dz = cz - wz;
+            const dist2 = dx * dx + dy * dy + dz * dz;
+            if (dist2 > 100) continue;
+            const dist = Math.sqrt(dist2);
+            const fall = 1 - dist / 10;
+            const w = fall * fall * Math.max(0.08, 0.48 - ny * 0.22) * 0.48;
+            r += palette.water[0] * w;
+            g += palette.water[1] * w;
+            b += palette.water[2] * w;
+        }
+
+        // Subtle vertical architectural gradient (plinth-to-soffit contact darkening & room perimeter AO)
+        if (Math.abs(ny) < 0.65) {
+            const hFloor = wy - floorRefY;
+            const plinthAO = 0.80 + 0.20 * smooth01(hFloor / 0.68);
+            let soffitAO = 1.0;
+            let wallHeight = 3.2;
+            if (roomInfo && roomInfo.ceilingY != null) {
+                wallHeight = Math.max(1.8, roomInfo.ceilingY - floorRefY);
+                const hCeil = roomInfo.ceilingY - wy;
+                soffitAO = 0.84 + 0.16 * smooth01(hCeil / 0.65);
+            }
+            const hNorm = clamp(hFloor / wallHeight, 0, 1);
+            const grad = plinthAO * soffitAO * (0.96 + 0.08 * hNorm);
+            r *= grad * (1.015 - 0.03 * hNorm);
+            g *= grad;
+            b *= grad * (0.985 + 0.04 * hNorm);
+        } else if (roomInfo && !roomInfo.isOpen && roomInfo.bounds) {
+            const isInteriorFloor = ny > 0.65 && Math.abs(wy - floorRefY) < 0.6;
+            const isInteriorCeiling = ny < -0.65 && roomInfo.ceilingY != null && Math.abs(wy - roomInfo.ceilingY) < 0.6;
+            if (isInteriorFloor || isInteriorCeiling) {
+                const rb = roomInfo.bounds;
+                const dEdge = Math.min(wx - rb.minX, rb.maxX - wx, wz - rb.minZ, rb.maxZ - wz);
+                const edgeAO = 0.84 + 0.16 * smooth01(dEdge / 0.85);
+                r *= edgeAO;
+                g *= edgeAO;
+                b *= edgeAO;
             }
         }
+
+        gridRgb[outOffset] = Math.max(0, r);
+        gridRgb[outOffset + 1] = Math.max(0, g);
+        gridRgb[outOffset + 2] = Math.max(0, b);
     };
 
-    const denseCharts = charts.length > 80;
+    const chooseGridAxis = (px, worldSpan) => {
+        if (px >= 28 && worldSpan >= 8.0) return 4;
+        if (px >= 12 && worldSpan >= 2.5) return 3;
+        if (px >= 4 && worldSpan >= 0.55) return 2;
+        return 1;
+    };
+
+    // Pass 1: Evaluate spatially varying coarse grid per chart & bilinearly paint texels
     for (let ci = 0; ci < charts.length; ci++) {
         const chart = charts[ci];
-        const pos = chart.mesh.geometry.getAttribute('position');
-        const nor = chart.mesh.geometry.getAttribute('normal');
-        const maxSamples = denseCharts
-            ? ((chart.area || 0) > 16 ? 3 : (chart.area || 0) > 4 ? 2 : 1)
-            : 10;
-        const samples = Math.min(chart.tris.length, maxSamples);
-        const step = Math.max(1, Math.floor(chart.tris.length / samples));
-        let acc = [0, 0, 0];
-        let count = 0;
-        for (let s = 0; s < chart.tris.length && count < samples; s += step) {
-            const t = chart.tris[s];
-            const i = t * 3;
-            const point = [
-                (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3,
-                (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3,
-                (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3,
-            ];
-            const normal = nor
-                ? [
-                    (nor.getX(i) + nor.getX(i + 1) + nor.getX(i + 2)) / 3,
-                    (nor.getY(i) + nor.getY(i + 1) + nor.getY(i + 2)) / 3,
-                    (nor.getZ(i) + nor.getZ(i + 1) + nor.getZ(i + 2)) / 3,
-                ]
-                : [0, 1, 0];
-            const nLen = Math.hypot(normal[0], normal[1], normal[2]) || 1;
-            normal[0] /= nLen;
-            normal[1] /= nLen;
-            normal[2] /= nLen;
-            const sky = skyVisibility(point, normal, boxes);
-            const nDotUp = clamp(normal[1] * 0.5 + 0.5, 0, 1);
-            const origin = [point[0] + normal[0] * 0.1, point[1] + normal[1] * 0.1, point[2] + normal[2] * 0.1];
-            const sunDot = Math.max(0, normal[0] * sun[0] + normal[1] * sun[1] + normal[2] * sun[2]);
-            const sunVis = sunDot > 0 && !occluded(origin, sun, boxes, 64) ? 1 : 0;
-            let r = (hemiSky[0] * nDotUp + hemiGround[0] * (1 - nDotUp)) * hemiIntensity * (0.28 + 0.72 * sky);
-            let g = (hemiSky[1] * nDotUp + hemiGround[1] * (1 - nDotUp)) * hemiIntensity * (0.28 + 0.72 * sky);
-            let b = (hemiSky[2] * nDotUp + hemiGround[2] * (1 - nDotUp)) * hemiIntensity * (0.28 + 0.72 * sky);
-            r += sunColor[0] * sunIntensity * sunDot * sunVis * 0.22;
-            g += sunColor[1] * sunIntensity * sunDot * sunVis * 0.22;
-            b += sunColor[2] * sunIntensity * sunDot * sunVis * 0.22;
-            const upBounce = Math.max(0, 0.35 - normal[1]);
-            r += bounce[0] * bounceIntensity * upBounce;
-            g += bounce[1] * bounceIntensity * upBounce;
-            b += bounce[2] * bounceIntensity * upBounce;
-            for (let gi = 0; gi < (options.glazed || []).length; gi++) {
-                const opening = options.glazed[gi];
-                const c = opening.center;
-                if (!Array.isArray(c)) continue;
-                const dx = c[0] - point[0];
-                const dy = c[1] - point[1];
-                const dz = c[2] - point[2];
-                const dist = Math.hypot(dx, dy, dz) || 1;
-                const dir = [dx / dist, dy / dist, dz / dist];
-                const facing = Math.max(0, dir[0] * normal[0] + dir[1] * normal[1] + dir[2] * normal[2]);
-                if (facing < 0.08 || dist > 14) continue;
-                if (occluded(origin, dir, boxes, dist - 0.2)) continue;
-                const glass = palette.glass[gi % palette.glass.length];
-                const w = facing * (1 - dist / 14) * 0.55;
-                r += glass[0] * w;
-                g += glass[1] * w;
-                b += glass[2] * w;
-            }
-            for (const basin of basins) {
-                if (point[1] < basin.floorY - 0.05) continue;
-                const cx = (basin.minX + basin.maxX) * 0.5;
-                const cz = (basin.minZ + basin.maxZ) * 0.5;
-                const dx = cx - point[0];
-                const dz = cz - point[2];
-                const dist = Math.hypot(dx, point[1] - basin.floorY, dz);
-                if (dist > 10) continue;
-                const w = (1 - dist / 10) * Math.max(0.08, 0.45 - normal[1] * 0.2) * 0.4;
-                r += palette.water[0] * w;
-                g += palette.water[1] * w;
-                b += palette.water[2] * w;
-            }
-            acc[0] += r;
-            acc[1] += g;
-            acc[2] += b;
-            count += 1;
+        if (!chart) continue;
+        const x0 = Math.max(0, chart.px | 0);
+        const y0 = Math.max(0, chart.py | 0);
+        const x1 = Math.min(atlasSize, (chart.px + chart.pw) | 0);
+        const y1 = Math.min(atlasSize, (chart.py + chart.ph) | 0);
+        if (x1 <= x0 || y1 <= y0) continue;
+
+        const hasSpatialBounds =
+            Number.isFinite(chart.axis) &&
+            Number.isFinite(chart.minU) &&
+            Number.isFinite(chart.maxU) &&
+            Number.isFinite(chart.minV) &&
+            Number.isFinite(chart.maxV) &&
+            Number.isFinite(chart.planeW);
+
+        const cn = Array.isArray(chart.normal) ? chart.normal : [0, 1, 0];
+        const cnLen = Math.hypot(cn[0], cn[1], cn[2]) || 1;
+        const nx = cn[0] / cnLen;
+        const ny = cn[1] / cnLen;
+        const nz = cn[2] / cnLen;
+
+        let gu = 1;
+        let gv = 1;
+        if (hasSpatialBounds && chart.pw >= 4 && chart.ph >= 4) {
+            const spanU = Math.max(0, chart.maxU - chart.minU);
+            const spanV = Math.max(0, chart.maxV - chart.minV);
+            gu = chooseGridAxis(chart.pw, spanU);
+            gv = chooseGridAxis(chart.ph, spanV);
         }
-        const inv = count ? 1 / count : 1;
-        chartRgb[ci] = paintInterior(chart, [acc[0] * inv, acc[1] * inv, acc[2] * inv]);
+
+        if (hasSpatialBounds) {
+            const spanU = Math.max(0, chart.maxU - chart.minU);
+            const spanV = Math.max(0, chart.maxV - chart.minV);
+            const padU = Math.min(0.24, spanU * 0.06);
+            const padV = Math.min(0.24, spanV * 0.06);
+            const uLo = chart.minU + padU;
+            const uSpan = Math.max(0, spanU - 2 * padU);
+            const vLo = chart.minV + padV;
+            const vSpan = Math.max(0, spanV - 2 * padV);
+            const planeW = chart.planeW;
+            const meanU = chart.meanU ?? (chart.minU + chart.maxU) * 0.5;
+            const meanV = chart.meanV ?? (chart.minV + chart.maxV) * 0.5;
+            const wSlopeU = chart.wSlopeU || 0;
+            const wSlopeV = chart.wSlopeV || 0;
+            const minW = Number.isFinite(chart.minW) ? chart.minW : planeW;
+            const maxW = Number.isFinite(chart.maxW) ? chart.maxW : planeW;
+
+            for (let gy = 0; gy < gv; gy++) {
+                const lv = gv > 1 ? gy / (gv - 1) : 0.5;
+                const v = vLo + lv * vSpan;
+                for (let gx = 0; gx < gu; gx++) {
+                    const lu = gu > 1 ? gx / (gu - 1) : 0.5;
+                    const u = uLo + lu * uSpan;
+                    const w = clamp(planeW + wSlopeU * (u - meanU) + wSlopeV * (v - meanV), minW, maxW);
+                    const [wx, wy, wz] = unprojectChart(chart.axis, u, v, w);
+                    evalPointIrradiance(wx, wy, wz, nx, ny, nz, chart, (gy * gu + gx) * 3);
+                }
+            }
+        } else {
+            // Fallback for synthetic charts lacking spatial plane bounds: sample triangle centroid
+            const pos = chart.mesh?.geometry?.getAttribute('position');
+            const tris = Array.isArray(chart.tris) ? chart.tris : [];
+            if (pos && tris.length > 0) {
+                const t = tris[Math.floor(tris.length / 2)];
+                const i = t * 3;
+                const wx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+                const wy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+                const wz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+                evalPointIrradiance(wx, wy, wz, nx, ny, nz, chart, 0);
+            } else {
+                gridRgb[0] = 0.25;
+                gridRgb[1] = 0.25;
+                gridRgb[2] = 0.25;
+            }
+        }
+
+        if (gu === 1 && gv === 1) {
+            const r = clamp(Math.round(gridRgb[0] * 255), 0, 255);
+            const g = clamp(Math.round(gridRgb[1] * 255), 0, 255);
+            const b = clamp(Math.round(gridRgb[2] * 255), 0, 255);
+            for (let y = y0; y < y1; y++) {
+                for (let x = x0; x < x1; x++) {
+                    const pIdx = y * atlasSize + x;
+                    const off = pIdx * 4;
+                    data[off] = r;
+                    data[off + 1] = g;
+                    data[off + 2] = b;
+                    data[off + 3] = 255;
+                    owned[pIdx] = 1;
+                }
+            }
+        } else {
+            const invPw = chart.pw > 1 ? 1 / (chart.pw - 1) : 0;
+            const invPh = chart.ph > 1 ? 1 / (chart.ph - 1) : 0;
+            const guMax = gu - 1;
+            const gvMax = gv - 1;
+            for (let y = y0; y < y1; y++) {
+                const lv = chart.ph > 1 ? (y - chart.py) * invPh : 0.5;
+                const fy = lv * gvMax;
+                const iy0 = fy >= gvMax ? gvMax : fy < 0 ? 0 : fy | 0;
+                const iy1 = iy0 < gvMax ? iy0 + 1 : gvMax;
+                const ty = fy - iy0;
+                const row0 = iy0 * gu;
+                const row1 = iy1 * gu;
+                for (let x = x0; x < x1; x++) {
+                    const lu = chart.pw > 1 ? (x - chart.px) * invPw : 0.5;
+                    const fx = lu * guMax;
+                    const ix0 = fx >= guMax ? guMax : fx < 0 ? 0 : fx | 0;
+                    const ix1 = ix0 < guMax ? ix0 + 1 : guMax;
+                    const tx = fx - ix0;
+                    const w00 = (1 - tx) * (1 - ty);
+                    const w10 = tx * (1 - ty);
+                    const w01 = (1 - tx) * ty;
+                    const w11 = tx * ty;
+                    const o00 = (row0 + ix0) * 3;
+                    const o10 = (row0 + ix1) * 3;
+                    const o01 = (row1 + ix0) * 3;
+                    const o11 = (row1 + ix1) * 3;
+                    const rLin = gridRgb[o00] * w00 + gridRgb[o10] * w10 + gridRgb[o01] * w01 + gridRgb[o11] * w11;
+                    const gLin = gridRgb[o00 + 1] * w00 + gridRgb[o10 + 1] * w10 + gridRgb[o01 + 1] * w01 + gridRgb[o11 + 1] * w11;
+                    const bLin = gridRgb[o00 + 2] * w00 + gridRgb[o10 + 2] * w10 + gridRgb[o01 + 2] * w01 + gridRgb[o11 + 2] * w11;
+                    const pIdx = y * atlasSize + x;
+                    const off = pIdx * 4;
+                    data[off] = clamp(Math.round(rLin * 255), 0, 255);
+                    data[off + 1] = clamp(Math.round(gLin * 255), 0, 255);
+                    data[off + 2] = clamp(Math.round(bLin * 255), 0, 255);
+                    data[off + 3] = 255;
+                    owned[pIdx] = 1;
+                }
+            }
+        }
     }
-    // Pass 2: >= 1 px gutter dilation strictly into unowned gutter pixels so adjacent elements never bleed.
-    for (let ci = 0; ci < charts.length; ci++) {
-        dilateGutter(charts[ci], chartRgb[ci]);
+
+    // Pass 2: Ring-by-ring >= 1 px nearest-edge-texel dilation strictly into unowned gutter pixels
+    // so adjacent elements NEVER bleed across walls.
+    const filled = new Uint8Array(owned);
+    for (let ring = 1; ring <= gutterPx; ring++) {
+        for (let ci = 0; ci < charts.length; ci++) {
+            const chart = charts[ci];
+            if (!chart) continue;
+            const cx0 = Math.max(0, chart.px | 0);
+            const cy0 = Math.max(0, chart.py | 0);
+            const cx1 = Math.min(atlasSize, (chart.px + chart.pw) | 0);
+            const cy1 = Math.min(atlasSize, (chart.py + chart.ph) | 0);
+            if (cx1 <= cx0 || cy1 <= cy0) continue;
+            const x0 = Math.max(0, cx0 - ring);
+            const y0 = Math.max(0, cy0 - ring);
+            const x1 = Math.min(atlasSize, cx1 + ring);
+            const y1 = Math.min(atlasSize, cy1 + ring);
+            for (let y = y0; y < y1; y++) {
+                const sy = y < cy0 ? cy0 : y >= cy1 ? cy1 - 1 : y;
+                const insideY = y >= cy0 && y < cy1;
+                for (let x = x0; x < x1; x++) {
+                    if (insideY && x >= cx0 && x < cx1) {
+                        x = cx1 - 1;
+                        continue;
+                    }
+                    const pIdx = y * atlasSize + x;
+                    if (filled[pIdx]) continue;
+                    const sx = x < cx0 ? cx0 : x >= cx1 ? cx1 - 1 : x;
+                    const srcOff = (sy * atlasSize + sx) * 4;
+                    const dstOff = pIdx * 4;
+                    data[dstOff] = data[srcOff];
+                    data[dstOff + 1] = data[srcOff + 1];
+                    data[dstOff + 2] = data[srcOff + 2];
+                    data[dstOff + 3] = 255;
+                    filled[pIdx] = 1;
+                }
+            }
+        }
     }
 
     const texture = new T.DataTexture(data, atlasSize, atlasSize, T.RGBAFormat);
@@ -989,9 +1491,10 @@ export function createGpuBakeSession(renderer, scene, meshes, options = {}) {
     if (options.model && Array.isArray(options.charts) && options.charts.length > 0 && !options.useLightProbeGrid) {
         const radiositySession = createPatchRadiositySession(renderer, options.model, options.charts, {
             constrainedWebGPU: options.constrainedWebGPU,
+            quality: options.quality,
             atlasSize: options.atlasSize || 512,
             maxBounces: options.maxBounces ?? (options.quality === 'high' ? 6 : 6),
-            maxPatches: options.maxPatches ?? 256,
+            maxPatches: options.maxPatches ?? (options.quality === 'high' ? 1024 : 512),
             sun: options.sun,
             sunColor: options.sunColor,
             sunIntensity: options.sunIntensity,

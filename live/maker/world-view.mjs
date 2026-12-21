@@ -6,9 +6,11 @@ import {
     daylight,
     clerestoryVolume,
     DEFAULT_SOLAR_CLOCK,
+    ARCHITECTURAL_LIGHTING_PRESETS,
     computeSolarPosition,
     computeNishitaSunLight,
 } from './daylight.mjs';
+import { createCascadedShadowRig, buildArchitecturalWashLights } from './csm-shadows.mjs';
 import { lightPipeline, progressiveStill } from './studio-light.mjs';
 import { buildSahBvh, createPathTracerSession, PATH_TRACER_MAX_SAMPLES } from './path-tracer.mjs';
 import { computeDaylightAudit } from './daylight-audit.mjs';
@@ -35,6 +37,7 @@ import {
     createGpuBakeSession,
 } from './hybrid-light.mjs';
 import { createWaterSurface, buildShorelineCausticsNode } from './water-surface.mjs';
+import { createInstancedFoliage } from './foliage-instanced.mjs';
 
 export const QUALITY_PRESETS = Object.freeze({
     low: Object.freeze({
@@ -69,48 +72,7 @@ export const QUALITY_PRESETS = Object.freeze({
     }),
 });
 
-export const LIGHTING_PRESETS = Object.freeze({
-    morning: Object.freeze({
-        id: 'morning',
-        exposure: 1.08,
-        sunColor: 0xffe4bc,
-        sunIntensity: 2.85,
-        hemiSkyColor: 0xb3d9d3,
-        hemiGroundColor: 0xd5b48b,
-        hemiIntensity: 0.62,
-        bounceColor: 0xf4e5cc,
-        bounceIntensity: 0.24,
-        skyZenith: [0.21, 0.47, 0.52],
-        skyHorizon: [0.97, 0.83, 0.64],
-        skyGround: [0.68, 0.65, 0.59],
-        sunDiscColor: [1.0, 0.94, 0.82],
-        sunDiscStrength: 1.1,
-        fogColor: 0xe7dcc7,
-        fogDensity: 0.0043,
-        horizonGroundColor: 0xb6afa0,
-        castShadow: true,
-    }),
-    overcast: Object.freeze({
-        id: 'overcast',
-        exposure: 1.14,
-        sunColor: 0xe8eff6,
-        sunIntensity: 0.45,
-        hemiSkyColor: 0xdce4ec,
-        hemiGroundColor: 0xb4afa6,
-        hemiIntensity: 1.32,
-        bounceColor: 0xdce2e8,
-        bounceIntensity: 0.28,
-        skyZenith: [0.68, 0.73, 0.78],
-        skyHorizon: [0.86, 0.88, 0.90],
-        skyGround: [0.64, 0.63, 0.60],
-        sunDiscColor: [0.92, 0.94, 0.96],
-        sunDiscStrength: 0.06,
-        fogColor: 0xdbe0e6,
-        fogDensity: 0.0046,
-        horizonGroundColor: 0xa6a39c,
-        castShadow: true,
-    }),
-});
+export const LIGHTING_PRESETS = ARCHITECTURAL_LIGHTING_PRESETS;
 
 // --- Pure Sun Vector & Camera Math ---
 
@@ -209,6 +171,9 @@ export class WorldView {
         this.clayMode = Boolean(options.clayMode);
         this.architecturalStillMode = Boolean(options.architecturalStillMode);
         this.reducedMotion = Boolean(options.reducedMotion);
+        this.refineOnIdle = Boolean(options.refineOnIdle);
+        this._csmRig = null;
+        this._washLights = null;
 
         this.renderer = null;
         this.rendererKind = 'headless';
@@ -243,6 +208,8 @@ export class WorldView {
         this.bounceGroup.name = 'cantus-bounce-probes';
         this.waterGroup = new T.Group();
         this.waterGroup.name = 'cantus-water';
+        this.foliageGroup = new T.Group();
+        this.foliageGroup.name = 'cantus-foliage';
         this.scene.add(
             this.buildingGroup,
             this.ghostGroup,
@@ -250,7 +217,22 @@ export class WorldView {
             this.rippleGroup,
             this.bounceGroup,
             this.waterGroup,
+            this.foliageGroup,
         );
+        this._instancedFoliage = null;
+        this._idleRefine = {
+            session: null,
+            poseKey: '',
+            stillSinceMs: 0,
+            reading: false,
+            readyPixels: null,
+            buffer: null,
+            ctx: null,
+            width: 0,
+            height: 0,
+            sampleCount: 0,
+            maxSamples: 48,
+        };
         this._hybrid = {
             baked: false,
             inventory: null,
@@ -277,7 +259,7 @@ export class WorldView {
         this._skyUniforms = {
             uSunDir: { value: new T.Vector3(...this._sunInfo.direction) },
         };
-        this.scene.environmentIntensity = 0.21;
+        this.scene.environmentIntensity = 0.42;
         this.sunVolume = new T.Group();
         this.scene.add(this.sunVolume);
 
@@ -435,11 +417,12 @@ export class WorldView {
             const fail = (info) => queueMicrotask(() => this._failRenderer(renderer, info.message));
             renderer.onDeviceLost = fail;
             renderer.onError = fail;
-            renderer.toneMapping = T.ACESFilmicToneMapping;
+            renderer.toneMapping = T.AgXToneMapping;
             renderer.toneMappingExposure = LIGHTING_PRESETS[this.lightingMode].exposure;
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = native ? T.PCFShadowMap : T.BasicShadowMap;
             this.sunLight.shadow.needsUpdate = true;
+            this._rebuildCsmRig();
             if (!native) {
                 const gl = renderer.getContext();
                 const debug = gl.getExtension('WEBGL_debug_renderer_info');
@@ -450,7 +433,7 @@ export class WorldView {
                 if (this._software) {
                     this.materials.setAnisotropy(1);
                     for (const material of this.materials.getAll().values()) {
-                        material.bumpMap = material.roughnessMap = null;
+                        material.bumpMap = material.roughnessMap = material.normalMap = null;
                         material.roughness = material.userData.baseRoughness;
                         material.needsUpdate = true;
                     }
@@ -506,8 +489,11 @@ export class WorldView {
     }
 
     _releaseRenderer() {
+        this._disposeIdleRefine();
         this._pipeline?.dispose();
         this._pipeline = null;
+        this._csmRig?.dispose();
+        this._csmRig = null;
         this._detachCaustics();
         this._hybrid?.gpu?.dispose();
         if (this._hybrid) this._hybrid.gpu = null;
@@ -570,19 +556,28 @@ export class WorldView {
             const enhanced = this._enhancedWebGPU && !this._constrainedWebGPU;
             this._pipeline ??= lightPipeline(renderer, this.scene, this.camera, {
                 ssgi: enhanced && Boolean(preset.ssgi),
-                godrays: enhanced && Boolean(preset.godrays) && this.lightingMode === 'morning' && !this._appleCPU,
+                godrays: enhanced && Boolean(preset.godrays) && (this.lightingMode === 'morning' || this.lightingMode === 'golden') && !this._appleCPU,
+                ssr: enhanced && !this.clayMode,
+                bloom: enhanced && !this.clayMode,
+                contactShadows: enhanced && !this.clayMode && this.lightingMode !== 'overcast',
+                taa: enhanced && this.quality === 'high' && !this.reducedMotion,
+                smaa: true,
+                reducedMotion: this.reducedMotion,
+                sunDir: this._sunInfo.direction,
                 caustics: enhanced && !this.clayMode && this._hybrid.basins.length > 0,
                 causticsSunColor: activePreset.sunColor,
                 causticsSunDir: this._sunInfo.direction,
                 clayMode: this.clayMode,
                 light: this.sunLight,
                 quality: this.quality,
-                shaftTint: activePreset.nishita ? activePreset.sunRgb : (this._hybrid.palette?.shaft || [1, 0.9, 0.72]),
+                shaftTint: activePreset.nishita && activePreset.sunRgb ? activePreset.sunRgb : (this._hybrid.palette?.shaft || [1, 0.9, 0.72]),
                 spill: 0.28 + (this._fields.playbackLevel?.() ?? 0) * 0.55,
             });
+            this._pipeline.updateSunDirection?.(this._sunInfo.direction, this.camera);
             this._pipeline.render();
         } else renderer.render(this.scene, this.camera);
         if (this._display && this.canvas) {
+            if (this._tryDrawIdleRefine(now)) return;
             const image = renderer.domElement;
             if (this.canvas.width !== image.width) this.canvas.width = image.width;
             if (this.canvas.height !== image.height) this.canvas.height = image.height;
@@ -698,6 +693,8 @@ export class WorldView {
                         width,
                         height,
                         maxSamples,
+                        model: this.model,
+                        denoise: options.denoise !== false,
                         sunDir: this._sunInfo.direction,
                         sunColor: sunRgb,
                         sunIntensity: activePreset.sunIntensity,
@@ -822,18 +819,7 @@ export class WorldView {
         this.tess = tess;
         this.bounds = normalizeBounds(this.model, tess);
         this.shadowBounds = computeBuildingShadowBounds(this.model, this.bounds);
-        if (this._solarClock?.enabled) {
-            const pos = computeSolarPosition(
-                this._solarClock.latitudeDeg,
-                this._solarClock.dayOfYear,
-                this._solarClock.solarHour,
-            );
-            this._sunInfo = { azimuthDeg: pos.azimuthDeg, altitudeDeg: pos.altitudeDeg, direction: pos.direction };
-            this._nishitaPreset = computeNishitaSunLight(pos.direction, { overcast: this.lightingMode === 'overcast' });
-        } else {
-            this._sunInfo = resolveModelSun(this.model);
-            this._nishitaPreset = null;
-        }
+        this._syncSunInfo();
         this._hybrid.palette = harmonicPalette(this.model);
         this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
         this.scene.add(this.sunVolume);
@@ -896,6 +882,7 @@ export class WorldView {
         this._modelFrameCount = 0;
 
         this._rebuildHybridLight();
+        this._rebuildFoliage();
 
         // Position horizon ground slightly below lowest site datum
         this.horizonGround.position.set(
@@ -904,8 +891,10 @@ export class WorldView {
             this.bounds.center[2],
         );
 
-        // Rebuild bounded world-space indirect bounce probes
+        // Rebuild bounded world-space indirect bounce probes & twilight architectural wash fixtures
         this._buildBounceProbes();
+        this._rebuildWashLights();
+        this._rebuildCsmRig();
 
         // Update sun position, tight shadow frustum, and lighting preset
         this._updateSunAndShadowFrustum();
@@ -937,6 +926,228 @@ export class WorldView {
         this._buildingMeshes = [];
         this._meshGroupsByMaterial.clear();
         this._meshGroupsByElement.clear();
+        if (this._washLights) {
+            this.scene.remove(this._washLights.group);
+            this._washLights.dispose();
+            this._washLights = null;
+        }
+        this._disposeFoliage();
+        this._disposeIdleRefine();
+    }
+
+    _disposeFoliage() {
+        if (this._instancedFoliage) {
+            this.foliageGroup.remove(this._instancedFoliage.group);
+            this._instancedFoliage.dispose();
+            this._instancedFoliage = null;
+        }
+        this.foliageGroup.clear();
+    }
+
+    _rebuildFoliage() {
+        this._disposeFoliage();
+        const canopies = Array.isArray(this.tess?.treeCanopies) ? this.tess.treeCanopies : [];
+        const hasCanopies = canopies.length > 0 && Boolean(this.canvas) && !this._appleCPU;
+        if (hasCanopies) {
+            this._instancedFoliage = createInstancedFoliage(canopies, {
+                quality: this.quality,
+                reducedMotion: this.reducedMotion,
+                clayMode: this.clayMode,
+                sunDirection: this._sunInfo.direction,
+                webgpu: this._isNativeWebGPU(),
+                useNodeMaterial: Boolean(this.canvas),
+            });
+            this.foliageGroup.add(this._instancedFoliage.group);
+        }
+        // Hide canonical faceted icosahedron foliage mesh in the live view when instanced botanical
+        // canopies are active; canonical geometry remains intact for picking, triangle metrics & CAD export.
+        for (const mesh of this._buildingMeshes) {
+            if ((mesh.userData?.materialKey || mesh.name) === 'foliage') {
+                mesh.visible = !this._instancedFoliage;
+            }
+        }
+    }
+
+    _disposeIdleRefine() {
+        const ir = this._idleRefine;
+        if (!ir) return;
+        ir.session?.dispose?.();
+        ir.session = null;
+        ir.poseKey = '';
+        ir.stillSinceMs = 0;
+        ir.reading = false;
+        ir.readyPixels = null;
+        ir.sampleCount = 0;
+    }
+
+    _computeIdlePoseKey(width, height) {
+        const p = this.camera.position;
+        const r = this.camera.rotation;
+        return [
+            p.x.toFixed(3), p.y.toFixed(3), p.z.toFixed(3),
+            r.x.toFixed(4), r.y.toFixed(4), this.camera.fov.toFixed(2),
+            this.model?.revisionId || 'none',
+            this.lightingMode,
+            this.clayMode ? 1 : 0,
+            this.overlay,
+            this._sunInfo.direction.map((v) => v.toFixed(3)).join(','),
+            width, height,
+        ].join('|');
+    }
+
+    _tryDrawIdleRefine(now) {
+        const ir = this._idleRefine;
+        if (
+            !ir ||
+            !this.refineOnIdle ||
+            this.overlay !== 'none' ||
+            this._capturing ||
+            !this.model ||
+            !this.supportsPathTracedStill() ||
+            !this.renderer
+        ) {
+            if (ir?.session) this._disposeIdleRefine();
+            return false;
+        }
+        const width = this.renderer.domElement.width;
+        const height = this.renderer.domElement.height;
+        if (width < 2 || height < 2) return false;
+        const poseKey = this._computeIdlePoseKey(width, height);
+        if (poseKey !== ir.poseKey) {
+            ir.poseKey = poseKey;
+            ir.stillSinceMs = now;
+            ir.readyPixels = null;
+            ir.sampleCount = 0;
+            if (ir.session && (ir.width !== width || ir.height !== height)) {
+                ir.session.dispose();
+                ir.session = null;
+            }
+            return false;
+        }
+        if (now - ir.stillSinceMs < 350) return false;
+
+        if (!ir.session) {
+            const bvh = this._getOrBuildBvh(this.clayMode);
+            if (!bvh || bvh.triangleCount === 0) return false;
+            const activePreset = this._activeLightingPreset();
+            const sunRgb = activePreset.sunRgb || this._hexRgb(activePreset.sunColor);
+            ir.session = createPathTracerSession(
+                this.renderer.backend.device,
+                bvh,
+                this._extractCameraBasis(width, height),
+                {
+                    width,
+                    height,
+                    maxSamples: ir.maxSamples,
+                    model: this.model,
+                    denoise: true,
+                    sunDir: this._sunInfo.direction,
+                    sunColor: sunRgb,
+                    sunIntensity: activePreset.sunIntensity,
+                    overcast: this.lightingMode === 'overcast',
+                    exposure: activePreset.exposure,
+                    clayMode: this.clayMode,
+                },
+            );
+            ir.width = width;
+            ir.height = height;
+            ir.sampleCount = 0;
+        } else if (ir.sampleCount === 0) {
+            const activePreset = this._activeLightingPreset();
+            const sunRgb = activePreset.sunRgb || this._hexRgb(activePreset.sunColor);
+            ir.session.reset(this._extractCameraBasis(width, height), {
+                sunDir: this._sunInfo.direction,
+                sunColor: sunRgb,
+                sunIntensity: activePreset.sunIntensity,
+                overcast: this.lightingMode === 'overcast',
+                exposure: activePreset.exposure,
+                clayMode: this.clayMode,
+            });
+        }
+
+        if (!ir.session.done) {
+            ir.session.step(2);
+            ir.sampleCount = ir.session.sampleCount;
+            if (!ir.reading && (ir.sampleCount >= 4 && (ir.sampleCount % 4 === 0 || ir.session.done))) {
+                const snapKey = poseKey;
+                ir.reading = true;
+                ir.session.readPixels({ denoise: true }).then((pixels) => {
+                    ir.reading = false;
+                    if (ir.poseKey === snapKey && !this._disposed) {
+                        ir.readyPixels = pixels;
+                    }
+                }).catch(() => {
+                    ir.reading = false;
+                });
+            }
+        }
+
+        if (ir.readyPixels && typeof document !== 'undefined' && typeof ImageData !== 'undefined') {
+            if (!ir.buffer) {
+                ir.buffer = document.createElement('canvas');
+                ir.ctx = ir.buffer.getContext('2d', { alpha: false });
+            }
+            if (ir.buffer.width !== width || ir.buffer.height !== height) {
+                ir.buffer.width = width;
+                ir.buffer.height = height;
+            }
+            ir.ctx.putImageData(new ImageData(ir.readyPixels, width, height), 0, 0);
+            if (this.canvas.width !== width) this.canvas.width = width;
+            if (this.canvas.height !== height) this.canvas.height = height;
+            this._display.drawImage(ir.buffer, 0, 0);
+            return true;
+        }
+        return false;
+    }
+
+    _syncSunInfo() {
+        if (this._solarClock?.enabled) {
+            const pos = computeSolarPosition(
+                this._solarClock.latitudeDeg,
+                this._solarClock.dayOfYear,
+                this._solarClock.solarHour,
+            );
+            this._sunInfo = { azimuthDeg: pos.azimuthDeg, altitudeDeg: pos.altitudeDeg, direction: pos.direction };
+            this._nishitaPreset = computeNishitaSunLight(pos.direction, { overcast: this.lightingMode === 'overcast' });
+            return;
+        }
+        this._nishitaPreset = null;
+        const base = resolveModelSun(this.model);
+        const preset = LIGHTING_PRESETS[this.lightingMode];
+        if (preset && (Number.isFinite(preset.sunAltitudeOverrideDeg) || Number.isFinite(preset.sunAzimuthOffsetDeg))) {
+            const azimuthDeg = (base.azimuthDeg + (preset.sunAzimuthOffsetDeg || 0) + 360) % 360;
+            const altitudeDeg = Number.isFinite(preset.sunAltitudeOverrideDeg) ? preset.sunAltitudeOverrideDeg : base.altitudeDeg;
+            this._sunInfo = { azimuthDeg, altitudeDeg, direction: computeSunVector(azimuthDeg, altitudeDeg) };
+        } else {
+            this._sunInfo = base;
+        }
+    }
+
+    _rebuildCsmRig() {
+        this._csmRig?.dispose();
+        this._csmRig = null;
+        if (!this.renderer || !this._isNativeWebGPU() || this.quality === 'low') return;
+        this._csmRig = createCascadedShadowRig(this.sunLight, this.camera, this.shadowBounds || this.bounds, {
+            quality: this.quality,
+            renderer: this.renderer,
+            rendererKind: this.rendererKind,
+            nativeWebGPU: this._isNativeWebGPU(),
+            constrainedWebGPU: this._constrainedWebGPU,
+        });
+    }
+
+    _rebuildWashLights() {
+        if (this._washLights) {
+            this.scene.remove(this._washLights.group);
+            this._washLights.dispose();
+            this._washLights = null;
+        }
+        if (!this.model) return;
+        const preset = this._activeLightingPreset();
+        this._washLights = buildArchitecturalWashLights(this.model, this.shadowBounds || this.bounds, {
+            enabled: Boolean(preset?.architecturalWash),
+        });
+        this.scene.add(this._washLights.group);
     }
 
     _clearBounceProbes() {
@@ -1241,6 +1452,7 @@ export class WorldView {
 
         // Sync sky dome sun vector strictly with directional light
         this._skyUniforms.uSunDir.value.set(sx, sy, sz).normalize();
+        this._csmRig?.updateBounds?.(sb);
     }
 
     _activeLightingPreset() {
@@ -1264,9 +1476,12 @@ export class WorldView {
         this.bounceLight.color.setHex(preset.bounceColor);
         this.bounceLight.intensity = preset.bounceIntensity * fill.bounce;
         this._hybrid.water?.setSun(this._sunInfo.direction, preset.sunColor);
+        this._instancedFoliage?.setSunDirection?.(this._sunInfo.direction);
         this._syncCaustics();
+        this._washLights?.setEnabled(Boolean(preset.architecturalWash));
+        this.scene.environmentIntensity = Number.isFinite(preset.envIntensity) ? preset.envIntensity : 0.42;
 
-        this.sunVolume.visible = !this._appleCPU && this.lightingMode === 'morning';
+        this.sunVolume.visible = !this._appleCPU && (this.lightingMode === 'morning' || this.lightingMode === 'golden');
         const key = [this.lightingMode, Boolean(preset.nishita), ...this._sunInfo.direction].join('/');
         if (this._skyKey !== key) {
             this._skyKey = key;
@@ -1279,7 +1494,7 @@ export class WorldView {
         this.scene.fog = new T.FogExp2(preset.fogColor, preset.fogDensity);
 
         if (this.renderer) {
-            this.renderer.toneMapping = T.ACESFilmicToneMapping;
+            this.renderer.toneMapping = T.AgXToneMapping;
             this.renderer.toneMappingExposure = preset.exposure;
         }
     }
@@ -1354,6 +1569,8 @@ export class WorldView {
         const causticsOn = !next && this._hybrid.basins.length > 0 && this._isNativeWebGPU() && this._enhancedWebGPU;
         this._hybrid.water?.setCausticsEnabled(causticsOn, next);
         this._hybrid.caustics?.update({ enabled: causticsOn, clayMode: next, basins: this._hybrid.basins });
+        this._instancedFoliage?.setClayMode?.(next);
+        this._disposeIdleRefine();
         return this.clayMode;
     }
 
@@ -1363,14 +1580,18 @@ export class WorldView {
 
     setLightingMode(mode) {
         if (!LIGHTING_PRESETS[mode]) {
-            throw Error(`Unsupported lighting mode "${mode}". Expected "morning" or "overcast".`);
+            throw Error(`Unsupported lighting mode "${mode}". Expected one of: ${Object.keys(LIGHTING_PRESETS).join(', ')}.`);
         }
         if (mode === this.lightingMode) return mode;
         this.lightingMode = mode;
-        if (this._solarClock?.enabled) {
-            this._nishitaPreset = computeNishitaSunLight(this._sunInfo.direction, { overcast: mode === 'overcast' });
+        this._syncSunInfo();
+        if (this.model) {
+            this._clearVolume();
+            this.sunVolume = clerestoryVolume(this.model, this._sunInfo.direction, this._hybrid.palette);
+            this.scene.add(this.sunVolume);
+            this._rebuildHybridLight();
+            this._updateSunAndShadowFrustum();
         }
-        if (this.model) this._rebuildHybridLight();
         this._applyLightingPreset();
         this._pipeline?.dispose();
         this._pipeline = null;
@@ -1395,11 +1616,13 @@ export class WorldView {
 
         if (this.renderer) {
             this.resize(this._width, this._height);
+            this._rebuildCsmRig();
             this.sunLight.shadow.needsUpdate = true;
         }
         if (this.model) {
             this._buildBounceProbes();
             this._rebuildHybridLight();
+            this._rebuildFoliage();
             this._updateSunAndShadowFrustum();
         }
         this._pipeline?.dispose();
@@ -1432,7 +1655,20 @@ export class WorldView {
         if (this.walker) {
             this.walker.setReducedMotion(this.reducedMotion);
         }
+        this._instancedFoliage?.setReducedMotion?.(this.reducedMotion);
+        this._pipeline?.dispose();
+        this._pipeline = null;
         return this.reducedMotion;
+    }
+
+    setRefineOnIdle(enabled) {
+        this.refineOnIdle = Boolean(enabled);
+        if (!this.refineOnIdle) this._disposeIdleRefine();
+        return this.refineOnIdle;
+    }
+
+    getRefineOnIdle() {
+        return this.refineOnIdle;
     }
 
     _clearHighlights() {
@@ -2133,6 +2369,16 @@ export class WorldView {
             bakedGi: Boolean(this._hybrid.baked),
             ssgi: Boolean(this._pipeline?.ssgi),
             godrays: Boolean(this._pipeline?.godrays),
+            ssr: Boolean(this._pipeline?.ssr),
+            bloom: Boolean(this._pipeline?.bloom),
+            taa: Boolean(this._pipeline?.taa),
+            smaa: Boolean(this._pipeline?.smaa),
+            contactShadows: Boolean(this._pipeline?.contactShadows),
+            csmActive: Boolean(this._csmRig?.active),
+            washLights: this._washLights?.isEnabled?.() ? this._washLights.lights.length : 0,
+            refineOnIdle: Boolean(this.refineOnIdle),
+            idleRefineSamples: this._idleRefine?.sampleCount ?? 0,
+            foliageInstances: this._instancedFoliage?.instanceCount ?? 0,
             waterBasins: this._hybrid.basins.length,
             lightmapCharts: this._hybrid.lightmap?.chartCount ?? 0,
             artPatches: this._fields.artSummary()?.patchCount ?? 0,

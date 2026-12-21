@@ -44,6 +44,8 @@ export const EXPERIENCE_MODES = Object.freeze([
 
 export const LIGHTING_MODES = Object.freeze([
     { id: 'morning-sun', label: 'Morning Sun', azimuthDeg: 102, altitudeDeg: 32 },
+    { id: 'golden', label: 'Golden Hour', azimuthDeg: 118, altitudeDeg: 14 },
+    { id: 'twilight', label: 'Twilight', azimuthDeg: 134, altitudeDeg: 4.5 },
     { id: 'overcast-sky', label: 'Overcast Sky', azimuthDeg: 180, altitudeDeg: 58 },
 ]);
 
