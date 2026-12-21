@@ -361,6 +361,7 @@ class MeshBuilder {
             : 'default';
         this.buckets = new Map();
         this.meshGroups = [];
+        this.treeCanopies = [];
         this.warnings = [];
         this.currentGroup = null;
     }
@@ -670,6 +671,115 @@ class MeshBuilder {
         this.addQuad(materialKey, p101, p100, p110, p111, { outward: xformN([1, 0, 0]), grainAxis });
         // -X west
         this.addQuad(materialKey, p000, p001, p011, p010, { outward: xformN([-1, 0, 0]), grainAxis });
+    }
+
+    // Closed watertight chamfered architectural prism (8-sided vertical arris chamfers with optional
+    // top/bottom crown bevels) so raking sunlight catches crisp 8-14 mm stone specular edges while
+    // preserving exact outer bounds across all quality tiers.
+    addBeveledBox(materialKey, cx, yBot, cz, dx, dy, dz, bevel = 0.012, opts = {}) {
+        if (!(dx > 1e-4 && dy > 1e-4 && dz > 1e-4)) return;
+        const rotY = opts.rotationY || 0;
+        const cosY = Math.cos(rotY);
+        const sinY = Math.sin(rotY);
+        const xform = rotY !== 0 ? (p) => rotatePointY(p, cx, cz, cosY, sinY) : (p) => p;
+        const xformN =
+            rotY !== 0
+                ? (n) => [n[0] * cosY + n[2] * sinY, n[1], -n[0] * sinY + n[2] * cosY]
+                : (n) => n;
+
+        const isTimber =
+            materialKey === 'timber_soffit' ||
+            materialKey === 'timber_endgrain' ||
+            materialKey === 'timber_frame';
+        let grainAxis = opts.grainAxis || null;
+        if (!grainAxis && isTimber) {
+            if (dx >= dy && dx >= dz) grainAxis = xformN([1, 0, 0]);
+            else if (dz >= dx && dz >= dy) grainAxis = xformN([0, 0, 1]);
+            else grainAxis = [0, 1, 0];
+        }
+
+        if (this.quality === 'low') {
+            this.addBox(materialKey, cx, yBot, cz, dx, dy, dz, { rotationY: rotY, bevel: 0, grainAxis });
+            return;
+        }
+
+        const rawV = Number.isFinite(bevel) ? bevel : 0.012;
+        const rawTop = Number.isFinite(opts.topBevel) ? opts.topBevel : 0;
+        const rawBot = Number.isFinite(opts.bottomBevel) ? opts.bottomBevel : 0;
+
+        const vBevel = rawV > 0 ? Math.min(rawV, dx * 0.18, dz * 0.18) : 0;
+        const topB = rawTop > 0 ? Math.min(rawTop, dx * 0.16, dz * 0.16, dy * 0.18) : 0;
+        const botB = rawBot > 0 ? Math.min(rawBot, dx * 0.16, dz * 0.16, dy * 0.18) : 0;
+
+        const hasV = vBevel >= 0.004;
+        const hasTop = topB >= 0.004 && dy - topB - (botB >= 0.004 ? botB : 0) > 0.008;
+        const hasBot = botB >= 0.004 && dy - botB - (hasTop ? topB : 0) > 0.008;
+
+        if (!hasV && !hasTop && !hasBot) {
+            this.addBox(materialKey, cx, yBot, cz, dx, dy, dz, { rotationY: rotY, bevel: 0, grainAxis });
+            return;
+        }
+
+        const hx = dx * 0.5;
+        const hz = dz * 0.5;
+        const makeRing = (y, rx, rz, ch) => {
+            const pts2 = hasV
+                ? [
+                      [cx + rx - ch, cz + rz],
+                      [cx - rx + ch, cz + rz],
+                      [cx - rx, cz + rz - ch],
+                      [cx - rx, cz - rz + ch],
+                      [cx - rx + ch, cz - rz],
+                      [cx + rx - ch, cz - rz],
+                      [cx + rx, cz - rz + ch],
+                      [cx + rx, cz + rz - ch],
+                  ]
+                : [
+                      [cx + rx, cz + rz],
+                      [cx - rx, cz + rz],
+                      [cx - rx, cz - rz],
+                      [cx + rx, cz - rz],
+                  ];
+            return pts2.map(([px, pz]) => xform([px, y, pz]));
+        };
+
+        const chMain = hasV ? vBevel : 0;
+        const chCap = (capB) => (hasV ? Math.max(0.003, Math.min(chMain, (hx - capB) * 0.4, (hz - capB) * 0.4)) : 0);
+
+        const rings = [];
+        if (hasBot) {
+            rings.push(makeRing(yBot, hx - botB, hz - botB, chCap(botB)));
+            rings.push(makeRing(yBot + botB, hx, hz, chMain));
+        } else {
+            rings.push(makeRing(yBot, hx, hz, chMain));
+        }
+        if (hasTop) {
+            rings.push(makeRing(yBot + dy - topB, hx, hz, chMain));
+            rings.push(makeRing(yBot + dy, hx - topB, hz - topB, chCap(topB)));
+        } else {
+            rings.push(makeRing(yBot + dy, hx, hz, chMain));
+        }
+
+        const k = rings[0].length;
+        for (let r = 0; r < rings.length - 1; r++) {
+            const rA = rings[r];
+            const rB = rings[r + 1];
+            for (let i = 0; i < k; i++) {
+                const j = (i + 1) % k;
+                const e = vecSub(rA[j], rA[i]);
+                const v = vecSub(rB[i], rA[i]);
+                const outN = vecNorm(vecCross(v, e), [0, 1, 0]);
+                this.addQuad(materialKey, rA[i], rA[j], rB[j], rB[i], { outward: outN, grainAxis });
+            }
+        }
+
+        // Convex end caps (watertight fan triangulation)
+        const botRing = rings[0];
+        const topRing = rings[rings.length - 1];
+        for (let i = 1; i + 1 < k; i++) {
+            this.addTri(materialKey, botRing[0], botRing[i], botRing[i + 1], { outward: [0, -1, 0], grainAxis });
+            this.addTri(materialKey, topRing[0], topRing[i + 1], topRing[i], { outward: [0, 1, 0], grainAxis });
+        }
     }
 
     // Closed sloped box / wedge: flat bottom at yBot, sloped top [yTop0, yTop1] along slopeAxis ('x' or 'z').
@@ -1063,9 +1173,156 @@ function emitOrientedBox(mb, mat, center, T, U, N, sizeT, sizeU, sizeN, opts = {
     mb.addQuad(mat, p000, p001, p011, p010, { outward: vecScale(T, -1), grainAxis });
 }
 
+// Closed watertight oriented prism with chamfered horizontal arris edges (8-12 mm) and optional
+// recessed underside water-drip groove (throating) for window sills, lintels, copings, and steps.
+function emitBeveledOrientedBox(mb, mat, center, T, U, N, sizeT, sizeU, sizeN, opts = {}) {
+    if (!(sizeT > 1e-4 && sizeU > 1e-4 && sizeN > 1e-4)) return;
+    if (mb.quality === 'low') {
+        emitOrientedBox(mb, mat, center, T, U, N, sizeT, sizeU, sizeN, opts);
+        return;
+    }
+
+    const rawB = Number.isFinite(opts.bevel) ? opts.bevel : 0.010;
+    const b = Math.min(rawB, sizeU * 0.26, sizeN * 0.18);
+    const bTopFront = opts.bevelTopFront !== false && b >= 0.004 ? b : 0;
+    const bTopBack = opts.bevelTopBack === true && b >= 0.004 ? b : 0;
+    const bBotFront = opts.bevelBotFront === true && b >= 0.004 ? b : 0;
+    const wantDrip = Boolean(opts.dripGroove) && sizeU >= 0.045 && sizeN >= 0.14;
+
+    if (bTopFront === 0 && bTopBack === 0 && bBotFront === 0 && !wantDrip) {
+        emitOrientedBox(mb, mat, center, T, U, N, sizeT, sizeU, sizeN, opts);
+        return;
+    }
+
+    const ht = sizeT * 0.5;
+    const hu = sizeU * 0.5;
+    const hn = sizeN * 0.5;
+
+    // Build CCW 2D cross-section polygon in (n, u) coordinates
+    const rawPoly = [];
+    rawPoly.push([-hn, -hu]);
+
+    if (wantDrip) {
+        const dripOff = Math.min(0.024, sizeN * 0.16);
+        const dripW = 0.012;
+        const dripH = Math.min(0.008, sizeU * 0.18);
+        const nLeft = hn - dripOff - dripW;
+        const nRight = hn - dripOff;
+        if (nLeft > -hn + 0.02 && nRight < hn - bBotFront - 0.004 && dripH >= 0.004) {
+            rawPoly.push([nLeft, -hu]);
+            rawPoly.push([nLeft, -hu + dripH]);
+            rawPoly.push([nRight, -hu + dripH]);
+            rawPoly.push([nRight, -hu]);
+        }
+    }
+
+    if (bBotFront > 0) {
+        rawPoly.push([hn - bBotFront, -hu]);
+        rawPoly.push([hn, -hu + bBotFront]);
+    } else {
+        rawPoly.push([hn, -hu]);
+    }
+
+    if (bTopFront > 0) {
+        rawPoly.push([hn, hu - bTopFront]);
+        rawPoly.push([hn - bTopFront, hu]);
+    } else {
+        rawPoly.push([hn, hu]);
+    }
+
+    if (bTopBack > 0) {
+        rawPoly.push([-hn + bTopBack, hu]);
+        rawPoly.push([-hn, hu - bTopBack]);
+    } else {
+        rawPoly.push([-hn, hu]);
+    }
+
+    // Deduplicate adjacent identical vertices
+    const poly = [];
+    for (const p of rawPoly) {
+        const prev = poly[poly.length - 1];
+        if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 1e-5) {
+            poly.push(p);
+        }
+    }
+    if (poly.length >= 2 && Math.hypot(poly[0][0] - poly[poly.length - 1][0], poly[0][1] - poly[poly.length - 1][1]) < 1e-5) {
+        poly.pop();
+    }
+    if (poly.length < 3) {
+        emitOrientedBox(mb, mat, center, T, U, N, sizeT, sizeU, sizeN, opts);
+        return;
+    }
+
+    const pt = (t, n, u) => [
+        center[0] + T[0] * t + N[0] * n + U[0] * u,
+        center[1] + T[1] * t + N[1] * n + U[1] * u,
+        center[2] + T[2] * t + N[2] * n + U[2] * u,
+    ];
+    const grainAxis = opts.grainAxis || null;
+
+    // Swept side faces along T
+    for (let i = 0; i < poly.length; i++) {
+        const [n0, u0] = poly[i];
+        const [n1, u1] = poly[(i + 1) % poly.length];
+        const dn = n1 - n0;
+        const du = u1 - u0;
+        // Outward normal for CCW (n, u) edge (dn, du) is (+du, -dn) in (N, U)
+        const outN = vecNorm(vecAdd(vecScale(N, du), vecScale(U, -dn)), N);
+        mb.addQuad(
+            mat,
+            pt(-ht, n0, u0),
+            pt(ht, n0, u0),
+            pt(ht, n1, u1),
+            pt(-ht, n1, u1),
+            { outward: outN, grainAxis },
+        );
+    }
+
+    // Triangulated end caps at +ht and -ht
+    const tris = triangulate2D(poly);
+    const negT = vecScale(T, -1);
+    for (const [ia, ib, ic] of tris) {
+        const a = poly[ia];
+        const bPt = poly[ib];
+        const c = poly[ic];
+        mb.addTri(mat, pt(ht, a[0], a[1]), pt(ht, bPt[0], bPt[1]), pt(ht, c[0], c[1]), {
+            outward: T,
+            grainAxis,
+        });
+        mb.addTri(mat, pt(-ht, a[0], a[1]), pt(-ht, c[0], c[1]), pt(-ht, bPt[0], bPt[1]), {
+            outward: negT,
+            grainAxis,
+        });
+    }
+}
+
+const SHADOW_GAP_HEIGHT_M = 0.016;
+const SHADOW_GAP_INSET_M = 0.014;
+const SHADOW_GAP_END_INSET_M = 0.0;
+
+// Emits a recessed 16 mm dark patinated-bronze architectural shadow-gap plinth strip beneath
+// a floor-bearing interior wall segment (strictly inset within the wall's footprint).
+function emitWallShadowGapStrips(mb, el, roomId, strips, rotationY = 0) {
+    if (!strips || strips.length === 0) return;
+    mb.beginGroup({
+        elementId: el.id,
+        roomId,
+        role: 'shadow-gap-plinth',
+        material: 'bronze_patinated',
+        name: `${el.id}-shadow-gap`,
+    });
+    for (const st of strips) {
+        mb.addBox('bronze_patinated', st.cx, st.yBot, st.cz, st.dx, st.dy, st.dz, {
+            rotationY,
+            bevel: 0,
+        });
+    }
+    mb.endGroup();
+}
+
 // Carves openings out of an axis-aligned wall box if any openings overlap its interior.
 // Returns true if the wall was carved & emitted; false if caller should emit normally.
-function tryEmitCarvedWall(mb, el, box, hostOpenings) {
+function tryEmitCarvedWall(mb, el, box, hostOpenings, shadowGapStrips = null) {
     if (!hostOpenings || hostOpenings.length === 0) return false;
     if (box.shape !== 'box' || Math.abs(box.rotationY) > 1e-4) return false;
 
@@ -1099,17 +1356,36 @@ function tryEmitCarvedWall(mb, el, box, hostOpenings) {
 
     overlapping.sort((u, v) => u.a0 - v.a0);
     const mat = el.material || 'limestone_ashlar';
-    const bevel = mat === 'limestone_ashlar' || mat === 'limestone_honed' ? 0.015 : 0;
+    const canonicalMat = resolveMaterialKey(mat);
+    const bevel = canonicalMat === 'limestone_ashlar' || canonicalMat === 'limestone_honed' ? 0.012 : 0;
 
     const emitSeg = (a0, a1, y0, y1) => {
         const span = a1 - a0;
-        const h = y1 - y0;
+        let segY0 = y0;
+        let h = y1 - y0;
         if (span < 0.02 || h < 0.02) return;
         const midA = (a0 + a1) * 0.5;
+        if (
+            shadowGapStrips &&
+            Math.abs(y0 - wallY0) < 1e-4 &&
+            span >= 0.35 &&
+            h > SHADOW_GAP_HEIGHT_M + 0.15 &&
+            wallThick > SHADOW_GAP_INSET_M * 2 + 0.04
+        ) {
+            const stripSpan = Math.max(0.08, span - SHADOW_GAP_END_INSET_M * 2);
+            const stripThick = wallThick - SHADOW_GAP_INSET_M * 2;
+            shadowGapStrips.push(
+                alongX
+                    ? { cx: midA, yBot: wallY0, cz: wallThickCenter, dx: stripSpan, dy: SHADOW_GAP_HEIGHT_M, dz: stripThick }
+                    : { cx: wallThickCenter, yBot: wallY0, cz: midA, dx: stripThick, dy: SHADOW_GAP_HEIGHT_M, dz: stripSpan },
+            );
+            segY0 = wallY0 + SHADOW_GAP_HEIGHT_M;
+            h = y1 - segY0;
+        }
         if (alongX) {
-            mb.addBox(mat, midA, y0, wallThickCenter, span, h, wallThick, { bevel });
+            mb.addBox(mat, midA, segY0, wallThickCenter, span, h, wallThick, { bevel });
         } else {
-            mb.addBox(mat, wallThickCenter, y0, midA, wallThick, h, span, { bevel });
+            mb.addBox(mat, wallThickCenter, segY0, midA, wallThick, h, span, { bevel });
         }
     };
 
@@ -1210,7 +1486,13 @@ function emitOpeningDetail(mb, op, roomId) {
             material: 'limestone_honed',
             name: `${op.id}-sill`,
         });
-        emitOrientedBox(mb, 'limestone_honed', sillCenter, T, U, N, w + 0.072, sillH, sillD);
+        emitBeveledOrientedBox(mb, 'limestone_honed', sillCenter, T, U, N, w + 0.072, sillH, sillD, {
+            bevel: 0.010,
+            bevelTopFront: true,
+            bevelTopBack: true,
+            bevelBotFront: true,
+            dripGroove: true,
+        });
         mb.endGroup();
 
         // Recessed bronze drip flashing beneath outer sill lip
@@ -1243,9 +1525,20 @@ function emitOpeningDetail(mb, op, roomId) {
             const jCenter = vecAdd(center, vecScale(T, side * (w * 0.5 - jambW * 0.5 - jambClear)));
             emitOrientedBox(mb, 'limestone_honed', jCenter, T, U, N, jambW, jambH, jambD);
         }
-        // Head soffit reveal lining
+        // Head soffit / lintel reveal lining with crisp 8 mm front-bottom arris chamfer
         const headCenter = [op.center[0], headY - 0.015 - jambClear, op.center[2]];
-        emitOrientedBox(mb, 'limestone_honed', headCenter, T, U, N, Math.max(0.05, w - (jambW + jambClear) * 2), 0.03, jambD);
+        emitBeveledOrientedBox(
+            mb,
+            'limestone_honed',
+            headCenter,
+            T,
+            U,
+            N,
+            Math.max(0.05, w - (jambW + jambClear) * 2),
+            0.03,
+            jambD,
+            { bevel: 0.008, bevelTopFront: false, bevelTopBack: false, bevelBotFront: true },
+        );
         mb.endGroup();
     }
 
@@ -1340,9 +1633,11 @@ function emitOpeningDetail(mb, op, roomId) {
             frameT,
             frameD,
         );
-        // Intermediate vertical bronze mullions / sun-baffle fins for wide glazed apertures (> 1.4 m)
-        if (w > 1.4) {
+        // Intermediate vertical bronze mullions + horizontal transoms for wide glazed apertures (>= 1.4 m)
+        if (w >= 1.4) {
             const spans = Math.max(2, Math.round(w / 1.2));
+            const mullionH = Math.max(0.04, innerH - frameT * 2 - 0.004);
+            const mullionD = Math.min(D - 0.04, frameD * 1.25);
             for (let i = 1; i < spans; i++) {
                 const offT = -innerW * 0.5 + (i / spans) * innerW;
                 emitOrientedBox(
@@ -1353,9 +1648,29 @@ function emitOpeningDetail(mb, op, roomId) {
                     U,
                     N,
                     0.036,
-                    Math.max(0.04, innerH - frameT * 2 - 0.004),
-                    frameD * 1.15,
+                    mullionH,
+                    mullionD,
                 );
+            }
+            // Crisp horizontal bronze transom bar(s) on tall wide glazed openings
+            if (mb.quality !== 'low' && innerH >= 1.35) {
+                const transomFracs = innerH >= 2.6 ? [0.36, 0.72] : [0.66];
+                const transomW = Math.max(0.04, innerW - frameT * 2 - 0.004);
+                const transomD = Math.min(D - 0.05, frameD * 1.05);
+                for (const frac of transomFracs) {
+                    const transomY = sillY + clear + frameT + (innerH - frameT * 2) * frac;
+                    emitOrientedBox(
+                        mb,
+                        'bronze_patinated',
+                        vecAdd([op.center[0], transomY, op.center[2]], vecScale(N, frameN)),
+                        T,
+                        U,
+                        N,
+                        transomW,
+                        0.034,
+                        transomD,
+                    );
+                }
             }
         }
         mb.endGroup();
@@ -1598,7 +1913,13 @@ function emitJoint(mb, jt) {
         const sillH = mm(d, 'height', 80);
 
         mb.beginGroup({ elementId: jt.id, roomId, role: 'joint-J04-sill', material: 'limestone_honed', name: `${jt.id}-sill` });
-        emitOrientedBox(mb, 'limestone_honed', [pos[0], pos[1], pos[2]], T, U, N, width + 0.08, sillH, depth + overhang * 2);
+        emitBeveledOrientedBox(mb, 'limestone_honed', [pos[0], pos[1], pos[2]], T, U, N, width + 0.08, sillH, depth + overhang * 2, {
+            bevel: 0.010,
+            bevelTopFront: true,
+            bevelTopBack: true,
+            bevelBotFront: true,
+            dripGroove: true,
+        });
         mb.endGroup();
 
         mb.beginGroup({ elementId: jt.id, roomId, role: 'joint-J04-bronze', material: 'bronze_patinated', name: `${jt.id}-drip` });
@@ -1658,7 +1979,13 @@ function emitJoint(mb, jt) {
         const scupProj = mm(d, 'scupperProjection', 350);
 
         mb.beginGroup({ elementId: jt.id, roomId, role: 'joint-J06-coping', material: 'limestone_honed', name: `${jt.id}-coping` });
-        emitOrientedBox(mb, 'limestone_honed', [pos[0], pos[1] + copingH * 0.5, pos[2]], T, U, N, runLen, copingH, copingW);
+        emitBeveledOrientedBox(mb, 'limestone_honed', [pos[0], pos[1] + copingH * 0.5, pos[2]], T, U, N, runLen, copingH, copingW, {
+            bevel: 0.010,
+            bevelTopFront: true,
+            bevelTopBack: true,
+            bevelBotFront: true,
+            dripGroove: true,
+        });
         mb.endGroup();
 
         // Open-top U-channel bronze scupper spout (bottom + 2 side walls)
@@ -1685,8 +2012,13 @@ function emitJoint(mb, jt) {
         const treadThick = 0.048;
 
         mb.beginGroup({ elementId: jt.id, roomId, role: 'joint-J07-tread', material: 'limestone_honed', name: `${jt.id}-tread` });
-        // Tread slab
-        emitOrientedBox(mb, 'limestone_honed', [pos[0], pos[1] - treadThick * 0.5, pos[2]], T, U, N, width, treadThick, treadD);
+        // Tread slab with crisp 10 mm front-top arris chamfer
+        emitBeveledOrientedBox(mb, 'limestone_honed', [pos[0], pos[1] - treadThick * 0.5, pos[2]], T, U, N, width, treadThick, treadD, {
+            bevel: 0.010,
+            bevelTopFront: true,
+            bevelTopBack: false,
+            bevelBotFront: false,
+        });
         // Undercut shadow riser below
         const riserCenter = vecAdd([pos[0], pos[1] - treadThick - (riserH - treadThick) * 0.5, pos[2]], vecScale(N, -undercut * 0.5));
         emitOrientedBox(mb, 'limestone_honed', riserCenter, T, U, N, width, Math.max(0.03, riserH - treadThick), Math.max(0.06, treadD - undercut));
@@ -1844,6 +2176,20 @@ function emitArchitecturalTreeCanopy(mb, id, roomId, box) {
     const seed = hashSeed(id);
     const rot = (seed % 7) * 0.45;
     const rotXZ = (ox, oz) => [ox * Math.cos(rot) - oz * Math.sin(rot), ox * Math.sin(rot) + oz * Math.cos(rot)];
+
+    // Record canonical canopy ellipsoid metadata so render-only instanced botanical foliage
+    // aligns 1:1 with canonical CAD/GLB tree positions.
+    mb.treeCanopies.push({
+        id,
+        roomId,
+        cx,
+        cy,
+        cz,
+        rx,
+        ry,
+        rz,
+        seed,
+    });
 
     mb.beginGroup({ elementId: id, roomId, role: 'tree-canopy', material: 'foliage', name: `${id}-canopy` });
     // Central main architectural crown + 3–4 layered asymmetric side foliage clusters
@@ -2034,7 +2380,17 @@ function emitSiteContext(mb, site, existingBoxes = [], coplanarGuard = null) {
                     material: 'limestone_honed',
                     name: `${feat.id || 'site-garden-wall'}-coping`,
                 });
-                mb.addBox('limestone_honed', box.cx, box.yBot + Math.max(0.1, box.dy - 0.08), box.cz, box.dx + 0.06, 0.08, box.dz + 0.06);
+                mb.addBeveledBox(
+                    'limestone_honed',
+                    box.cx,
+                    box.yBot + Math.max(0.1, box.dy - 0.08),
+                    box.cz,
+                    box.dx + 0.06,
+                    0.08,
+                    box.dz + 0.06,
+                    0.010,
+                    { topBevel: 0.010 },
+                );
                 mb.endGroup();
                 continue;
             }
@@ -2187,6 +2543,10 @@ export function tessellateBuildingModel(model, options = {}) {
     // Group openings by hostElementId / elementId for automatic wall carving
     const openingsByHost = new Map();
     const elementRoomMap = new Map();
+    const roomById = new Map();
+    for (const rm of Array.isArray(model.rooms) ? model.rooms : []) {
+        if (rm?.id) roomById.set(rm.id, rm);
+    }
     for (const el of elements) {
         if (el?.id) elementRoomMap.set(el.id, el.roomId || 'site');
     }
@@ -2309,6 +2669,7 @@ export function tessellateBuildingModel(model, options = {}) {
         });
 
         const shape = s.shape || 'box';
+        let pendingShadowGapStrips = null;
         if (shape === 'mesh') {
             mb.addMesh(mat, s);
         } else if (shape === 'extruded-poly' || shape === 'prism') {
@@ -2338,25 +2699,102 @@ export function tessellateBuildingModel(model, options = {}) {
             });
         } else if (box) {
             // Standard box solid — carve any overlapping host openings automatically
+            const canonicalMat = resolveMaterialKey(mat);
+            const isStoneMat =
+                canonicalMat === 'limestone_ashlar' || canonicalMat === 'limestone_honed';
+            const roomMeta = roomById.get(roomId);
+            const wallSpan = Math.max(box.dx, box.dz);
+            const wallThick = Math.min(box.dx, box.dz);
+            const wantShadowGap =
+                mb.quality !== 'low' &&
+                el.kind === 'wall' &&
+                isStoneMat &&
+                roomMeta?.kind === 'interior' &&
+                Math.abs(box.yBot - (Number.isFinite(roomMeta.floorY) ? roomMeta.floorY : 0)) <= 0.22 &&
+                wallSpan >= 1.5 &&
+                box.dy >= 2.0 &&
+                wallThick >= 0.18;
+
             const hostOps = openingsByHost.get(el.id);
-            const carved = tryEmitCarvedWall(mb, el, box, hostOps);
-            if (!carved) {
-                const useBevel =
-                    (el.kind === 'pier' ||
-                        el.kind === 'bench' ||
-                        el.kind === 'sill' ||
-                        el.kind === 'wall' ||
-                        el.kind === 'retaining-wall') &&
-                    (resolveMaterialKey(mat) === 'limestone_ashlar' ||
-                        resolveMaterialKey(mat) === 'limestone_honed');
-                mb.addBox(mat, box.cx, box.yBot, box.cz, box.dx, box.dy, box.dz, {
-                    rotationY: box.rotationY,
-                    bevel: useBevel ? 0.014 : 0,
-                });
+            const shadowGapStrips = wantShadowGap ? [] : null;
+            const carved = tryEmitCarvedWall(mb, el, box, hostOps, shadowGapStrips);
+            if (carved) {
+                if (shadowGapStrips && shadowGapStrips.length > 0) {
+                    pendingShadowGapStrips = shadowGapStrips;
+                }
+            } else {
+                const isProminentPier =
+                    (el.kind === 'pier' || el.kind === 'column') &&
+                    box.dx >= 0.25 &&
+                    box.dz >= 0.25 &&
+                    box.dy >= 1.5;
+                const isStoneTrimOrStep =
+                    el.kind === 'sill' || el.kind === 'stair' || el.kind === 'bench';
+                if (isProminentPier && isStoneMat) {
+                    mb.addBeveledBox(mat, box.cx, box.yBot, box.cz, box.dx, box.dy, box.dz, 0.012, {
+                        rotationY: box.rotationY,
+                        topBevel: 0.010,
+                    });
+                } else if (isStoneTrimOrStep && isStoneMat) {
+                    mb.addBeveledBox(mat, box.cx, box.yBot, box.cz, box.dx, box.dy, box.dz, 0.010, {
+                        rotationY: box.rotationY,
+                        topBevel: 0.010,
+                    });
+                } else if (wantShadowGap) {
+                    const alongX = box.dx >= box.dz;
+                    const stripSpan = Math.max(0.1, wallSpan - SHADOW_GAP_END_INSET_M * 2);
+                    const stripThick = Math.max(0.04, wallThick - SHADOW_GAP_INSET_M * 2);
+                    pendingShadowGapStrips = [
+                        alongX
+                            ? {
+                                  cx: box.cx,
+                                  yBot: box.yBot,
+                                  cz: box.cz,
+                                  dx: stripSpan,
+                                  dy: SHADOW_GAP_HEIGHT_M,
+                                  dz: stripThick,
+                              }
+                            : {
+                                  cx: box.cx,
+                                  yBot: box.yBot,
+                                  cz: box.cz,
+                                  dx: stripThick,
+                                  dy: SHADOW_GAP_HEIGHT_M,
+                                  dz: stripSpan,
+                              },
+                    ];
+                    mb.addBeveledBox(
+                        mat,
+                        box.cx,
+                        box.yBot + SHADOW_GAP_HEIGHT_M,
+                        box.cz,
+                        box.dx,
+                        box.dy - SHADOW_GAP_HEIGHT_M,
+                        box.dz,
+                        0.012,
+                        { rotationY: box.rotationY },
+                    );
+                } else {
+                    const useBevel =
+                        (el.kind === 'pier' ||
+                            el.kind === 'bench' ||
+                            el.kind === 'sill' ||
+                            el.kind === 'wall' ||
+                            el.kind === 'retaining-wall') &&
+                        isStoneMat;
+                    mb.addBox(mat, box.cx, box.yBot, box.cz, box.dx, box.dy, box.dz, {
+                        rotationY: box.rotationY,
+                        bevel: useBevel ? 0.012 : 0,
+                    });
+                }
             }
         }
 
         mb.endGroup();
+
+        if (pendingShadowGapStrips && pendingShadowGapStrips.length > 0) {
+            emitWallShadowGapStrips(mb, el, roomId, pendingShadowGapStrips, box?.rotationY || 0);
+        }
 
         // Add coffered timber soffit ribs beneath timber roof/ceiling assemblies
         if (box && shape !== 'mesh' && (el.kind === 'roof' || el.kind === 'slab') && resolveMaterialKey(mat) === 'timber_soffit') {
@@ -2400,6 +2838,7 @@ export function tessellateBuildingModel(model, options = {}) {
         uvs: finalized.uvs,
         meshGroups: finalized.meshGroups,
         members,
+        treeCanopies: mb.treeCanopies,
         bounds: finalized.bounds,
         stats: finalized.stats,
     };

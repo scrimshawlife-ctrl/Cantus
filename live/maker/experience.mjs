@@ -699,6 +699,9 @@ export class ExperienceShell {
         } else if (t.dataset?.cxCheck === 'reduced-motion') {
             this.dispatch({ type: 'SET_VIEW', patch: { reducedMotion: t.checked } });
             this.callbacks.onViewChange?.(this.state.view);
+        } else if (t.dataset?.cxCheck === 'refine-on-idle') {
+            this.dispatch({ type: 'SET_VIEW', patch: { refineOnIdle: t.checked } });
+            this.callbacks.onViewChange?.(this.state.view);
         } else if (t.dataset?.cxCheck === 'aria-narration') {
             const muted = !t.checked;
             this.narrator?.setMuted(muted);

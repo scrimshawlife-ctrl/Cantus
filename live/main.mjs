@@ -1108,9 +1108,15 @@ function createWorldController() {
                 onSectionChange: (nextRecipe, edited) => rebuild(nextRecipe, edited),
                 onViewChange: (viewState) => {
                     if (!worldView) return;
-                    worldView.setLightingMode(
-                        viewState.lighting === 'overcast-sky' ? 'overcast' : 'morning',
-                    );
+                    const lightingMap = {
+                        'morning-sun': 'morning',
+                        'overcast-sky': 'overcast',
+                        golden: 'golden',
+                        twilight: 'twilight',
+                        morning: 'morning',
+                        overcast: 'overcast',
+                    };
+                    worldView.setLightingMode(lightingMap[viewState.lighting] || 'morning');
                     if (viewState.solarClock) {
                         worldView.setSolarClock(viewState.solarClock);
                     }
@@ -1119,6 +1125,7 @@ function createWorldController() {
                     worldView.setQuality(viewState.quality || 'default');
                     worldView.setArchitecturalStillMode(Boolean(viewState.levelVerticals));
                     worldView.setReducedMotion(Boolean(viewState.reducedMotion));
+                    worldView.setRefineOnIdle?.(Boolean(viewState.refineOnIdle));
                     const walker = worldView.getWalker();
                     if (walker && Number.isFinite(viewState.eyeHeight)) {
                         walker.setAccessibleEyeHeight(viewState.eyeHeight < 1.4);

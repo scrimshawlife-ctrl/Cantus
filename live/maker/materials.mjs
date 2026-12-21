@@ -7,6 +7,7 @@
 import * as T from 'three';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { MATERIAL_PALETTE, resolveMaterialKey } from './craft.mjs';
+import { applyProceduralPbrNodes, createPhysicalGlazingMaterial } from './procedural-materials.mjs';
 
 export const MATERIAL_KEYS = Object.freeze(Object.keys(MATERIAL_PALETTE));
 
@@ -33,16 +34,16 @@ export const MATERIAL_SPECS = Object.freeze({
     }),
     limestone_honed: Object.freeze({
         id: 'limestone_honed',
-        colorHex: '#dfd5c4',
-        roughness: 0.62,
-        roughnessRange: Object.freeze([0.56, 0.68]),
+        colorHex: '#e4dac7',
+        roughness: 0.46,
+        roughnessRange: Object.freeze([0.34, 0.58]),
         metalness: 0.0,
         bumpScale: 0.004,
         tileSizeM: Object.freeze([2.4, 1.8]), // 2 x 2 honed slabs -> 1200 x 900 mm
         textured: true,
         transparent: false,
         opacity: 1.0,
-        envMapIntensity: 0.65,
+        envMapIntensity: 0.42,
     }),
     timber_soffit: Object.freeze({
         id: 'timber_soffit',
@@ -283,17 +284,17 @@ export function generateMaterialMaps(materialKey, size = 256) {
                 const edgeV = jointV < 0.014 ? jointV / 0.014 : 1;
                 const mortarMask = Math.min(edgeU, edgeV);
 
-                // Gentle per-block tone + mineral warmth, zero noisy dirt
-                const tone = 1 + (blockSeed - 0.5) * 0.032 + grain * 0.030 + fine * 0.014;
-                const warmShift = blockWarm * 4.0;
-                const mortarShade = 0.93 + 0.07 * mortarMask;
+                // Clearer per-block tone (+/-5%) + mineral warmth, crisp recessed mortar shading
+                const tone = 1 + (blockSeed - 0.5) * 0.10 + grain * 0.042 + fine * 0.018;
+                const warmShift = blockWarm * 6.5;
+                const mortarShade = 0.84 + 0.16 * mortarMask;
 
                 r = (baseR * tone + warmShift) * mortarShade;
                 g = (baseG * tone + warmShift * 0.65) * mortarShade;
                 b = (baseB * tone - warmShift * 0.35) * mortarShade;
 
                 rough = rMin + (rMax - rMin) * clamp01(0.45 + grain * 0.7 + (1 - mortarMask) * 0.45);
-                height = clamp01(0.62 * mortarMask + 0.18 + grain * 0.14 + fine * 0.08);
+                height = clamp01(0.68 * mortarMask + 0.12 + grain * 0.14 + fine * 0.08);
             } else if (key === 'limestone_honed') {
                 // 2 x 2 honed slabs on 2.4 x 1.8 m tile => 1200 x 900 mm with crisp hairline joints
                 const cols = 2;
@@ -303,7 +304,7 @@ export function generateMaterialMaps(materialKey, size = 256) {
                 const colFrac = u * cols - colIdx;
                 const rowFrac = v * rows - rowIdx;
 
-                const slabTone = (hash2D(colIdx, rowIdx, 503) - 0.5) * 0.032;
+                const slabTone = (hash2D(colIdx, rowIdx, 503) - 0.5) * 0.055;
                 const vein = tileableFbm(u, v, 4, 4, 607, 3) - 0.5;
                 const fine = periodicNoise2D(u, v, 32, 32, 709) - 0.5;
 
@@ -314,14 +315,14 @@ export function generateMaterialMaps(materialKey, size = 256) {
                     jointV < 0.009 ? jointV / 0.009 : 1,
                 );
 
-                const tone = 1 + slabTone + vein * 0.028 + fine * 0.012;
-                const shade = 0.94 + 0.06 * jointMask;
+                const tone = 1 + slabTone + vein * 0.040 + fine * 0.014;
+                const shade = 0.87 + 0.13 * jointMask;
                 r = baseR * tone * shade;
                 g = baseG * tone * shade;
                 b = baseB * tone * shade;
 
-                rough = rMin + (rMax - rMin) * clamp01(0.45 + vein * 0.6 + (1 - jointMask) * 0.5);
-                height = clamp01(0.28 + 0.58 * jointMask + vein * 0.09 + fine * 0.05);
+                rough = rMin + (rMax - rMin) * clamp01(0.38 + vein * 0.65 + (1 - jointMask) * 0.55);
+                height = clamp01(0.22 + 0.64 * jointMask + vein * 0.09 + fine * 0.05);
             } else if (key === 'timber_soffit' || key === 'timber_endgrain') {
                 // Directional wood grain aligned to U (span axis), plank seams along V
                 const planks = key === 'timber_soffit' ? 6 : 8;
@@ -338,16 +339,16 @@ export function generateMaterialMaps(materialKey, size = 256) {
                 const seamW = key === 'timber_soffit' ? 0.025 : 0.04;
                 const seamMask = seamDist < seamW ? seamDist / seamW : 1;
 
-                const plankTone = 1 + (plankShift - 0.5) * 0.08;
-                const grainMod = 0.94 + 0.12 * ring + streak * 0.06;
-                const seamShade = 0.80 + 0.20 * seamMask;
+                const plankTone = 1 + (plankShift - 0.5) * 0.12;
+                const grainMod = 0.89 + 0.20 * ring + streak * 0.08;
+                const seamShade = 0.70 + 0.30 * seamMask;
 
                 r = baseR * plankTone * grainMod * seamShade;
                 g = baseG * plankTone * grainMod * seamShade;
                 b = baseB * plankTone * grainMod * seamShade;
 
-                rough = rMin + (rMax - rMin) * clamp01(0.35 + (1 - ring) * 0.4 + (1 - seamMask) * 0.35);
-                height = clamp01(0.24 + 0.55 * seamMask + ring * 0.15 + streak * 0.06);
+                rough = rMin + (rMax - rMin) * clamp01(0.35 + (1 - ring) * 0.42 + (1 - seamMask) * 0.38);
+                height = clamp01(0.18 + 0.60 * seamMask + ring * 0.16 + streak * 0.06);
             } else if (key === 'bronze_patinated') {
                 // Brushed oil-rubbed architectural bronze with subtle warm patina
                 const brush = periodicNoise2D(u, v, 4, 48, 1213) - 0.5;
@@ -418,7 +419,44 @@ export function generateMaterialMaps(materialKey, size = 256) {
         }
     }
 
-    return { width: w, height: h, albedo, roughness, bump };
+    // Derive seamless periodic Sobel tangent-space normal map from the heightmap
+    const normal = new Uint8ClampedArray(byteLen);
+    const normalStrength = key === 'limestone_honed'
+        ? 1.8
+        : key === 'bronze_patinated'
+            ? 1.4
+            : key === 'court_gravel'
+                ? 3.2
+                : 2.6;
+    for (let py = 0; py < h; py++) {
+        const ym = (py - 1 + h) % h;
+        const yp = (py + 1) % h;
+        for (let px = 0; px < w; px++) {
+            const xm = (px - 1 + w) % w;
+            const xp = (px + 1) % w;
+            const tl = bump[(ym * w + xm) * 4] / 255;
+            const tc = bump[(ym * w + px) * 4] / 255;
+            const tr = bump[(ym * w + xp) * 4] / 255;
+            const ml = bump[(py * w + xm) * 4] / 255;
+            const mr = bump[(py * w + xp) * 4] / 255;
+            const bl = bump[(yp * w + xm) * 4] / 255;
+            const bc = bump[(yp * w + px) * 4] / 255;
+            const br = bump[(yp * w + xp) * 4] / 255;
+            const gx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
+            const gy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
+            const nx = -gx * normalStrength;
+            const ny = gy * normalStrength;
+            const nz = 1.0;
+            const invLen = 1 / Math.hypot(nx, ny, nz);
+            const idx = (py * w + px) * 4;
+            normal[idx] = clampByte((nx * invLen * 0.5 + 0.5) * 255);
+            normal[idx + 1] = clampByte((ny * invLen * 0.5 + 0.5) * 255);
+            normal[idx + 2] = clampByte((nz * invLen * 0.5 + 0.5) * 255);
+            normal[idx + 3] = 255;
+        }
+    }
+
+    return { width: w, height: h, albedo, roughness, bump, normal };
 }
 
 // --- Texture Wrapper (CanvasTexture in browser, DataTexture fallback in Node) ---
@@ -483,6 +521,7 @@ export function createMaterialLibrary(options = {}) {
         let map = null;
         let roughnessMap = null;
         let bumpMap = null;
+        let normalMap = null;
 
         if (useTextures && spec.textured) {
             const maps = generateMaterialMaps(key, textureSize);
@@ -505,42 +544,57 @@ export function createMaterialLibrary(options = {}) {
                     repeatY,
                     anisotropy,
                 });
-                textures.push(map, roughnessMap, bumpMap);
+                normalMap = makeTextureFromRGBA(maps.normal, maps.width, maps.height, {
+                    srgb: false,
+                    repeatX,
+                    repeatY,
+                    anisotropy,
+                });
+                textures.push(map, roughnessMap, bumpMap, normalMap);
             }
         }
 
         const isGlass = key === 'glazing_clear';
         const depthWrite = 'depthWrite' in spec ? Boolean(spec.depthWrite) : !isGlass;
-        const Material = options.fields ? MeshStandardNodeMaterial : T.MeshStandardMaterial;
-        const mat = new Material({
-            name: key,
-            // When albedo map is bound, tint with pure white so exact calibrated map colors pass through
-            color: map ? 0xffffff : new T.Color(spec.colorHex),
-            map,
-            roughness: roughnessMap ? 1.0 : spec.roughness,
-            roughnessMap,
-            bumpMap,
-            bumpScale: bumpMap ? spec.bumpScale : 0,
-            metalness: spec.metalness,
-            transparent: spec.transparent,
-            opacity: spec.opacity,
-            depthWrite,
-            side: isGlass ? T.DoubleSide : T.FrontSide,
-            shadowSide: T.FrontSide,
-            emissive: new T.Color(0x000000),
-            emissiveIntensity: 0,
-            envMapIntensity: spec.envMapIntensity,
-        });
+        let mat;
+        if (isGlass && options.fields) {
+            mat = createPhysicalGlazingMaterial(spec, { name: key });
+        } else {
+            const Material = options.fields ? MeshStandardNodeMaterial : T.MeshStandardMaterial;
+            mat = new Material({
+                name: key,
+                // When albedo map is bound, tint with pure white so exact calibrated map colors pass through
+                color: map ? 0xffffff : new T.Color(spec.colorHex),
+                map,
+                roughness: roughnessMap ? 1.0 : spec.roughness,
+                roughnessMap,
+                bumpMap,
+                bumpScale: bumpMap ? spec.bumpScale : 0,
+                ...(normalMap ? { normalMap, normalScale: new T.Vector2(0.85, 0.85) } : {}),
+                metalness: spec.metalness,
+                transparent: spec.transparent,
+                opacity: spec.opacity,
+                depthWrite,
+                side: isGlass ? T.DoubleSide : T.FrontSide,
+                shadowSide: T.FrontSide,
+                emissive: new T.Color(0x000000),
+                emissiveIntensity: 0,
+                envMapIntensity: spec.envMapIntensity,
+            });
+        }
 
         mat.userData = {
             materialKey: key,
             spec,
-            baseRoughness: spec.roughness,
+            baseRoughness: isGlass && options.fields ? mat.roughness : spec.roughness,
             baseMetalness: spec.metalness,
             isGlazing: isGlass,
         };
 
-        options.fields?.bind(mat, key);
+        if (options.fields) {
+            applyProceduralPbrNodes(mat, key);
+            options.fields.bind(mat, key);
+        }
         materials.set(key, mat);
     }
 

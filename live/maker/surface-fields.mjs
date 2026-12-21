@@ -77,17 +77,21 @@ export function createSurfaceFields() {
     const height = ridge.mul(level.mul(0.012).add(0.006))
         .add(displacement.mul(relief).mul(phase).mul(level).mul(0.007));
     const dx = positionView.dFdx(), dy = positionView.dFdy();
-    const r1 = dy.cross(materialNormal), r2 = materialNormal.cross(dx);
-    const det = dx.dot(r1).mul(faceDirection);
-    const grad = r1.mul(height.dFdx()).add(r2.mul(height.dFdy()));
-    const normal = materialNormal.sub(grad.mul(det.sign()).div(det.abs().max(1e-8))).normalize();
+    const dhx = height.dFdx(), dhy = height.dFdy();
 
     return {
         bind(material, key) {
             if (['foliage', 'court_earth', 'glazing_clear', 'water_basin'].includes(key)) return;
             const stone = key.startsWith('limestone') || key === 'plain_plaster';
             material.emissiveNode = stone ? fieldEmission.add(vec3(0.6, 0.39, 0.16).mul(ridge)) : fieldEmission;
-            if (stone) material.normalNode = normal;
+            if (stone) {
+                const baseNormal = material.userData?.baseNormalNode || materialNormal;
+                const r1 = dy.cross(baseNormal), r2 = baseNormal.cross(dx);
+                const det = dx.dot(r1).mul(faceDirection);
+                const grad = r1.mul(dhx).add(r2.mul(dhy));
+                const chladniDelta = grad.mul(det.sign()).div(det.abs().max(1e-8)).mul(relief);
+                material.normalNode = baseNormal.sub(chladniDelta).normalize();
+            }
         },
         source(position) {
             source.value.fromArray(position ?? [0, 1.5, 0]);
