@@ -19,6 +19,11 @@ import {
     formatSolarHour,
     formatDayOfYear,
     computeSolarPosition,
+    DEFAULT_CYMATIC_STATE,
+    CYMATIC_SITE_PRESETS,
+    PRINTER_PRESETS,
+    PRINT_SCALE_OPTIONS,
+    DEFAULT_PRINT3D_STATE,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -164,6 +169,8 @@ export function renderHudHTML(state, stops = []) {
       <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Score</button>
       <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Light</button>
       <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Sound</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:cymatics" aria-expanded="${state.activeDrawer === 'cymatics'}">Cymatics</button>
+      <button type="button" class="cx-btn-ghost" data-cx="drawer:print3d" aria-expanded="${state.activeDrawer === 'print3d'}">3D Print</button>
       <details class="cx-export-menu"><summary>Export</summary><div class="cx-nav-actions">
         <label class="cx-check-row"><input type="checkbox" data-cx-export="includeIfc" ${state.exportOpts?.includeIfc ? 'checked' : ''} /><span>Include IFC 4.3 (.ifc)</span></label>
         <label class="cx-check-row"><input type="checkbox" data-cx-export="includeStudyModel" ${state.exportOpts?.includeStudyModel ? 'checked' : ''} /><span>Include Study Model (1:100 / 1:200)</span></label>
@@ -505,5 +512,159 @@ export function renderSectionEditorHTML(analysis, selectedSectionId, options = {
         `<option value="${escapeHtml(s.id)}" ${s === current ? 'selected' : ''}>${escapeHtml(s.label)} · ${formatTimeSec(s.start)}</option>`).join('')}</select>
   </label>` : ''}
   ${controls}
+</aside>`;
+}
+
+export function renderCymaticsDrawerHTML(state, recipe = null) {
+    const cym = {
+        ...DEFAULT_CYMATIC_STATE,
+        jumpToSite: true,
+        toneAudition: false,
+        alignment: null,
+        ...(state?.cymatics || {}),
+    };
+    const isPolar = cym.geometry === 'polar';
+    const activePreset = cym.presetId ? CYMATIC_SITE_PRESETS.find((p) => p.id === cym.presetId) || null : null;
+    const presetChips = CYMATIC_SITE_PRESETS.map(
+        (p) =>
+            `<button type="button" class="cx-chip" data-cx="cymatics-preset:${escapeHtml(p.id)}" aria-pressed="${cym.presetId === p.id}" title="${escapeHtml(p.description)}">${escapeHtml(p.title)}</button>`,
+    ).join('');
+    const plateInf = clamp(Number(recipe?.rules?.plateInfluence) || 0, 0, 1);
+    const platePct = Math.round(plateInf * 100);
+    const alignmentHtml = cym.alignment
+        ? `<div class="cx-delta-box" role="status" data-cx-cymatic-alignment>
+      <strong>${Number(cym.alignment.alignmentPct || 0).toFixed(0)}% structural node alignment</strong>
+      <span> (${cym.alignment.alignedCount ?? 0}/${cym.alignment.totalEvaluated ?? 0} piers &amp; walls sit on standing-wave nodes)</span>
+    </div>`
+        : '';
+
+    return `<aside class="cx-drawer cx-cymatics-panel" aria-label="Cymatics Laboratory">
+  <div class="cx-drawer-head">
+    <h2>Cymatics Lab</h2>
+    <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
+  </div>
+  <div class="cx-chip-row">
+    <button type="button" class="cx-btn-primary" data-cx="cymatics:toggle" aria-pressed="${Boolean(cym.enabled)}">${cym.enabled ? 'Disable Cymatics' : 'Enable Living Cymatics'}</button>
+    <button type="button" class="cx-btn-secondary" data-cx="cymatics:tone-toggle" aria-pressed="${Boolean(cym.toneAudition)}">${cym.toneAudition ? 'Stop Tone' : `Audition ${Math.round(cym.hz)} Hz`}</button>
+  </div>
+  <fieldset><legend>Ancient Site &amp; Cathedral Demonstrations</legend>
+    <label class="cx-check-row"><input type="checkbox" data-cx-cymatic-check="jumpToSite" ${cym.jumpToSite ? 'checked' : ''} /><span>Switch building to historical site on preset click</span></label>
+    <div class="cx-chip-row">${presetChips}</div>
+    ${activePreset ? `<p class="cx-panel-note" data-cx-cymatic-preset-note>${escapeHtml(activePreset.description)}</p>` : ''}
+  </fieldset>
+  <fieldset><legend>Standing-Wave Eigenmode</legend>
+    <div class="cx-chip-row">
+      <button type="button" class="cx-chip" data-cx="cymatics:geom:rectangular" aria-pressed="${!isPolar}">Rectangular (Chladni Hall)</button>
+      <button type="button" class="cx-chip" data-cx="cymatics:geom:polar" aria-pressed="${isPolar}">Polar (Dome / Rose Bessel)</button>
+    </div>
+    <label class="cx-tech-row">
+      <span data-cx-cymatic-hz-readout>${Math.round(cym.hz)} Hz · mode (${cym.m}, ${cym.n})</span>
+      <input type="range" min="60" max="880" step="1" value="${Math.round(cym.hz)}" data-cx-cymatic="hz" aria-label="Cymatic drive frequency in hertz" />
+    </label>
+    <div class="cx-mode-steppers">
+      <div class="cx-stepper-group" role="group" aria-label="Mode index m">
+        <span class="cx-stepper-label">m</span>
+        <button type="button" class="cx-chip cx-step-btn" data-cx="cymatics:m-dec" aria-label="Decrease m (-)" ${cym.m <= 0 ? 'disabled' : ''}>-</button>
+        <span class="cx-stepper-val" data-cx-cymatic-m>${cym.m}</span>
+        <button type="button" class="cx-chip cx-step-btn" data-cx="cymatics:m-inc" aria-label="Increase m (+)" ${cym.m >= 8 ? 'disabled' : ''}>+</button>
+      </div>
+      <div class="cx-stepper-group" role="group" aria-label="Mode index n or k">
+        <span class="cx-stepper-label">${isPolar ? 'k' : 'n'}</span>
+        <button type="button" class="cx-chip cx-step-btn" data-cx="cymatics:n-dec" aria-label="Decrease ${isPolar ? 'k' : 'n'} (-)" ${cym.n <= 1 ? 'disabled' : ''}>-</button>
+        <span class="cx-stepper-val" data-cx-cymatic-n>${cym.n}</span>
+        <button type="button" class="cx-chip cx-step-btn" data-cx="cymatics:n-inc" aria-label="Increase ${isPolar ? 'k' : 'n'} (+)" ${cym.n >= 8 ? 'disabled' : ''}>+</button>
+      </div>
+      <button type="button" class="cx-chip" data-cx="cymatics:parity" aria-pressed="${cym.parity >= 0}" ${isPolar ? 'disabled' : ''}>${cym.parity >= 0 ? 'Symmetric' : 'Antisymmetric'}</button>
+    </div>
+    <label class="cx-check-row"><input type="checkbox" data-cx-cymatic-check="syncAudio" ${cym.syncAudio ? 'checked' : ''} /><span>Lock mode to playing music</span></label>
+  </fieldset>
+  <fieldset><legend>Architectural Demonstrations</legend>
+    <label class="cx-check-row"><input type="checkbox" data-cx-cymatic-check="sandEnabled" ${cym.sandEnabled ? 'checked' : ''} /><span>Cymatic Sand Grains (Floor Nodal Ridges)</span></label>
+    <label class="cx-check-row"><input type="checkbox" data-cx-cymatic-check="reliefEnabled" ${cym.reliefEnabled ? 'checked' : ''} /><span>Stone Nodal Relief &amp; Gilded Nodes</span></label>
+    <label class="cx-check-row"><input type="checkbox" data-cx-cymatic-check="alignmentEnabled" ${cym.alignmentEnabled ? 'checked' : ''} /><span>Nodal-to-Architecture Alignment Overlay</span></label>
+    <label class="cx-check-row"><input type="checkbox" data-cx-cymatic-check="faradayWater" ${cym.faradayWater ? 'checked' : ''} /><span>Faraday Water Basin Caustics</span></label>
+    <label class="cx-tech-row">
+      <span data-cx-cymatic-relief-readout>Relief Depth (${Number(cym.reliefDepth).toFixed(1)}×)</span>
+      <input type="range" min="0.2" max="2.2" step="0.1" value="${Number(cym.reliefDepth).toFixed(1)}" data-cx-cymatic="reliefDepth" aria-label="Cymatic stone relief depth" />
+    </label>
+    <label class="cx-tech-row">
+      <span data-cx-plate-influence-readout>Architectural Carving (${platePct}%)</span>
+      <input type="range" min="0" max="1" step="0.05" value="${plateInf}" data-cx-rule="plateInfluence" aria-label="Architectural plate carving influence" />
+    </label>
+    ${alignmentHtml}
+  </fieldset>
+</aside>`;
+}
+
+export function renderPrint3dDrawerHTML(state) {
+    const p3 = { ...DEFAULT_PRINT3D_STATE, ...(state?.print3d || {}) };
+    const cym = { ...DEFAULT_CYMATIC_STATE, ...(state?.cymatics || {}) };
+    const printerOptions = PRINTER_PRESETS.map(
+        (pr) =>
+            `<option value="${escapeHtml(pr.id)}" ${p3.printerId === pr.id ? 'selected' : ''}>${escapeHtml(pr.name)} · ${pr.bedXMm} × ${pr.bedYMm} × ${pr.bedZMm} mm</option>`,
+    ).join('');
+    const scaleOptions = PRINT_SCALE_OPTIONS.map((opt) => {
+        const isAuto = opt === 'auto';
+        const selected = isAuto ? p3.scale === 'auto' : Number(p3.scale) === opt;
+        return `<option value="${escapeHtml(String(opt))}" ${selected ? 'selected' : ''}>${isAuto ? 'Auto-Fit to Bed' : `1:${opt}`}</option>`;
+    }).join('');
+    const isSectional = p3.mode !== 'single-piece';
+    const pf = p3.preflight;
+    const preflightHtml = pf
+        ? `<div class="cx-preflight-card" data-cx-print3d-preflight role="status">
+      <div class="cx-preflight-head">
+        <strong>Printability Preflight</strong>
+        <span class="cx-fit-badge" data-fits="${pf.fitsBed ? 'true' : 'false'}">${pf.fitsBed ? 'Fits build plate' : 'Exceeds bed — use Auto-Fit'}</span>
+      </div>
+      <dl class="cx-metrics-grid">
+        <div><dt>Footprint</dt><dd>${Number(pf.widthMm || 0).toFixed(1)} × ${Number(pf.depthMm || 0).toFixed(1)} × ${Number(pf.heightMm || 0).toFixed(1)} mm</dd></div>
+        <div><dt>Scale</dt><dd>1:${Math.round(Number(pf.effectiveScale) || 100)}</dd></div>
+        <div><dt>Openings</dt><dd>${pf.carvedOpenings ?? 0}</dd></div>
+        <div><dt>Min Wall</dt><dd>&gt;= ${Number(pf.minWallMm ?? p3.minWallMm ?? 1.2).toFixed(1)} mm</dd></div>
+        <div><dt>Volume</dt><dd>${Number(pf.signedVolumeCm3 || 0).toFixed(1)} cm³</dd></div>
+        <div><dt>${pf.printer?.process === 'SLA' ? 'Est. Resin' : 'Est. Filament'}</dt><dd>${Number(pf.estimatedGrams || 0).toFixed(1)} g</dd></div>
+      </dl>
+    </div>`
+        : `<div class="cx-preflight-card" data-cx-print3d-preflight role="status">
+      <p class="cx-panel-note">Calculating build-plate fit…</p>
+      <button type="button" class="cx-btn-ghost" data-cx="print3d:refresh">Refresh</button>
+    </div>`;
+
+    return `<aside class="cx-drawer cx-print3d-panel" aria-label="3D Print Studio">
+  <div class="cx-drawer-head">
+    <h2>3D Print Studio</h2>
+    <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
+  </div>
+  <fieldset><legend>Printer &amp; Scale</legend>
+    <label class="cx-tech-row"><span>Build Plate</span><select data-cx-print3d="printerId" aria-label="3D printer build plate">${printerOptions}</select></label>
+    <label class="cx-tech-row"><span>Print Scale</span><select data-cx-print3d="scale" aria-label="3D print architectural scale">${scaleOptions}</select></label>
+    <div class="cx-chip-row">
+      <button type="button" class="cx-chip" data-cx="print3d:mode:sectional" aria-pressed="${isSectional}">Sectional (Lift-Off Roof)</button>
+      <button type="button" class="cx-chip" data-cx="print3d:mode:single-piece" aria-pressed="${!isSectional}">Single-Piece Unified</button>
+    </div>
+  </fieldset>
+  <fieldset><legend>Print Geometry Options</legend>
+    <label class="cx-check-row"><input type="checkbox" data-cx-print3d-check="carveOpenings" ${p3.carveOpenings ? 'checked' : ''} /><span>Carve Watertight Openings (Colonnades, Doors, Windows)</span></label>
+    <label class="cx-check-row"><input type="checkbox" data-cx-print3d-check="registrationPins" ${p3.registrationPins ? 'checked' : ''} ${isSectional ? '' : 'disabled'} /><span>Snap-Fit Roof Alignment Pins</span></label>
+    <label class="cx-check-row"><input type="checkbox" data-cx-print3d-check="embossCymaticRelief" ${p3.embossCymaticRelief ? 'checked' : ''} /><span>Emboss Active Cymatic Pattern onto Floor</span></label>
+  </fieldset>
+  ${preflightHtml}
+  <fieldset><legend>Download Building Files</legend>
+    <button type="button" class="cx-btn-primary" data-cx="print3d-export:3mf">Download .3MF (Multi-Part Slicer Ready)</button>
+    <div class="cx-export-grid">
+      ${isSectional ? `<button type="button" class="cx-btn-secondary" data-cx="print3d-export:stl-body">Body .STL</button><button type="button" class="cx-btn-secondary" data-cx="print3d-export:stl-roof">Roof Lid .STL</button>` : ''}
+      <button type="button" class="cx-btn-secondary" data-cx="print3d-export:stl-single">Single-Piece .STL</button>
+      <button type="button" class="cx-btn-secondary" data-cx="print3d-export:obj">Wavefront .OBJ (mm)</button>
+      <button type="button" class="cx-btn-secondary" data-cx="print3d-export:svg">Laser-Cut .SVG</button>
+    </div>
+  </fieldset>
+  <fieldset><legend>Standalone Cymatic Plaque</legend>
+    <p class="cx-panel-note">120 mm tactile standing-wave plaque matching the active ${cym.geometry === 'polar' ? 'Polar Bessel' : 'Chladni'} mode (${cym.m}, ${cym.n}) at ${Math.round(cym.hz)} Hz.</p>
+    <div class="cx-chip-row">
+      <button type="button" class="cx-btn-secondary" data-cx="print3d-export:plaque-stl">Cymatic Plaque .STL</button>
+      <button type="button" class="cx-btn-secondary" data-cx="print3d-export:plaque-3mf">Cymatic Plaque .3MF</button>
+    </div>
+  </fieldset>
+  ${p3.lastExportNote ? `<p class="cx-panel-note cx-print3d-status" role="status" data-cx-print3d-status>${escapeHtml(p3.lastExportNote)}</p>` : ''}
 </aside>`;
 }

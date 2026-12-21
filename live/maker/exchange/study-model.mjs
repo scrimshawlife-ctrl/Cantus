@@ -1,21 +1,93 @@
 // @ts-check
-// Physical Study Model Exporter (1:100 / 1:200) for Cantus BuildingModel.
+// Physical Study Model & Cymatic Resonance Plaque Exporter for Cantus BuildingModel.
 // Generates:
-//   1. Watertight sectional Binary STL (body + baseplate, and separate lift-off roof-lid).
-//   2. Valid `.3mf` OPC ZIP archive (reusing Three.js fflate zipSync) with separate
-//      `body-and-baseplate` and `roof-lid` objects in millimetres.
-//   3. Laser-cut contour/elevation SVG nested onto 600x300 mm sheet bounds
+//   1. Watertight sectional Binary STL (body + baseplate with carved openings & snap-fit pins,
+//      and separate flat-resting lift-off roof-lid with locating collars) + unified single-piece STL.
+//   2. Valid `.3mf` OPC ZIP archive (reusing Three.js fflate zipSync) in millimetres.
+//   3. Wavefront `.obj` mesh exporter in millimetres.
+//   4. Laser-cut contour/elevation SVG nested onto 600x300 mm sheet bounds
 //      (#ff0000 cut / #0000ff score hairlines at stroke-width="0.1mm").
+//   5. Standalone watertight 3D-printable Cymatic Resonance Plaque (rectangular or polar disc).
+//   6. Live printability preflight metrics (bed fit, wall checks, volume, filament/resin grams).
 
 import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
 import { ensureTessellation, escapeXml, fmtSvg } from './shared.mjs';
+import { evalCymaticField, computeBuildingCymaticBounds } from '../cymatics-engine.mjs';
 
-const MIN_SCALED_WALL_MM = 1.2;
+const DEFAULT_MIN_SCALED_WALL_MM = 1.2;
 const BASEPLATE_THICKNESS_MM = 2.6;
 const BASEPLATE_MARGIN_MM = 5.0;
 const LASER_SHEET_W_MM = 600;
 const LASER_SHEET_H_MM = 300;
 const DEGENERATE_AREA_EPS = 1e-9;
+
+/**
+ * @typedef {{
+ *   readonly id: string,
+ *   readonly name: string,
+ *   readonly bedXMm: number,
+ *   readonly bedYMm: number,
+ *   readonly bedZMm: number,
+ *   readonly minWallMm: number,
+ *   readonly process: 'FDM' | 'SLA',
+ * }} PrinterPreset
+ */
+
+/** @type {readonly PrinterPreset[]} */
+export const PRINTER_PRESETS = Object.freeze([
+    Object.freeze({
+        id: 'bambu-p1s',
+        name: 'Bambu Lab X1 / P1 / A1',
+        bedXMm: 256,
+        bedYMm: 256,
+        bedZMm: 256,
+        minWallMm: 1.2,
+        process: /** @type {const} */ ('FDM'),
+    }),
+    Object.freeze({
+        id: 'prusa-mk4',
+        name: 'Prusa MK4 / Core One',
+        bedXMm: 250,
+        bedYMm: 210,
+        bedZMm: 220,
+        minWallMm: 1.2,
+        process: /** @type {const} */ ('FDM'),
+    }),
+    Object.freeze({
+        id: 'bambu-a1-mini',
+        name: 'Bambu A1 Mini',
+        bedXMm: 180,
+        bedYMm: 180,
+        bedZMm: 180,
+        minWallMm: 1.2,
+        process: /** @type {const} */ ('FDM'),
+    }),
+    Object.freeze({
+        id: 'resin-sla',
+        name: 'Resin SLA (Medium)',
+        bedXMm: 192,
+        bedYMm: 120,
+        bedZMm: 200,
+        minWallMm: 0.8,
+        process: /** @type {const} */ ('SLA'),
+    }),
+]);
+
+/** @type {readonly ('auto' | 50 | 100 | 150 | 200 | 250)[]} */
+export const PRINT_SCALE_OPTIONS = Object.freeze(['auto', 50, 100, 150, 200, 250]);
+
+/**
+ * Resolves a printer preset by id, defaulting to Bambu Lab X1/P1/A1.
+ * @param {string} [printerId]
+ * @returns {PrinterPreset}
+ */
+function resolvePrinterPreset(printerId) {
+    if (typeof printerId === 'string') {
+        const found = PRINTER_PRESETS.find((p) => p.id === printerId);
+        if (found) return found;
+    }
+    return PRINTER_PRESETS[0];
+}
 
 // Compact 3x5 bitmap glyphs for watertight embossed baseplate title/scale plaque
 /** @type {Record<string, string[]>} */
@@ -60,6 +132,20 @@ const GLYPH_3X5 = {
     '-': ['000', '000', '111', '000', '000'],
     ' ': ['000', '000', '000', '000', '000'],
 };
+
+/**
+ * Hermite smoothstep supporting both ascending (edge0 < edge1) and descending (edge0 > edge1) edges.
+ * @param {number} edge0
+ * @param {number} edge1
+ * @param {number} x
+ * @returns {number}
+ */
+function smoothstep(edge0, edge1, x) {
+    const denom = edge1 - edge0;
+    if (Math.abs(denom) < 1e-12) return x >= edge1 ? 1 : 0;
+    const t = Math.max(0, Math.min(1, (x - edge0) / denom));
+    return t * t * (3 - 2 * t);
+}
 
 /**
  * Signed volume of a triangle array (flat Float32Array/number[] of length 9*N).
@@ -194,6 +280,288 @@ function addWatertightPrism(out, ptsXY, z0, z1) {
         pushTri(out, b0, b1, t1);
         pushTri(out, b0, t1, t0);
     }
+}
+
+/**
+ * Emits a watertight outward-oriented tapered regular polygonal frustum (e.g. snap-fit registration pin).
+ * @param {number[]} out
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} z0
+ * @param {number} z1
+ * @param {number} rBot
+ * @param {number} rTop
+ * @param {number} [sides]
+ */
+function addWatertightFrustum(out, cx, cy, z0, z1, rBot, rTop, sides = 8) {
+    const n = Math.max(4, Math.round(sides));
+    if (z1 <= z0 + 0.05 || rBot <= 0.05 || rTop <= 0.05) return;
+    /** @type {[number, number, number]} */
+    const botC = [cx, cy, z0];
+    /** @type {[number, number, number]} */
+    const topC = [cx, cy, z1];
+    /** @type {[number, number, number][]} */
+    const bPts = [];
+    /** @type {[number, number, number][]} */
+    const tPts = [];
+    for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        bPts.push([cx + rBot * ca, cy + rBot * sa, z0]);
+        tPts.push([cx + rTop * ca, cy + rTop * sa, z1]);
+    }
+    for (let i = 0; i < n; i++) {
+        const next = (i + 1) % n;
+        pushTri(out, botC, bPts[next], bPts[i]);
+        pushTri(out, topC, tPts[i], tPts[next]);
+        pushTri(out, bPts[i], bPts[next], tPts[next]);
+        pushTri(out, bPts[i], tPts[next], tPts[i]);
+    }
+}
+
+/**
+ * Emits a watertight segmented octagonal locating collar ring on the roof underside.
+ * Built from `sides` closed trapezoidal prisms so it is strictly manifold with positive signed volume.
+ * @param {number[]} out
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} z0
+ * @param {number} z1
+ * @param {number} rInner
+ * @param {number} rOuter
+ * @param {number} [sides]
+ */
+function addWatertightCollar(out, cx, cy, z0, z1, rInner, rOuter, sides = 8) {
+    const n = Math.max(4, Math.round(sides));
+    if (z1 <= z0 + 0.05 || rOuter <= rInner + 0.1) return;
+    for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * Math.PI * 2;
+        const a1 = ((i + 1) / n) * Math.PI * 2;
+        const c0 = Math.cos(a0), s0 = Math.sin(a0);
+        const c1 = Math.cos(a1), s1 = Math.sin(a1);
+        /** @type {[number, number][]} */
+        const quad = [
+            [cx + rInner * c0, cy + rInner * s0],
+            [cx + rOuter * c0, cy + rOuter * s0],
+            [cx + rOuter * c1, cy + rOuter * s1],
+            [cx + rInner * c1, cy + rInner * s1],
+        ];
+        addWatertightPrism(out, quad, z0, z1);
+    }
+}
+
+/**
+ * Emits a closed watertight rectangular heightfield slab with strictly outward-facing normals.
+ * @param {number[]} out
+ * @param {number} x0
+ * @param {number} x1
+ * @param {number} y0
+ * @param {number} y1
+ * @param {number} zBot
+ * @param {number} nx
+ * @param {number} ny
+ * @param {(x: number, y: number, ix: number, iy: number) => number} zTopFn
+ * @returns {number} Maximum Z reached across the heightfield
+ */
+function addWatertightHeightfield(out, x0, x1, y0, y1, zBot, nx, ny, zTopFn) {
+    if (x1 <= x0 + 0.1 || y1 <= y0 + 0.1 || nx < 2 || ny < 2) return zBot;
+    const cols = nx + 1;
+    const rows = ny + 1;
+    const xs = new Float64Array(cols);
+    const ys = new Float64Array(rows);
+    const zs = new Float64Array(cols * rows);
+    const dx = (x1 - x0) / nx;
+    const dy = (y1 - y0) / ny;
+
+    for (let i = 0; i <= nx; i++) xs[i] = x0 + i * dx;
+    for (let j = 0; j <= ny; j++) ys[j] = y0 + j * dy;
+
+    let maxZ = zBot + 0.2;
+    for (let j = 0; j <= ny; j++) {
+        const y = ys[j];
+        for (let i = 0; i <= nx; i++) {
+            const zRaw = zTopFn(xs[i], y, i, j);
+            const z = Number.isFinite(zRaw) ? Math.max(zBot + 0.2, zRaw) : zBot + 0.2;
+            zs[j * cols + i] = z;
+            if (z > maxZ) maxZ = z;
+        }
+    }
+
+    // Top (+Z) and Bottom (-Z) tiled grids share exact perimeter edges (zero T-junctions)
+    for (let j = 0; j < ny; j++) {
+        const yA = ys[j];
+        const yB = ys[j + 1];
+        const rowA = j * cols;
+        const rowB = (j + 1) * cols;
+        for (let i = 0; i < nx; i++) {
+            const xA = xs[i];
+            const xB = xs[i + 1];
+            /** @type {[number, number, number]} */
+            const t00 = [xA, yA, zs[rowA + i]];
+            /** @type {[number, number, number]} */
+            const t10 = [xB, yA, zs[rowA + i + 1]];
+            /** @type {[number, number, number]} */
+            const t11 = [xB, yB, zs[rowB + i + 1]];
+            /** @type {[number, number, number]} */
+            const t01 = [xA, yB, zs[rowB + i]];
+            pushTri(out, t00, t10, t11);
+            pushTri(out, t00, t11, t01);
+
+            /** @type {[number, number, number]} */
+            const b00 = [xA, yA, zBot];
+            /** @type {[number, number, number]} */
+            const b10 = [xB, yA, zBot];
+            /** @type {[number, number, number]} */
+            const b11 = [xB, yB, zBot];
+            /** @type {[number, number, number]} */
+            const b01 = [xA, yB, zBot];
+            pushTri(out, b00, b01, b11);
+            pushTri(out, b00, b11, b10);
+        }
+    }
+
+    // South (-Y, j=0) & North (+Y, j=ny) perimeter walls
+    const lastRow = ny * cols;
+    for (let i = 0; i < nx; i++) {
+        const xA = xs[i];
+        const xB = xs[i + 1];
+        // South (-Y)
+        pushTri(out, [xA, y0, zBot], [xB, y0, zBot], [xB, y0, zs[i + 1]]);
+        pushTri(out, [xA, y0, zBot], [xB, y0, zs[i + 1]], [xA, y0, zs[i]]);
+        // North (+Y)
+        pushTri(out, [xB, y1, zBot], [xA, y1, zBot], [xA, y1, zs[lastRow + i]]);
+        pushTri(out, [xB, y1, zBot], [xA, y1, zs[lastRow + i]], [xB, y1, zs[lastRow + i + 1]]);
+    }
+
+    // West (-X, i=0) & East (+X, i=nx) perimeter walls
+    for (let j = 0; j < ny; j++) {
+        const yA = ys[j];
+        const yB = ys[j + 1];
+        const rowA = j * cols;
+        const rowB = (j + 1) * cols;
+        // West (-X)
+        pushTri(out, [x0, yB, zBot], [x0, yA, zBot], [x0, yA, zs[rowA]]);
+        pushTri(out, [x0, yB, zBot], [x0, yA, zs[rowA]], [x0, yB, zs[rowB]]);
+        // East (+X)
+        pushTri(out, [x1, yA, zBot], [x1, yB, zBot], [x1, yB, zs[rowB + nx]]);
+        pushTri(out, [x1, yA, zBot], [x1, yB, zs[rowB + nx]], [x1, yA, zs[rowA + nx]]);
+    }
+
+    return maxZ;
+}
+
+/**
+ * Emits a closed watertight circular polar heightfield disc with strictly outward-facing normals.
+ * @param {number[]} out
+ * @param {number} radius
+ * @param {number} zBot
+ * @param {number} nr Radial ring subdivisions
+ * @param {number} nt Angular subdivisions
+ * @param {(x: number, y: number, r: number, theta: number) => number} zTopFn
+ * @returns {number} Maximum Z reached
+ */
+function addWatertightPolarPlate(out, radius, zBot, nr, nt, zTopFn) {
+    if (radius <= 1 || nr < 2 || nt < 12) return zBot;
+    const cosT = new Float64Array(nt);
+    const sinT = new Float64Array(nt);
+    for (let t = 0; t < nt; t++) {
+        const a = (t / nt) * Math.PI * 2;
+        cosT[t] = Math.cos(a);
+        sinT[t] = Math.sin(a);
+    }
+
+    const zCenterRaw = zTopFn(0, 0, 0, 0);
+    const zCenter = Number.isFinite(zCenterRaw) ? Math.max(zBot + 0.2, zCenterRaw) : zBot + 0.2;
+    let maxZ = zCenter;
+
+    // Store rings ri = 1..nr (index (ri - 1) * nt + t)
+    const ringX = new Float64Array(nr * nt);
+    const ringY = new Float64Array(nr * nt);
+    const ringZ = new Float64Array(nr * nt);
+    for (let ri = 1; ri <= nr; ri++) {
+        const r = (ri / nr) * radius;
+        const base = (ri - 1) * nt;
+        for (let t = 0; t < nt; t++) {
+            const x = r * cosT[t];
+            const y = r * sinT[t];
+            const a = (t / nt) * Math.PI * 2;
+            const zRaw = zTopFn(x, y, r, a);
+            const z = Number.isFinite(zRaw) ? Math.max(zBot + 0.2, zRaw) : zBot + 0.2;
+            ringX[base + t] = x;
+            ringY[base + t] = y;
+            ringZ[base + t] = z;
+            if (z > maxZ) maxZ = z;
+        }
+    }
+
+    /** @type {[number, number, number]} */
+    const topC = [0, 0, zCenter];
+    /** @type {[number, number, number]} */
+    const botC = [0, 0, zBot];
+
+    // Innermost fan (center -> ri = 1)
+    for (let t = 0; t < nt; t++) {
+        const tn = (t + 1) % nt;
+        /** @type {[number, number, number]} */
+        const t0 = [ringX[t], ringY[t], ringZ[t]];
+        /** @type {[number, number, number]} */
+        const t1 = [ringX[tn], ringY[tn], ringZ[tn]];
+        /** @type {[number, number, number]} */
+        const b0 = [ringX[t], ringY[t], zBot];
+        /** @type {[number, number, number]} */
+        const b1 = [ringX[tn], ringY[tn], zBot];
+        pushTri(out, topC, t0, t1);
+        pushTri(out, botC, b1, b0);
+    }
+
+    // Concentric radial rings (ri = 1..nr-1 -> ri + 1)
+    for (let ri = 1; ri < nr; ri++) {
+        const baseA = (ri - 1) * nt;
+        const baseB = ri * nt;
+        for (let t = 0; t < nt; t++) {
+            const tn = (t + 1) % nt;
+            /** @type {[number, number, number]} */
+            const tA0 = [ringX[baseA + t], ringY[baseA + t], ringZ[baseA + t]];
+            /** @type {[number, number, number]} */
+            const tB0 = [ringX[baseB + t], ringY[baseB + t], ringZ[baseB + t]];
+            /** @type {[number, number, number]} */
+            const tB1 = [ringX[baseB + tn], ringY[baseB + tn], ringZ[baseB + tn]];
+            /** @type {[number, number, number]} */
+            const tA1 = [ringX[baseA + tn], ringY[baseA + tn], ringZ[baseA + tn]];
+            pushTri(out, tA0, tB0, tB1);
+            pushTri(out, tA0, tB1, tA1);
+
+            /** @type {[number, number, number]} */
+            const bA0 = [ringX[baseA + t], ringY[baseA + t], zBot];
+            /** @type {[number, number, number]} */
+            const bB0 = [ringX[baseB + t], ringY[baseB + t], zBot];
+            /** @type {[number, number, number]} */
+            const bB1 = [ringX[baseB + tn], ringY[baseB + tn], zBot];
+            /** @type {[number, number, number]} */
+            const bA1 = [ringX[baseA + tn], ringY[baseA + tn], zBot];
+            pushTri(out, bA0, bA1, bB1);
+            pushTri(out, bA0, bB1, bB0);
+        }
+    }
+
+    // Outer cylindrical perimeter wall (ri = nr)
+    const outerBase = (nr - 1) * nt;
+    for (let t = 0; t < nt; t++) {
+        const tn = (t + 1) % nt;
+        /** @type {[number, number, number]} */
+        const b0 = [ringX[outerBase + t], ringY[outerBase + t], zBot];
+        /** @type {[number, number, number]} */
+        const b1 = [ringX[outerBase + tn], ringY[outerBase + tn], zBot];
+        /** @type {[number, number, number]} */
+        const t1 = [ringX[outerBase + tn], ringY[outerBase + tn], ringZ[outerBase + tn]];
+        /** @type {[number, number, number]} */
+        const t0 = [ringX[outerBase + t], ringY[outerBase + t], ringZ[outerBase + t]];
+        pushTri(out, b0, b1, t1);
+        pushTri(out, b0, t1, t0);
+    }
+
+    return maxZ;
 }
 
 /**
@@ -332,6 +700,61 @@ export function parseBinarySTL(bytes) {
 }
 
 /**
+ * Serializes one or more triangle mesh parts into Wavefront `.obj` format in millimetres.
+ * Deduplicates vertices per part with 4-decimal rounding and uses 1-indexed global vertex references.
+ * @param {Array<{ name: string, tris: Float32Array, offsetX?: number }>} parts
+ * @param {{ title?: string, scale?: number }} [meta]
+ * @returns {string}
+ */
+export function writeWavefrontOBJ(parts, meta = {}) {
+    /** @type {string[]} */
+    const lines = ['# Cantus 3D Print OBJ (millimeters)'];
+    if (meta.title) lines.push(`# Title: ${String(meta.title).replace(/[\r\n]+/g, ' ')}`);
+    if (Number.isFinite(meta.scale)) lines.push(`# Scale: 1:${meta.scale}`);
+
+    let globalVertOffset = 0;
+    for (const part of parts || []) {
+        if (!part || !(part.tris instanceof Float32Array) || part.tris.length < 9) continue;
+        const offsetX = Number.isFinite(part.offsetX) ? Number(part.offsetX) : 0;
+        const safeName = String(part.name || 'part').replace(/[^A-Za-z0-9._-]+/g, '_');
+        lines.push(`o ${safeName}`);
+
+        /** @type {Map<string, number>} */
+        const vertMap = new Map();
+        /** @type {string[]} */
+        const faces = [];
+        const tris = part.tris;
+
+        /** @param {number} x @param {number} y @param {number} z */
+        const addVert = (x, y, z) => {
+            const rx = (x + offsetX).toFixed(4);
+            const ry = y.toFixed(4);
+            const rz = z.toFixed(4);
+            const key = `${rx},${ry},${rz}`;
+            const existing = vertMap.get(key);
+            if (existing !== undefined) return existing;
+            const idx = globalVertOffset + vertMap.size + 1; // 1-indexed
+            vertMap.set(key, idx);
+            lines.push(`v ${rx} ${ry} ${rz}`);
+            return idx;
+        };
+
+        for (let i = 0; i + 8 < tris.length; i += 9) {
+            const v1 = addVert(tris[i], tris[i + 1], tris[i + 2]);
+            const v2 = addVert(tris[i + 3], tris[i + 4], tris[i + 5]);
+            const v3 = addVert(tris[i + 6], tris[i + 7], tris[i + 8]);
+            if (v1 !== v2 && v2 !== v3 && v3 !== v1) {
+                faces.push(`f ${v1} ${v2} ${v3}`);
+            }
+        }
+        for (let i = 0; i < faces.length; i++) lines.push(faces[i]);
+        globalVertOffset += vertMap.size;
+    }
+
+    return `${lines.join('\n')}\n`;
+}
+
+/**
  * Serializes one indexed triangle mesh resource for 3MF Core XML.
  * @param {number} id
  * @param {string} name
@@ -379,13 +802,12 @@ function build3MFObjectXml(id, name, tris, offsetX = 0) {
 }
 
 /**
- * Packages `body` and `roof-lid` meshes into a valid OPC `.3mf` ZIP archive.
- * @param {Float32Array} bodyTris
- * @param {Float32Array} roofTris
- * @param {{ title: string, scale: number, roofOffsetXMm: number }} meta
+ * Packages one or more mesh parts into a valid OPC `.3mf` ZIP archive.
+ * @param {Array<{ name: string, tris: Float32Array, offsetX?: number }>} parts
+ * @param {{ title: string, scale?: number, designer?: string }} meta
  * @returns {Uint8Array}
  */
-function build3MFArchive(bodyTris, roofTris, meta) {
+function build3MFArchiveFromParts(parts, meta) {
     const contentTypes =
         '<?xml version="1.0" encoding="UTF-8"?>' +
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -399,19 +821,29 @@ function build3MFArchive(bodyTris, roofTris, meta) {
         '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>' +
         '</Relationships>';
 
-    const objBody = build3MFObjectXml(1, 'body-and-baseplate', bodyTris, 0);
-    const hasRoof = roofTris.length >= 9;
-    const objRoof = hasRoof ? build3MFObjectXml(2, 'roof-lid', roofTris, meta.roofOffsetXMm) : '';
-    const buildItems = hasRoof ? '<item objectid="1"/><item objectid="2"/>' : '<item objectid="1"/>';
+    /** @type {string[]} */
+    const objects = [];
+    /** @type {string[]} */
+    const buildItems = [];
+    let nextId = 1;
+    for (const part of parts) {
+        if (!part || !(part.tris instanceof Float32Array) || part.tris.length < 9) continue;
+        objects.push(build3MFObjectXml(nextId, part.name, part.tris, part.offsetX || 0));
+        buildItems.push(`<item objectid="${nextId}"/>`);
+        nextId++;
+    }
+
+    const scaleMeta = Number.isFinite(meta.scale) ? `<metadata name="Scale">1:${meta.scale}</metadata>` : '';
+    const designer = escapeXml(meta.designer || 'Cantus Physical Study Model Exporter');
 
     const modelXml =
         '<?xml version="1.0" encoding="UTF-8"?>' +
         '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">' +
         `<metadata name="Title">${escapeXml(meta.title)}</metadata>` +
-        `<metadata name="Scale">1:${meta.scale}</metadata>` +
-        '<metadata name="Designer">Cantus Physical Study Model Exporter</metadata>' +
-        `<resources>${objBody}${objRoof}</resources>` +
-        `<build>${buildItems}</build>` +
+        scaleMeta +
+        `<metadata name="Designer">${designer}</metadata>` +
+        `<resources>${objects.join('')}</resources>` +
+        `<build>${buildItems.join('')}</build>` +
         '</model>';
 
     return zipSync(
@@ -534,29 +966,445 @@ function buildLaserCutSVG(model, scale, boundsMm) {
 }
 
 /**
- * Generates watertight sectional 3MF + Binary STL study model and 600x300 mm laser-cut SVG.
+ * Estimates printable building extents in metres (excluding glazing, foliage, and earth-mass).
  * @param {any} model
- * @param {any} [tess]
- * @param {{ scale?: 100 | 200 }} [options]
+ * @returns {{ spanX: number, spanY: number, spanZ: number }}
  */
-export function buildStudyModel(model, tess = null, options = {}) {
-    if (!model || typeof model !== 'object') {
-        throw Error('buildStudyModel requires a valid BuildingModel.');
+function estimatePrintableSpanMetres(model) {
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+
+    const expand = (x0, x1, y0, y1, z0, z1) => {
+        if (x0 < minX) minX = x0;
+        if (x1 > maxX) maxX = x1;
+        if (y0 < minY) minY = y0;
+        if (y1 > maxY) maxY = y1;
+        if (z0 < minZ) minZ = z0;
+        if (z1 > maxZ) maxZ = z1;
+    };
+
+    for (const el of model?.elements || []) {
+        if (!el || el.kind === 'glazing' || el.kind === 'foliage' || el.kind === 'earth-mass') continue;
+        const sol = el.solid || {};
+        if (el.bounds?.low && el.bounds?.high) {
+            const lo = el.bounds.low;
+            const hi = el.bounds.high;
+            expand(
+                Math.min(lo[0], hi[0]), Math.max(lo[0], hi[0]),
+                Math.min(lo[1], hi[1]), Math.max(lo[1], hi[1]),
+                Math.min(lo[2], hi[2]), Math.max(lo[2], hi[2]),
+            );
+        } else if (Array.isArray(sol.origin) && Array.isArray(sol.size)) {
+            const hx = Math.abs(Number(sol.size[0]) || 0) * 0.5;
+            const hy = Math.abs(Number(sol.size[1]) || 0);
+            const hz = Math.abs(Number(sol.size[2]) || 0) * 0.5;
+            expand(
+                sol.origin[0] - hx, sol.origin[0] + hx,
+                sol.origin[1], sol.origin[1] + hy,
+                sol.origin[2] - hz, sol.origin[2] + hz,
+            );
+        }
     }
-    const scale = options.scale === 200 ? 200 : 100;
+
+    if (!Number.isFinite(minX) && model?.bounds?.low && model?.bounds?.high) {
+        const lo = model.bounds.low;
+        const hi = model.bounds.high;
+        expand(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]);
+    }
+
+    if (!Number.isFinite(minX)) {
+        return { spanX: 10, spanY: 5, spanZ: 10 };
+    }
+    return {
+        spanX: Math.max(0.5, maxX - minX),
+        spanY: Math.max(0.5, maxY - minY),
+        spanZ: Math.max(0.5, maxZ - minZ),
+    };
+}
+
+/**
+ * Resolves the effective integer print scale (e.g. 100 for 1:100).
+ * When `options.scale === 'auto'`, picks the largest clean scale (smallest denominator)
+ * whose printed footprint fits `bedXMm - 20` x `bedYMm - 20` x `bedZMm - 15` for the chosen printer.
+ * @param {any} model
+ * @param {{ scale?: 'auto' | number, printerId?: string, mode?: 'sectional' | 'single-piece' }} [options]
+ * @returns {number}
+ */
+export function resolvePrintScale(model, options = {}) {
+    if (typeof options.scale === 'number' && Number.isFinite(options.scale) && options.scale > 0) {
+        return Math.max(10, Math.round(options.scale));
+    }
+    if (options.scale !== 'auto') {
+        return 100;
+    }
+
+    const printer = resolvePrinterPreset(options.printerId);
+    const { spanX, spanY, spanZ } = estimatePrintableSpanMetres(model);
+    const usableX = Math.max(40, printer.bedXMm - 20);
+    const usableY = Math.max(40, printer.bedYMm - 20);
+    const usableZ = Math.max(30, printer.bedZMm - 15);
+
+    const baseExtraX = BASEPLATE_MARGIN_MM * 2;       // 10 mm
+    const baseExtraY = BASEPLATE_MARGIN_MM * 2 + 5.0; // 15 mm (includes front label apron)
+    const baseExtraZ = BASEPLATE_THICKNESS_MM + 2.0;  // baseplate + pin clearance
+
+    const availX_A = Math.max(15, usableX - baseExtraX);
+    const availY_A = Math.max(15, usableY - baseExtraY);
+    const scaleA = Math.max((spanX * 1000) / availX_A, (spanZ * 1000) / availY_A);
+
+    // 90-degree rotated fit on build plate
+    const availX_B = Math.max(15, usableX - baseExtraY);
+    const availY_B = Math.max(15, usableY - baseExtraX);
+    const scaleB = Math.max((spanZ * 1000) / availX_B, (spanX * 1000) / availY_B);
+
+    const scaleZ = (spanY * 1000) / Math.max(15, usableZ - baseExtraZ);
+    const rawScale = Math.max(25, Math.min(scaleA, scaleB), scaleZ);
+
+    // Round up to a clean architectural scale step (nearest 5 up to 100, else nearest 10)
+    return rawScale <= 100 ? Math.ceil(rawScale / 5) * 5 : Math.ceil(rawScale / 10) * 10;
+}
+
+/**
+ * Extracts wall bounds in model metres from an element's solid or bounds.
+ * @param {any} el
+ * @returns {{ low: [number, number, number], high: [number, number, number], rotZ: number } | null}
+ */
+function extractWallBoundsMetres(el) {
+    const sol = el?.solid || {};
+    const rotZ = Number.isFinite(sol.rotationY) ? Number(sol.rotationY) : 0;
+    if (Array.isArray(sol.origin) && Array.isArray(sol.size)) {
+        const ox = Number(sol.origin[0]), oy = Number(sol.origin[1]), oz = Number(sol.origin[2]);
+        const sx = Math.abs(Number(sol.size[0])), sy = Math.abs(Number(sol.size[1])), sz = Math.abs(Number(sol.size[2]));
+        if (
+            Number.isFinite(ox) && Number.isFinite(oy) && Number.isFinite(oz) &&
+            Number.isFinite(sx) && Number.isFinite(sy) && Number.isFinite(sz)
+        ) {
+            return {
+                low: [ox - sx * 0.5, oy, oz - sz * 0.5],
+                high: [ox + sx * 0.5, oy + sy, oz + sz * 0.5],
+                rotZ,
+            };
+        }
+    }
+    if (el?.bounds?.low && el?.bounds?.high) {
+        const lo = el.bounds.low;
+        const hi = el.bounds.high;
+        return {
+            low: [Math.min(lo[0], hi[0]), Math.min(lo[1], hi[1]), Math.min(lo[2], hi[2])],
+            high: [Math.max(lo[0], hi[0]), Math.max(lo[1], hi[1]), Math.max(lo[2], hi[2])],
+            rotZ,
+        };
+    }
+    return null;
+}
+
+/**
+ * Axis-aligned opening subtraction for printable walls.
+ * Emits watertight piers, sills, and lintels through `addWatertightBox` so doorways,
+ * windows, colonnade bays, and clerestories are truly carved instead of filled solid.
+ * @param {number[]} target
+ * @param {any} el
+ * @param {{ low: [number, number, number], high: [number, number, number], rotZ: number }} wall
+ * @param {any[]} openings
+ * @param {number} s Metres-to-mm scale factor (1000 / scale)
+ * @param {number} minWallMm
+ * @param {(cx: number, cy: number, z0: number, dx: number, dy: number, dz: number) => void} onEmitBox
+ * @returns {{ carved: boolean, carvedCount: number }}
+ */
+function emitCarvedPrintableWall(target, el, wall, openings, s, minWallMm, onEmitBox) {
+    if (!openings || openings.length === 0) return { carved: false, carvedCount: 0 };
+    const absRot = Math.abs(wall.rotZ);
+    const isAxisAligned = absRot < 0.05 || Math.abs(absRot - Math.PI) < 0.05;
+    if (!isAxisAligned) return { carved: false, carvedCount: 0 };
+
+    const lenX = wall.high[0] - wall.low[0];
+    const lenZ = wall.high[2] - wall.low[2];
+    const wallLowY = wall.low[1];
+    const wallHighY = wall.high[1];
+    if (wallHighY - wallLowY <= 0.04) return { carved: false, carvedCount: 0 };
+
+    const alongX = lenX >= lenZ;
+    const wallMinA = alongX ? wall.low[0] : wall.low[2];
+    const wallMaxA = alongX ? wall.high[0] : wall.high[2];
+    const wallThickMin = alongX ? wall.low[2] : wall.low[0];
+    const wallThickMax = alongX ? wall.high[2] : wall.high[0];
+    const wallThickCenter = (wallThickMin + wallThickMax) * 0.5;
+    const wallThickM = Math.max(0.02, wallThickMax - wallThickMin);
+
+    /** @type {Array<{ a0: number, a1: number, y0: number, y1: number }>} */
+    const cuts = [];
+
+    for (const op of openings) {
+        if (!op || typeof op !== 'object') continue;
+        if (op.kind === 'sky-cut') continue;
+        const hasNormal = Array.isArray(op.normal) && op.normal.length >= 3 &&
+            Number.isFinite(op.normal[0]) && Number.isFinite(op.normal[1]) && Number.isFinite(op.normal[2]);
+        if (hasNormal && Math.abs(op.normal[1]) > 0.85) continue;
+
+        const isDirectHost = Boolean(el.id && (op.hostElementId === el.id || op.elementId === el.id));
+        if (hasNormal && !isDirectHost) {
+            const hLen = Math.hypot(op.normal[0], op.normal[2]);
+            if (hLen > 0.5) {
+                const faceDot = alongX ? Math.abs(op.normal[2]) / hLen : Math.abs(op.normal[0]) / hLen;
+                if (faceDot < 0.35) continue;
+            }
+        }
+
+        let rawA0 = NaN, rawA1 = NaN, opY0 = NaN, opY1 = NaN;
+        let thinMatches = false;
+        const thinTol = wallThickM + 0.35;
+
+        if (op.bounds?.low && op.bounds?.high) {
+            const lo = op.bounds.low;
+            const hi = op.bounds.high;
+            rawA0 = alongX ? Math.min(lo[0], hi[0]) : Math.min(lo[2], hi[2]);
+            rawA1 = alongX ? Math.max(lo[0], hi[0]) : Math.max(lo[2], hi[2]);
+            opY0 = Math.min(lo[1], hi[1]);
+            opY1 = Math.max(lo[1], hi[1]);
+            const opThickMin = alongX ? Math.min(lo[2], hi[2]) : Math.min(lo[0], hi[0]);
+            const opThickMax = alongX ? Math.max(lo[2], hi[2]) : Math.max(lo[0], hi[0]);
+            thinMatches = opThickMax >= wallThickMin - thinTol && opThickMin <= wallThickMax + thinTol;
+        } else if (
+            Array.isArray(op.center) && op.center.length >= 3 &&
+            Number.isFinite(op.center[0]) && Number.isFinite(op.center[1]) && Number.isFinite(op.center[2]) &&
+            Number(op.width) > 0.05 && Number(op.height) > 0.05
+        ) {
+            const opA = alongX ? Number(op.center[0]) : Number(op.center[2]);
+            const opThick = alongX ? Number(op.center[2]) : Number(op.center[0]);
+            const halfW = Number(op.width) * 0.5;
+            rawA0 = opA - halfW;
+            rawA1 = opA + halfW;
+            opY0 = Number.isFinite(op.sillY) ? Number(op.sillY) : Number(op.center[1]) - Number(op.height) * 0.5;
+            opY1 = opY0 + Number(op.height);
+            thinMatches = Math.abs(opThick - wallThickCenter) <= thinTol;
+        } else {
+            continue;
+        }
+
+        if (!thinMatches) continue;
+        const a0 = Math.max(wallMinA, rawA0);
+        const a1 = Math.min(wallMaxA, rawA1);
+        const y0 = Math.max(wallLowY, opY0);
+        const y1 = Math.min(wallHighY, opY1);
+        if ((a1 - a0) * s < 0.8) continue; // skip openings narrower than 0.8 mm at print scale
+        if ((y1 - y0) * s < 0.8) continue;
+        if (y1 <= wallLowY + 0.02 || y0 >= wallHighY - 0.02) continue;
+
+        cuts.push({ a0, a1, y0, y1 });
+    }
+
+    if (cuts.length === 0) return { carved: false, carvedCount: 0 };
+
+    cuts.sort((u, v) => u.a0 - v.a0);
+    const thickMm = Math.max(minWallMm, wallThickM * s);
+    const wallSpanMm = (wallMaxA - wallMinA) * s;
+    const wallHeightMm = (wallHighY - wallLowY) * s;
+
+    /**
+     * Emits a watertight wall segment clamped to >= minWallMm while anchored cleanly inside the wall envelope.
+     * @param {number} segA0
+     * @param {number} segA1
+     * @param {number} segY0
+     * @param {number} segY1
+     * @param {'left' | 'right' | 'center'} anchorA
+     * @param {'bottom' | 'top' | 'center'} anchorY
+     */
+    const emitSegment = (segA0, segA1, segY0, segY1, anchorA, anchorY) => {
+        const rawSpanMm = (segA1 - segA0) * s;
+        const rawHeightMm = (segY1 - segY0) * s;
+        if (rawSpanMm <= 0.05 || rawHeightMm <= 0.05) return;
+
+        const spanMm = Math.min(Math.max(minWallMm, wallSpanMm), Math.max(minWallMm, rawSpanMm));
+        const heightMm = Math.min(Math.max(minWallMm, wallHeightMm), Math.max(minWallMm, rawHeightMm));
+
+        let midA = (segA0 + segA1) * 0.5;
+        if (spanMm > rawSpanMm) {
+            const halfSpanM = (spanMm * 0.5) / s;
+            if (anchorA === 'left') midA = segA0 + halfSpanM;
+            else if (anchorA === 'right') midA = segA1 - halfSpanM;
+        }
+
+        let z0Mm = segY0 * s;
+        if (heightMm > rawHeightMm) {
+            if (anchorY === 'top') z0Mm = segY1 * s - heightMm;
+            else if (anchorY === 'bottom') z0Mm = segY0 * s;
+        }
+
+        const cx = alongX ? midA * s : wallThickCenter * s;
+        const cy = alongX ? -wallThickCenter * s : -midA * s;
+        const dx = alongX ? spanMm : thickMm;
+        const dy = alongX ? thickMm : spanMm;
+
+        addWatertightBox(target, cx, cy, z0Mm, dx, dy, heightMm, 0);
+        onEmitBox(cx, cy, z0Mm, dx, dy, heightMm);
+    };
+
+    let cursor = wallMinA;
+    let carvedCount = 0;
+
+    for (const cut of cuts) {
+        const segA0 = Math.max(cursor, cut.a0);
+        if (cut.a1 <= segA0 + 1e-4 || (cut.a1 - segA0) * s < 0.8) continue;
+
+        // Pier to the left / between previous opening and this opening
+        if (segA0 > cursor + 0.02) {
+            const anchorA = Math.abs(cursor - wallMinA) < 1e-4 ? 'left' : 'center';
+            emitSegment(cursor, segA0, wallLowY, wallHighY, anchorA, 'bottom');
+        }
+
+        // Sill below opening
+        if (cut.y0 > wallLowY + 0.05) {
+            emitSegment(segA0, cut.a1, wallLowY, cut.y0, 'center', 'bottom');
+        }
+
+        // Lintel above opening
+        if (cut.y1 < wallHighY - 0.05) {
+            emitSegment(segA0, cut.a1, cut.y1, wallHighY, 'center', 'top');
+        }
+
+        cursor = Math.max(cursor, cut.a1);
+        carvedCount++;
+    }
+
+    if (carvedCount === 0) return { carved: false, carvedCount: 0 };
+
+    // Remaining pier to the right of the last opening
+    if (wallMaxA > cursor + 0.02) {
+        emitSegment(cursor, wallMaxA, wallLowY, wallHighY, 'right', 'bottom');
+    }
+
+    return { carved: true, carvedCount };
+}
+
+/**
+ * Selects up to 4 well-spaced snap-fit registration pin XY positions inside the roof seam footprint.
+ * @param {Array<{ cx: number, cy: number, topZ: number }>} wallTops
+ * @param {{ minX: number, maxX: number, minY: number, maxY: number }} roofXY
+ * @param {{ minX: number, maxX: number, minY: number, maxY: number }} bodyXY
+ * @param {number} roofOrigMinZ
+ * @returns {[number, number][]}
+ */
+function selectRegistrationPinPoints(wallTops, roofXY, bodyXY, roofOrigMinZ) {
+    const rW = roofXY.maxX - roofXY.minX;
+    const rD = roofXY.maxY - roofXY.minY;
+    if (rW < 10 || rD < 10) return [];
+
+    const insetX = Math.min(rW * 0.22, Math.max(3.5, rW * 0.12));
+    const insetY = Math.min(rD * 0.22, Math.max(3.5, rD * 0.12));
+
+    const clampX = (x) => Math.max(bodyXY.minX + 2.5, Math.min(bodyXY.maxX - 2.5, x));
+    const clampY = (y) => Math.max(bodyXY.minY + 2.5, Math.min(bodyXY.maxY - 2.5, y));
+
+    /** @type {[number, number][]} */
+    const targetCorners = [
+        [clampX(roofXY.minX + insetX), clampY(roofXY.minY + insetY)],
+        [clampX(roofXY.maxX - insetX), clampY(roofXY.minY + insetY)],
+        [clampX(roofXY.maxX - insetX), clampY(roofXY.maxY - insetY)],
+        [clampX(roofXY.minX + insetX), clampY(roofXY.maxY - insetY)],
+    ];
+
+    const seamCandidates = wallTops.filter(
+        (w) =>
+            Math.abs(w.topZ - roofOrigMinZ) <= 3.5 &&
+            w.cx >= roofXY.minX + 2.0 && w.cx <= roofXY.maxX - 2.0 &&
+            w.cy >= roofXY.minY + 2.0 && w.cy <= roofXY.maxY - 2.0,
+    );
+
+    const maxSnapDist = Math.max(12, Math.min(rW, rD) * 0.28);
+    /** @type {[number, number][]} */
+    const chosen = [];
+
+    for (const [tx, ty] of targetCorners) {
+        let bestX = tx;
+        let bestY = ty;
+        let bestDist = maxSnapDist;
+        for (const c of seamCandidates) {
+            const d = Math.hypot(c.cx - tx, c.cy - ty);
+            if (d < bestDist) {
+                const tooClose = chosen.some(([px, py]) => Math.hypot(px - c.cx, py - c.cy) < 6.0);
+                if (!tooClose) {
+                    bestDist = d;
+                    bestX = c.cx;
+                    bestY = c.cy;
+                }
+            }
+        }
+        if (!chosen.some(([px, py]) => Math.hypot(px - bestX, py - bestY) < 6.0)) {
+            chosen.push([bestX, bestY]);
+        }
+    }
+
+    return chosen;
+}
+
+/**
+ * Computes triangle bounds (`minX, maxX, minY, maxY, minZ, maxZ`) for a flat triangle buffer.
+ * @param {Float32Array | number[]} tris
+ */
+function computeTriBounds(tris) {
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i + 2 < tris.length; i += 3) {
+        const x = tris[i], y = tris[i + 1], z = tris[i + 2];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+    }
+    return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+/**
+ * Shared geometry assembly pass used by both `buildStudyModel` and `computePrintPreflight`.
+ * @param {any} model
+ * @param {any} tess
+ * @param {{
+ *   scale?: 'auto' | number,
+ *   printerId?: string,
+ *   mode?: 'sectional' | 'single-piece',
+ *   carveOpenings?: boolean,
+ *   minWallMm?: number,
+ *   registrationPins?: boolean,
+ *   embossCymaticRelief?: boolean,
+ *   cymaticState?: { geometry?: 'rectangular' | 'polar', m?: number, n?: number, parity?: number, hz?: number, reliefDepth?: number },
+ * }} [options]
+ */
+function assembleStudyGeometry(model, tess, options = {}) {
+    const printer = resolvePrinterPreset(options.printerId);
+    const mode = options.mode === 'single-piece' ? 'single-piece' : 'sectional';
+    const scale = resolvePrintScale(model, { scale: options.scale, printerId: printer.id, mode });
     const s = 1000 / scale; // metres -> mm at print scale
-    const t = ensureTessellation(model, tess);
-    const title = String(model.title || model.proposalId || 'Cantus');
+    const minWallMm =
+        typeof options.minWallMm === 'number' && Number.isFinite(options.minWallMm) && options.minWallMm > 0
+            ? options.minWallMm
+            : printer.minWallMm || DEFAULT_MIN_SCALED_WALL_MM;
+    const carveOpenings = options.carveOpenings !== false;
+    const wantRegistrationPins = mode === 'sectional' && options.registrationPins !== false;
+    const embossCymaticRelief = options.embossCymaticRelief === true;
+
+    const openings = Array.isArray(model.openings) ? model.openings : [];
+    const needsTess = (model.elements || []).some(
+        (el) => el?.solid?.shape === 'mesh' && !(Array.isArray(el.solid.positions) && el.solid.positions.length >= 9),
+    );
+    const t = needsTess || tess ? ensureTessellation(model, tess) : null;
 
     /** @type {number[]} */
     const bodyRaw = [];
     /** @type {number[]} */
     const roofRaw = [];
     let minScaledWallMm = Infinity;
+    let carvedOpenings = 0;
 
     let minBodyX = Infinity, maxBodyX = -Infinity;
     let minBodyY = Infinity, maxBodyY = -Infinity;
     let minBodyZ = Infinity, maxBodyZ = -Infinity;
+
+    /** @type {Array<{ cx: number, cy: number, topZ: number }>} */
+    const wallTopsPreShift = [];
 
     const expandBody = (x0, x1, y0, y1, z0, z1) => {
         if (x0 < minBodyX) minBodyX = x0;
@@ -568,24 +1416,25 @@ export function buildStudyModel(model, tess = null, options = {}) {
     };
 
     const groupsByElement = new Map();
-    for (const g of t.meshGroups || []) {
-        if (!g?.elementId) continue;
-        let list = groupsByElement.get(g.elementId);
-        if (!list) {
-            list = [];
-            groupsByElement.set(g.elementId, list);
+    if (t) {
+        for (const g of t.meshGroups || []) {
+            if (!g?.elementId) continue;
+            let list = groupsByElement.get(g.elementId);
+            if (!list) {
+                list = [];
+                groupsByElement.set(g.elementId, list);
+            }
+            list.push(g);
         }
-        list.push(g);
     }
 
     for (const el of model.elements || []) {
         if (!el || el.kind === 'glazing' || el.kind === 'foliage' || el.kind === 'earth-mass') continue;
         const isRoof = el.kind === 'roof' || el.kind === 'lantern';
-        const target = isRoof ? roofRaw : bodyRaw;
+        const target = isRoof && mode === 'sectional' ? roofRaw : bodyRaw;
         const sol = el.solid || {};
 
         if (sol.shape === 'mesh') {
-            // Convert curved/mesh solid into a closed watertight oriented shell or thickened proxy box
             const rawPos = Array.isArray(sol.positions) && sol.positions.length >= 9 ? sol.positions : null;
             const rawIdx = Array.isArray(sol.indices) && sol.indices.length >= 3 ? sol.indices : null;
             /** @type {number[]} */
@@ -620,7 +1469,7 @@ export function buildStudyModel(model, tess = null, options = {}) {
                         recordPt(p0); recordPt(p1); recordPt(p2);
                     }
                 }
-            } else {
+            } else if (t) {
                 const groups = groupsByElement.get(el.id) || [];
                 for (const g of groups) {
                     const buf = t.buffers?.[g.material];
@@ -641,7 +1490,6 @@ export function buildStudyModel(model, tess = null, options = {}) {
             if (elTris.length >= 9 && Number.isFinite(lMinX)) {
                 const vol = computeSignedVolume(elTris);
                 if (vol < -1e-4) {
-                    // Flip winding for consistent outward orientation
                     for (let i = 0; i + 8 < elTris.length; i += 9) {
                         const bx = elTris[i + 3], by = elTris[i + 4], bz = elTris[i + 5];
                         elTris[i + 3] = elTris[i + 6];
@@ -653,11 +1501,10 @@ export function buildStudyModel(model, tess = null, options = {}) {
                     }
                 }
                 const spanMin = Math.min(lMaxX - lMinX, lMaxY - lMinY, lMaxZ - lMinZ);
-                if (Math.abs(vol) < 1e-3 || spanMin < MIN_SCALED_WALL_MM) {
-                    // Guarantee printable watertight solid with minimum >= 1.2 mm thickness
-                    const dx = Math.max(MIN_SCALED_WALL_MM, lMaxX - lMinX);
-                    const dy = Math.max(MIN_SCALED_WALL_MM, lMaxY - lMinY);
-                    const dz = Math.max(MIN_SCALED_WALL_MM, lMaxZ - lMinZ);
+                if (Math.abs(vol) < 1e-3 || spanMin < minWallMm) {
+                    const dx = Math.max(minWallMm, lMaxX - lMinX);
+                    const dy = Math.max(minWallMm, lMaxY - lMinY);
+                    const dz = Math.max(minWallMm, lMaxZ - lMinZ);
                     const cx = (lMinX + lMaxX) * 0.5;
                     const cy = (lMinY + lMaxY) * 0.5;
                     addWatertightBox(target, cx, cy, lMinZ, dx, dy, dz, 0);
@@ -665,7 +1512,7 @@ export function buildStudyModel(model, tess = null, options = {}) {
                     expandBody(cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, lMinZ, lMinZ + dz);
                 } else {
                     for (let i = 0; i < elTris.length; i++) target.push(elTris[i]);
-                    minScaledWallMm = Math.min(minScaledWallMm, Math.max(MIN_SCALED_WALL_MM, spanMin));
+                    minScaledWallMm = Math.min(minScaledWallMm, Math.max(minWallMm, spanMin));
                     expandBody(lMinX, lMaxX, lMinY, lMaxY, lMinZ, lMaxZ);
                 }
             }
@@ -674,7 +1521,7 @@ export function buildStudyModel(model, tess = null, options = {}) {
 
         if ((sol.shape === 'extruded-poly' || sol.shape === 'prism') && Array.isArray(sol.points) && sol.points.length >= 3) {
             const y0 = Array.isArray(sol.origin) && Number.isFinite(sol.origin[1]) ? sol.origin[1] : 0;
-            const h = Math.max(MIN_SCALED_WALL_MM, (Number(sol.thickness) || 0.3) * s);
+            const h = Math.max(minWallMm, (Number(sol.thickness) || 0.3) * s);
             const z0 = y0 * s;
             /** @type {[number, number][]} */
             const ring = sol.points.map((p) => [p[0] * s, -p[1] * s]);
@@ -684,16 +1531,32 @@ export function buildStudyModel(model, tess = null, options = {}) {
             continue;
         }
 
-        // Standard box / wedge / cylinder solid with minimum wall thickness clamped >= 1.2 mm
+        // Axis-aligned wall opening subtraction for printable doorways, windows, colonnades, clerestories
+        if (carveOpenings && !isRoof && (el.kind === 'wall' || el.kind === 'retaining-wall') && openings.length > 0) {
+            const wallBoundsM = extractWallBoundsMetres(el);
+            if (wallBoundsM) {
+                const res = emitCarvedPrintableWall(target, el, wallBoundsM, openings, s, minWallMm, (cx, cy, z0, dx, dy, dz) => {
+                    minScaledWallMm = Math.min(minScaledWallMm, dx, dy, dz);
+                    expandBody(cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, z0, z0 + dz);
+                    wallTopsPreShift.push({ cx, cy, topZ: z0 + dz });
+                });
+                if (res.carved) {
+                    carvedOpenings += res.carvedCount;
+                    continue;
+                }
+            }
+        }
+
+        // Standard box / wedge / cylinder solid with minimum wall thickness clamped >= minWallMm
         let cx = 0, cy = 0, z0 = 0, dx = 0, dy = 0, dz = 0, rotZ = 0;
         if (Array.isArray(sol.origin) && Array.isArray(sol.size)) {
             const p = toMm([sol.origin[0], sol.origin[1], sol.origin[2]], s);
             cx = p[0];
             cy = p[1];
             z0 = p[2];
-            dx = Math.max(MIN_SCALED_WALL_MM, Number(sol.size[0]) * s);
-            dy = Math.max(MIN_SCALED_WALL_MM, Number(sol.size[2]) * s);
-            dz = Math.max(MIN_SCALED_WALL_MM, Number(sol.size[1]) * s);
+            dx = Math.max(minWallMm, Number(sol.size[0]) * s);
+            dy = Math.max(minWallMm, Number(sol.size[2]) * s);
+            dz = Math.max(minWallMm, Number(sol.size[1]) * s);
             rotZ = Number.isFinite(sol.rotationY) ? Number(sol.rotationY) : 0;
         } else if (el.bounds?.low && el.bounds?.high) {
             const lo = el.bounds.low;
@@ -703,9 +1566,9 @@ export function buildStudyModel(model, tess = null, options = {}) {
             cx = (p0[0] + p1[0]) * 0.5;
             cy = (p0[1] + p1[1]) * 0.5;
             z0 = Math.min(p0[2], p1[2]);
-            dx = Math.max(MIN_SCALED_WALL_MM, Math.abs(p1[0] - p0[0]));
-            dy = Math.max(MIN_SCALED_WALL_MM, Math.abs(p1[1] - p0[1]));
-            dz = Math.max(MIN_SCALED_WALL_MM, Math.abs(p1[2] - p0[2]));
+            dx = Math.max(minWallMm, Math.abs(p1[0] - p0[0]));
+            dy = Math.max(minWallMm, Math.abs(p1[1] - p0[1]));
+            dz = Math.max(minWallMm, Math.abs(p1[2] - p0[2]));
         } else {
             continue;
         }
@@ -713,6 +1576,9 @@ export function buildStudyModel(model, tess = null, options = {}) {
         minScaledWallMm = Math.min(minScaledWallMm, dx, dy, dz);
         addWatertightBox(target, cx, cy, z0, dx, dy, dz, rotZ);
         expandBody(cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, z0, z0 + dz);
+        if (!isRoof && (el.kind === 'wall' || el.kind === 'pier' || el.kind === 'column' || el.kind === 'retaining-wall')) {
+            wallTopsPreShift.push({ cx, cy, topZ: z0 + dz });
+        }
     }
 
     // Fallback safety if a model has no solid bounds
@@ -736,51 +1602,432 @@ export function buildStudyModel(model, tess = null, options = {}) {
     const labelText = `${String(model.proposalId || 'CANTUS')} 1:${scale}`;
     addBaseplateLabel(bodyRaw, labelText, bpMinX + 4, bpMinY + 1.5, BASEPLATE_THICKNESS_MM, bpW - 8);
 
-    // Ensure roof-lid rests flat on z = 0 for easy 3D printing side-by-side
-    let roofMinZ = Infinity;
-    for (let i = 2; i < roofRaw.length; i += 3) {
-        if (roofRaw[i] < roofMinZ) roofMinZ = roofRaw[i];
+    // Optional tactile Chladni / Cymatic standing-wave nodal relief embossed onto the baseplate floor
+    if (embossCymaticRelief) {
+        const cymBounds = computeBuildingCymaticBounds(model);
+        const cymParams = options.cymaticState || {};
+        const reliefDepth = Number.isFinite(cymParams.reliefDepth)
+            ? Math.max(0.3, Math.min(2.0, Number(cymParams.reliefDepth)))
+            : 0.75;
+        const cX0 = Math.max(bpMinX + 1.5, cymBounds.minX * s);
+        const cX1 = Math.min(bpMaxX - 1.5, cymBounds.maxX * s);
+        const cY0 = Math.max(bpMinY + 6.5, -cymBounds.maxZ * s);
+        const cY1 = Math.min(bpMaxY - 1.5, -cymBounds.minZ * s);
+        const useX0 = cX1 - cX0 >= 6 ? cX0 : bpMinX + 2.0;
+        const useX1 = cX1 - cX0 >= 6 ? cX1 : bpMaxX - 2.0;
+        const useY0 = cY1 - cY0 >= 6 ? cY0 : bpMinY + 6.5;
+        const useY1 = cY1 - cY0 >= 6 ? cY1 : bpMaxY - 2.0;
+        const invSpanX = 2 / Math.max(1e-3, useX1 - useX0);
+        const invSpanY = 2 / Math.max(1e-3, useY1 - useY0);
+        const zBotRelief = BASEPLATE_THICKNESS_MM - 0.25;
+
+        addWatertightHeightfield(bodyRaw, useX0, useX1, useY0, useY1, zBotRelief, 36, 36, (x, y) => {
+            const u = (x - useX0) * invSpanX - 1;
+            const v = (y - useY0) * invSpanY - 1;
+            const { absValue } = evalCymaticField(u, v, cymParams);
+            const ridge = smoothstep(0.22, 0.0, absValue);
+            return BASEPLATE_THICKNESS_MM + 0.08 + ridge * reliefDepth;
+        });
     }
-    if (Number.isFinite(roofMinZ)) {
-        for (let i = 2; i < roofRaw.length; i += 3) roofRaw[i] -= roofMinZ;
+
+    // Build unified assembled single-piece mesh BEFORE adding sectional pins or dropping roof to z=0
+    const singlePieceTris = new Float32Array(bodyRaw.length + roofRaw.length);
+    singlePieceTris.set(bodyRaw, 0);
+    if (roofRaw.length > 0) singlePieceTris.set(roofRaw, bodyRaw.length);
+
+    // Compute roof seam bounds & optionally emit snap-fit registration pins + underside locating collars
+    let registrationPinsAdded = 0;
+    let roofOrigMinZ = Infinity;
+    if (roofRaw.length >= 9) {
+        const roofBoundsPreDrop = computeTriBounds(roofRaw);
+        roofOrigMinZ = roofBoundsPreDrop.minZ;
+
+        if (wantRegistrationPins && Number.isFinite(roofOrigMinZ)) {
+            const wallTopsShifted = wallTopsPreShift.map((w) => ({
+                cx: w.cx,
+                cy: w.cy,
+                topZ: w.topZ + zShift,
+            }));
+            const pinPoints = selectRegistrationPinPoints(
+                wallTopsShifted,
+                roofBoundsPreDrop,
+                { minX: minBodyX, maxX: maxBodyX, minY: minBodyY, maxY: maxBodyY },
+                roofOrigMinZ,
+            );
+            const pinRadiusBot = 1.4;
+            const pinRadiusTop = 1.05;
+            const pinHeight = 1.8;
+            const pinBaseZ = Math.max(BASEPLATE_THICKNESS_MM, roofOrigMinZ - 0.8);
+            const collarInnerR = pinRadiusBot + 0.35; // 0.35 mm slip clearance
+            const collarOuterR = collarInnerR + Math.max(1.2, minWallMm);
+            const collarHeight = 1.5;
+
+            for (const [px, py] of pinPoints) {
+                addWatertightFrustum(bodyRaw, px, py, pinBaseZ, roofOrigMinZ + pinHeight, pinRadiusBot, pinRadiusTop, 8);
+                addWatertightCollar(roofRaw, px, py, roofOrigMinZ, roofOrigMinZ + collarHeight, collarInnerR, collarOuterR, 8);
+                registrationPinsAdded++;
+            }
+        }
+
+        // Rest roof-lid flat on z = 0 for clean support-free 3D printing side-by-side
+        if (Number.isFinite(roofOrigMinZ)) {
+            for (let i = 2; i < roofRaw.length; i += 3) roofRaw[i] -= roofOrigMinZ;
+        }
     }
 
     const bodyTris = new Float32Array(bodyRaw);
     const roofTris = new Float32Array(roofRaw);
 
-    const roofOffsetXMm = bpW + 12;
-    const bodyStl = writeBinarySTL(bodyTris, `Cantus ${model.proposalId || 'model'} 1:${scale} body+baseplate mm`);
-    const roofLidStl = writeBinarySTL(roofTris, `Cantus ${model.proposalId || 'model'} 1:${scale} roof-lid mm`);
-    const threeMfBytes = build3MFArchive(bodyTris, roofTris, { title, scale, roofOffsetXMm });
+    const bodyBounds = computeTriBounds(bodyTris);
+    const roofBounds = roofTris.length >= 9 ? computeTriBounds(roofTris) : null;
+    const assembledBounds = computeTriBounds(singlePieceTris);
+
+    const widthMm = Number(Math.max(0, bpW).toFixed(2));
+    const depthMm = Number(Math.max(0, bpD).toFixed(2));
+    const heightMm = Number(Math.max(0, assembledBounds.maxZ - Math.min(0, assembledBounds.minZ)).toFixed(2));
+    const bodyHeightMm = Number(Math.max(0, bodyBounds.maxZ).toFixed(2));
+    const roofWidthMm = roofBounds ? Number(Math.max(0, roofBounds.maxX - roofBounds.minX).toFixed(2)) : 0;
+    const roofDepthMm = roofBounds ? Number(Math.max(0, roofBounds.maxY - roofBounds.minY).toFixed(2)) : 0;
+    const roofHeightMm = roofBounds ? Number(Math.max(0, roofBounds.maxZ - Math.min(0, roofBounds.minZ)).toFixed(2)) : 0;
+
+    return {
+        printer,
+        mode,
+        scale,
+        minWallMm,
+        minScaledWallMm: Number.isFinite(minScaledWallMm) ? Number(minScaledWallMm.toFixed(3)) : minWallMm,
+        carvedOpenings,
+        registrationPinsAdded,
+        embossCymaticRelief,
+        bodyTris,
+        roofTris,
+        singlePieceTris,
+        bpMinX,
+        bpMaxX,
+        bpMinY,
+        bpMaxY,
+        maxBodyZ,
+        zShift,
+        roofOffsetXMm: bpW + 12,
+        widthMm,
+        depthMm,
+        heightMm,
+        bodyHeightMm,
+        roofWidthMm,
+        roofDepthMm,
+        roofHeightMm,
+    };
+}
+
+/**
+ * Computes live printability preflight metrics from assembled geometry.
+ * @param {ReturnType<typeof assembleStudyGeometry>} geom
+ */
+function buildPreflightFromGeometry(geom) {
+    const { printer, mode, scale, minWallMm, minScaledWallMm, carvedOpenings, embossCymaticRelief } = geom;
+    const bodyVolMm3 = computeSignedVolume(geom.bodyTris);
+    const roofVolMm3 = computeSignedVolume(geom.roofTris);
+    const totalVolMm3 = Math.max(0, bodyVolMm3) + Math.max(0, roofVolMm3);
+    const signedVolumeCm3 = Number((totalVolMm3 / 1000).toFixed(2));
+
+    // Realistic material estimate: PLA 1.24 g/cm³ @ ~35% solid-equivalent infill+walls for FDM; 1.15 g/cm³ solid for SLA
+    const densityFactor = printer.process === 'SLA' ? 1.15 : 1.24 * 0.35;
+    const estimatedGrams = Number((signedVolumeCm3 * densityFactor).toFixed(1));
+
+    const fitsFootprint = (w, d, h) =>
+        ((w <= printer.bedXMm && d <= printer.bedYMm) || (d <= printer.bedXMm && w <= printer.bedYMm)) &&
+        h <= printer.bedZMm;
+
+    const bodyFits = fitsFootprint(geom.widthMm, geom.depthMm, geom.bodyHeightMm);
+    const hasRoof = geom.roofTris.length >= 9;
+    const roofFits = !hasRoof || fitsFootprint(geom.roofWidthMm, geom.roofDepthMm, geom.roofHeightMm);
+
+    const sideBySideW = geom.widthMm + geom.roofWidthMm + 10;
+    const sideBySideD = Math.max(geom.depthMm, geom.roofDepthMm);
+    const stackedY_W = Math.max(geom.widthMm, geom.roofWidthMm);
+    const stackedY_D = geom.depthMm + geom.roofDepthMm + 10;
+    const maxPartH = Math.max(geom.bodyHeightMm, geom.roofHeightMm);
+    const fitsSideBySide =
+        !hasRoof
+            ? bodyFits
+            : fitsFootprint(sideBySideW, sideBySideD, maxPartH) || fitsFootprint(stackedY_W, stackedY_D, maxPartH);
+
+    const fitsBed = mode === 'single-piece'
+        ? fitsFootprint(geom.widthMm, geom.depthMm, geom.heightMm)
+        : bodyFits && roofFits && geom.heightMm <= printer.bedZMm;
+
+    const triangleCount = Math.floor((geom.bodyTris.length + geom.roofTris.length) / 9);
+    const wallPass = minScaledWallMm >= printer.minWallMm - 1e-3;
+
+    return {
+        widthMm: geom.widthMm,
+        depthMm: geom.depthMm,
+        heightMm: geom.heightMm,
+        effectiveScale: scale,
+        printer,
+        fitsBed,
+        fitsSideBySide,
+        minWallMm: minScaledWallMm,
+        targetMinWallMm: minWallMm,
+        wallPass,
+        carvedOpenings,
+        triangleCount,
+        signedVolumeCm3,
+        estimatedGrams,
+        mode,
+        embossCymaticRelief,
+        signedVolumeBodyMm3: Number(bodyVolMm3.toFixed(2)),
+        signedVolumeRoofLidMm3: Number(roofVolMm3.toFixed(2)),
+    };
+}
+
+/**
+ * Computes fast live printability preflight checks without encoding STL/3MF/OBJ/SVG files.
+ * @param {any} model
+ * @param {any} [tess]
+ * @param {{
+ *   scale?: 'auto' | number,
+ *   printerId?: string,
+ *   mode?: 'sectional' | 'single-piece',
+ *   carveOpenings?: boolean,
+ *   minWallMm?: number,
+ *   registrationPins?: boolean,
+ *   embossCymaticRelief?: boolean,
+ *   cymaticState?: { geometry?: 'rectangular' | 'polar', m?: number, n?: number, parity?: number, hz?: number, reliefDepth?: number },
+ * }} [options]
+ */
+export function computePrintPreflight(model, tess = null, options = {}) {
+    if (!model || typeof model !== 'object') {
+        throw Error('computePrintPreflight requires a valid BuildingModel.');
+    }
+    const geom = assembleStudyGeometry(model, tess, options);
+    const pf = buildPreflightFromGeometry(geom);
+    return {
+        widthMm: pf.widthMm,
+        depthMm: pf.depthMm,
+        heightMm: pf.heightMm,
+        effectiveScale: pf.effectiveScale,
+        printer: pf.printer,
+        fitsBed: pf.fitsBed,
+        fitsSideBySide: pf.fitsSideBySide,
+        minWallMm: pf.minWallMm,
+        targetMinWallMm: pf.targetMinWallMm,
+        wallPass: pf.wallPass,
+        carvedOpenings: pf.carvedOpenings,
+        triangleCount: pf.triangleCount,
+        signedVolumeCm3: pf.signedVolumeCm3,
+        estimatedGrams: pf.estimatedGrams,
+        mode: pf.mode,
+        embossCymaticRelief: pf.embossCymaticRelief,
+    };
+}
+
+/**
+ * Generates watertight sectional & single-piece 3MF / Binary STL / Wavefront OBJ study models
+ * and a 600x300 mm laser-cut SVG.
+ * @param {any} model
+ * @param {any} [tess]
+ * @param {{
+ *   scale?: 'auto' | number,
+ *   printerId?: string,
+ *   mode?: 'sectional' | 'single-piece',
+ *   carveOpenings?: boolean,
+ *   minWallMm?: number,
+ *   registrationPins?: boolean,
+ *   embossCymaticRelief?: boolean,
+ *   cymaticState?: { geometry?: 'rectangular' | 'polar', m?: number, n?: number, parity?: number, hz?: number, reliefDepth?: number },
+ * }} [options]
+ */
+export function buildStudyModel(model, tess = null, options = {}) {
+    if (!model || typeof model !== 'object') {
+        throw Error('buildStudyModel requires a valid BuildingModel.');
+    }
+    const title = String(model.title || model.proposalId || 'Cantus');
+    const geom = assembleStudyGeometry(model, tess, options);
+    const pf = buildPreflightFromGeometry(geom);
+
+    const { scale, bodyTris, roofTris, singlePieceTris, roofOffsetXMm } = geom;
+    const pid = String(model.proposalId || 'model');
+
+    const bodyStl = writeBinarySTL(bodyTris, `Cantus ${pid} 1:${scale} body+baseplate mm`);
+    const roofLidStl = writeBinarySTL(roofTris, `Cantus ${pid} 1:${scale} roof-lid mm`);
+    const singlePieceStl =
+        geom.mode === 'single-piece'
+            ? bodyStl
+            : writeBinarySTL(singlePieceTris, `Cantus ${pid} 1:${scale} single-piece mm`);
+
+    /** @type {Array<{ name: string, tris: Float32Array, offsetX?: number }>} */
+    const exportParts = [{ name: 'body-and-baseplate', tris: bodyTris, offsetX: 0 }];
+    if (roofTris.length >= 9) {
+        exportParts.push({ name: 'roof-lid', tris: roofTris, offsetX: roofOffsetXMm });
+    }
+
+    const threeMfBytes = build3MFArchiveFromParts(exportParts, { title, scale });
+    const objText = writeWavefrontOBJ(exportParts, { title, scale });
 
     const laserSvg = buildLaserCutSVG(model, scale, {
-        minX: bpMinX,
-        maxX: bpMaxX,
-        minY: bpMinY,
-        maxY: bpMaxY,
-        maxZ: maxBodyZ + zShift,
+        minX: geom.bpMinX,
+        maxX: geom.bpMaxX,
+        minY: geom.bpMinY,
+        maxY: geom.bpMaxY,
+        maxZ: geom.maxBodyZ + geom.zShift,
     });
 
-    const signedVolumeBodyMm3 = computeSignedVolume(bodyTris);
-    const signedVolumeRoofLidMm3 = computeSignedVolume(roofTris);
+    const preflight = {
+        widthMm: pf.widthMm,
+        depthMm: pf.depthMm,
+        heightMm: pf.heightMm,
+        effectiveScale: pf.effectiveScale,
+        printer: pf.printer,
+        fitsBed: pf.fitsBed,
+        fitsSideBySide: pf.fitsSideBySide,
+        minWallMm: pf.minWallMm,
+        targetMinWallMm: pf.targetMinWallMm,
+        wallPass: pf.wallPass,
+        carvedOpenings: pf.carvedOpenings,
+        triangleCount: pf.triangleCount,
+        signedVolumeCm3: pf.signedVolumeCm3,
+        estimatedGrams: pf.estimatedGrams,
+        mode: pf.mode,
+        embossCymaticRelief: pf.embossCymaticRelief,
+    };
 
     return {
         scale,
         bodyStl,
         roofLidStl,
+        singlePieceStl,
         threeMfBytes,
+        objText,
         laserSvg,
+        preflight,
+        carvedOpenings: geom.carvedOpenings,
+        registrationPinsAdded: geom.registrationPinsAdded,
+        embossCymaticRelief: geom.embossCymaticRelief,
         stats: {
             scale,
-            minScaledWallMm: Number.isFinite(minScaledWallMm) ? Number(minScaledWallMm.toFixed(3)) : MIN_SCALED_WALL_MM,
+            minScaledWallMm: geom.minScaledWallMm,
             baseplateThicknessMm: BASEPLATE_THICKNESS_MM,
             bodyTriangles: Math.floor(bodyTris.length / 9),
             roofLidTriangles: Math.floor(roofTris.length / 9),
             totalTriangles: Math.floor((bodyTris.length + roofTris.length) / 9),
-            signedVolumeBodyMm3: Number(signedVolumeBodyMm3.toFixed(2)),
-            signedVolumeRoofLidMm3: Number(signedVolumeRoofLidMm3.toFixed(2)),
+            signedVolumeBodyMm3: pf.signedVolumeBodyMm3,
+            signedVolumeRoofLidMm3: pf.signedVolumeRoofLidMm3,
             sheetWidthMm: LASER_SHEET_W_MM,
             sheetHeightMm: LASER_SHEET_H_MM,
+            carvedOpenings: geom.carvedOpenings,
+            widthMm: pf.widthMm,
+            depthMm: pf.depthMm,
+            heightMm: pf.heightMm,
+            fitsBed: pf.fitsBed,
+            estimatedGrams: pf.estimatedGrams,
         },
+    };
+}
+
+/**
+ * Builds a museum-grade watertight 3D-printable Cymatic Resonance Plaque (rectangular or polar disc)
+ * with raised Chladni standing-wave nodal ridges, perimeter rim, and embossed plaque typography.
+ * @param {{ geometry?: 'rectangular' | 'polar', m?: number, n?: number, parity?: number, hz?: number, title?: string }} [cymaticState]
+ * @param {{ title?: string, sizeMm?: number, baseThicknessMm?: number, reliefHeightMm?: number, gridRes?: number }} [options]
+ */
+export function buildCymaticPlateModel(cymaticState = {}, options = {}) {
+    /** @type {'rectangular' | 'polar'} */
+    const geometry = cymaticState?.geometry === 'polar' ? 'polar' : 'rectangular';
+    const m = Number.isFinite(cymaticState?.m) ? Math.round(Number(cymaticState.m)) : 3;
+    const n = Number.isFinite(cymaticState?.n) ? Math.round(Number(cymaticState.n)) : 5;
+    const parity = cymaticState?.parity === -1 ? -1 : 1;
+    const hz = Number.isFinite(cymaticState?.hz) ? Math.round(Number(cymaticState.hz)) : 220;
+
+    const title = String(options.title || cymaticState?.title || 'CANTUS');
+    const sizeMm = Math.max(40, Math.min(300, Number(options.sizeMm) || 120));
+    const baseThicknessMm = Math.max(2.0, Number(options.baseThicknessMm) || 3.6);
+    const reliefHeightMm = Math.max(0.4, Number(options.reliefHeightMm) || 1.2);
+    const gridRes = Math.max(16, Math.min(96, Math.round(Number(options.gridRes) || 44)));
+
+    const fieldParams = { geometry, m, n, parity };
+    const rimW = 3.0;
+    const rimH = Math.max(1.4, reliefHeightMm + 0.2);
+
+    /** @type {number[]} */
+    const raw = [];
+    let widthMm = sizeMm;
+    let depthMm = sizeMm;
+    let maxZ = baseThicknessMm + rimH;
+
+    if (geometry === 'polar') {
+        const radius = sizeMm * 0.5;
+        const nr = Math.max(14, Math.round(gridRes * 0.65));
+        const nt = Math.max(36, Math.round(gridRes * 1.5));
+
+        maxZ = addWatertightPolarPlate(raw, radius, 0, nr, nt, (x, y, r) => {
+            const u = x / radius;
+            const v = y / radius;
+            const { absValue } = evalCymaticField(u, v, fieldParams);
+            const ridge = smoothstep(0.28, 0.0, absValue);
+            const rimFactor = smoothstep(radius - rimW - 0.8, radius - rimW + 0.2, r);
+            return baseThicknessMm + Math.max(ridge * reliefHeightMm, rimFactor * rimH);
+        });
+    } else {
+        depthMm = Number((sizeMm * 0.82).toFixed(2));
+        const hx = widthMm * 0.5;
+        const hy = depthMm * 0.5;
+        const labelStripH = 7.5;
+        const fieldMinX = -hx + rimW;
+        const fieldMaxX = hx - rimW;
+        const fieldMinY = -hy + rimW + labelStripH;
+        const fieldMaxY = hy - rimW;
+        const invFX = 2 / Math.max(1, fieldMaxX - fieldMinX);
+        const invFY = 2 / Math.max(1, fieldMaxY - fieldMinY);
+
+        maxZ = addWatertightHeightfield(raw, -hx, hx, -hy, hy, 0, gridRes, gridRes, (x, y) => {
+            const edgeDist = Math.min(hx - Math.abs(x), hy - Math.abs(y));
+            const rimFactor = smoothstep(rimW + 0.6, rimW - 0.3, edgeDist);
+            const inField = x >= fieldMinX && x <= fieldMaxX && y >= fieldMinY && y <= fieldMaxY;
+            let relief = 0;
+            if (inField) {
+                const u = (x - fieldMinX) * invFX - 1;
+                const v = (y - fieldMinY) * invFY - 1;
+                const { absValue } = evalCymaticField(u, v, fieldParams);
+                const ridge = smoothstep(0.28, 0.0, absValue);
+                // Taper softly at the inner edge of the label divider
+                const fieldEdge = Math.min(x - fieldMinX, fieldMaxX - x, y - fieldMinY, fieldMaxY - y);
+                const edgeFade = smoothstep(0, 1.2, fieldEdge);
+                relief = ridge * reliefHeightMm * edgeFade;
+            }
+            return baseThicknessMm + Math.max(relief, rimFactor * rimH);
+        });
+
+        // Embossed bottom-apron label on the flat front strip
+        const labelText = `${title} ${hz}HZ M${m}N${n}`;
+        addBaseplateLabel(raw, labelText, -hx + rimW + 1.5, -hy + rimW + 1.2, baseThicknessMm, widthMm - (rimW + 1.5) * 2);
+        maxZ = Math.max(maxZ, baseThicknessMm + 0.6);
+    }
+
+    const tris = new Float32Array(raw);
+    const signedVolumeMm3 = Number(computeSignedVolume(tris).toFixed(2));
+    const triangleCount = Math.floor(tris.length / 9);
+    const heightMm = Number(maxZ.toFixed(2));
+    const slug = title.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'Cantus';
+    const filenameBase = `${slug}-Cymatic-Plate-${geometry}-M${m}N${n}-${hz}Hz`;
+
+    const parts = [{ name: 'cymatic-resonance-plate', tris, offsetX: 0 }];
+    const stl = writeBinarySTL(tris, `Cantus Cymatic Plate ${geometry} M${m}N${n} ${hz}Hz mm`);
+    const threeMfBytes = build3MFArchiveFromParts(parts, {
+        title: `${title} Cymatic Plate M${m}N${n} ${hz}Hz`,
+        designer: 'Cantus Cymatic Plaque Exporter',
+    });
+    const objText = writeWavefrontOBJ(parts, { title: `${title} Cymatic Plate M${m}N${n} ${hz}Hz` });
+
+    return {
+        stl,
+        threeMfBytes,
+        objText,
+        widthMm,
+        depthMm,
+        heightMm,
+        triangleCount,
+        signedVolumeMm3,
+        filenameBase,
     };
 }

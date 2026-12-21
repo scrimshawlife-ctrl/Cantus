@@ -24,7 +24,12 @@ import { createWorldView } from './maker/world-view.mjs';
 import { worldTransport } from './maker/world-transport.mjs';
 import { createSpatialAudioController } from './maker/acoustics.mjs';
 import { optimizeAcousticParameters } from './maker/inverse-acoustics.mjs';
-import { buildModelExportPackage } from './maker/exchange.mjs';
+import {
+    buildModelExportPackage,
+    buildStudyModel,
+    buildCymaticPlateModel,
+    computePrintPreflight,
+} from './maker/exchange.mjs';
 import { ExperienceShell, explainEntity } from './maker/experience.mjs';
 import { isPilotMode, mountPilotHarness } from './maker/pilot.mjs';
 import {
@@ -1025,6 +1030,242 @@ function createWorldController() {
     }
     let syncTimer = null;
 
+    // Self-contained manual Cymatic Pure-Tone Audition synthesizer (strictly user-initiated; never auto-starts)
+    const toneSynth = (() => {
+        let ctx = null;
+        let masterGain = null;
+        let fundOsc = null;
+        let harmOsc = null;
+        let harmGain = null;
+        let active = false;
+        let currentHz = 147;
+        let stopTimer = null;
+
+        function cleanupOscs() {
+            if (stopTimer) {
+                clearTimeout(stopTimer);
+                stopTimer = null;
+            }
+            try { fundOsc?.stop(); } catch {}
+            try { harmOsc?.stop(); } catch {}
+            try { fundOsc?.disconnect(); } catch {}
+            try { harmOsc?.disconnect(); } catch {}
+            try { harmGain?.disconnect(); } catch {}
+            try { masterGain?.disconnect(); } catch {}
+            fundOsc = null;
+            harmOsc = null;
+            harmGain = null;
+            masterGain = null;
+        }
+
+        function start(hz = currentHz) {
+            const freq = clamp(Number.isFinite(Number(hz)) ? Number(hz) : currentHz, 40, 2000);
+            currentHz = freq;
+            if (active && fundOsc && harmOsc && ctx) {
+                setFrequency(freq);
+                return true;
+            }
+            const AudioCtx = globalThis.AudioContext || globalThis.webkitAudioContext;
+            if (!AudioCtx) return false;
+            try {
+                if (!ctx) ctx = new AudioCtx();
+                if (ctx.state === 'suspended') ctx.resume?.().catch(() => {});
+                cleanupOscs();
+                const now = ctx.currentTime;
+                masterGain = ctx.createGain();
+                masterGain.gain.setValueAtTime(0.0001, now);
+                masterGain.gain.linearRampToValueAtTime(0.12, now + 0.06);
+                masterGain.connect(ctx.destination);
+
+                fundOsc = ctx.createOscillator();
+                fundOsc.type = 'sine';
+                fundOsc.frequency.setValueAtTime(freq, now);
+                fundOsc.connect(masterGain);
+
+                harmGain = ctx.createGain();
+                harmGain.gain.setValueAtTime(0.2, now); // -14 dB harmonic relative to fundamental
+                harmGain.connect(masterGain);
+
+                harmOsc = ctx.createOscillator();
+                harmOsc.type = 'triangle';
+                harmOsc.frequency.setValueAtTime(freq * 2, now);
+                harmOsc.connect(harmGain);
+
+                fundOsc.start(now);
+                harmOsc.start(now);
+                active = true;
+                return true;
+            } catch {
+                active = false;
+                return false;
+            }
+        }
+
+        function setFrequency(hz) {
+            const freq = clamp(Number.isFinite(Number(hz)) ? Number(hz) : currentHz, 40, 2000);
+            currentHz = freq;
+            if (!active || !ctx || !fundOsc || !harmOsc) return;
+            const now = ctx.currentTime;
+            fundOsc.frequency.setTargetAtTime(freq, now, 0.025);
+            harmOsc.frequency.setTargetAtTime(freq * 2, now, 0.025);
+        }
+
+        function stop() {
+            if (!active) return;
+            active = false;
+            if (ctx && masterGain) {
+                const now = ctx.currentTime;
+                try {
+                    masterGain.gain.cancelScheduledValues(now);
+                    masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+                    masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.06);
+                } catch {}
+                const oldFund = fundOsc;
+                const oldHarm = harmOsc;
+                const oldHarmGain = harmGain;
+                const oldMaster = masterGain;
+                fundOsc = harmOsc = harmGain = masterGain = null;
+                stopTimer = setTimeout(() => {
+                    stopTimer = null;
+                    try { oldFund?.stop(); } catch {}
+                    try { oldHarm?.stop(); } catch {}
+                    try { oldFund?.disconnect(); } catch {}
+                    try { oldHarm?.disconnect(); } catch {}
+                    try { oldHarmGain?.disconnect(); } catch {}
+                    try { oldMaster?.disconnect(); } catch {}
+                }, 75);
+            } else {
+                cleanupOscs();
+            }
+        }
+
+        function dispose() {
+            active = false;
+            cleanupOscs();
+            if (ctx) {
+                try { ctx.close?.(); } catch {}
+                ctx = null;
+            }
+        }
+
+        return {
+            get active() { return active; },
+            start,
+            setFrequency,
+            stop,
+            dispose,
+        };
+    })();
+
+    function syncCymaticsToView(cymState) {
+        const res = worldView?.setCymaticState?.(cymState);
+        if (toneSynth.active && Number.isFinite(cymState?.hz)) {
+            toneSynth.setFrequency(cymState.hz);
+        }
+        if (res?.alignment && shell?.state?.cymatics) {
+            const prev = shell.state.cymatics.alignment;
+            const next = res.alignment;
+            const changed =
+                !prev ||
+                prev.alignmentPct !== next.alignmentPct ||
+                prev.alignedCount !== next.alignedCount ||
+                prev.totalEvaluated !== next.totalEvaluated;
+            shell.state.cymatics.alignment = next;
+            if (changed) {
+                const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+                const draggingSlider =
+                    activeEl &&
+                    activeEl.tagName === 'INPUT' &&
+                    activeEl.type === 'range' &&
+                    shellHost?.contains?.(activeEl);
+                const alignEl = shellHost?.querySelector?.('[data-cx-cymatic-alignment]');
+                if (draggingSlider) {
+                    if (alignEl) {
+                        alignEl.textContent = `${next.alignmentPct.toFixed(1)}% (${next.alignedCount}/${next.totalEvaluated} supports on nodal lines)`;
+                    }
+                } else {
+                    shell.dispatch({ type: 'SET_CYMATICS', patch: { alignment: next } });
+                }
+            }
+        }
+        worldView?.renderFrame?.();
+        return res;
+    }
+
+    function refreshPrintPreflight(printOpts = shell?.state?.print3d) {
+        if (!revision?.model) return null;
+        try {
+            const preflight = computePrintPreflight(revision.model, tess, {
+                ...(printOpts || {}),
+                cymaticState: shell?.state?.cymatics,
+            });
+            shell?.dispatch({ type: 'SET_PRINT3D', patch: { preflight } });
+            return preflight;
+        } catch (error) {
+            shell?.dispatch({ type: 'REPORT_SAFE_ERROR', error });
+            return null;
+        }
+    }
+
+    function export3dPrintFile(format, printOpts = shell?.state?.print3d, cymState = shell?.state?.cymatics) {
+        if (!revision?.model) throw Error('No walkable building is loaded.');
+        const slug = String(revision.recipe?.proposalId || revision.model?.proposalId || 'cantus');
+        if (format === 'plaque-stl' || format === 'plaque-3mf') {
+            const plaque = buildCymaticPlateModel(cymState || {}, {
+                title: revision.model.title || slug,
+            });
+            const is3mf = format === 'plaque-3mf';
+            const filename = is3mf ? `${plaque.filenameBase}.3mf` : `${plaque.filenameBase}.stl`;
+            download(
+                new Blob([is3mf ? plaque.threeMfBytes : plaque.stl], {
+                    type: is3mf ? 'model/3mf' : 'model/stl',
+                }),
+                filename,
+            );
+            shell?.dispatch({
+                type: 'SET_PRINT3D',
+                patch: {
+                    lastExportNote: `Exported ${filename} (${plaque.widthMm}×${plaque.depthMm}×${plaque.heightMm} mm)`,
+                },
+            });
+            return plaque;
+        }
+        const study = buildStudyModel(revision.model, tess, {
+            ...(printOpts || {}),
+            cymaticState: cymState,
+        });
+        let filename = '';
+        if (format === '3mf') {
+            filename = `${slug}-1to${study.scale}.3mf`;
+            download(new Blob([study.threeMfBytes], { type: 'model/3mf' }), filename);
+        } else if (format === 'stl-body') {
+            filename = `${slug}-1to${study.scale}-body.stl`;
+            download(new Blob([study.bodyStl], { type: 'model/stl' }), filename);
+        } else if (format === 'stl-roof') {
+            filename = `${slug}-1to${study.scale}-roof.stl`;
+            download(new Blob([study.roofLidStl], { type: 'model/stl' }), filename);
+        } else if (format === 'stl-single') {
+            filename = `${slug}-1to${study.scale}-single.stl`;
+            download(new Blob([study.singlePieceStl], { type: 'model/stl' }), filename);
+        } else if (format === 'obj') {
+            filename = `${slug}-1to${study.scale}.obj`;
+            download(new Blob([study.objText], { type: 'text/plain;charset=utf-8' }), filename);
+        } else if (format === 'svg') {
+            filename = `${slug}-1to${study.scale}-lasercut.svg`;
+            download(new Blob([study.laserSvg], { type: 'image/svg+xml;charset=utf-8' }), filename);
+        } else {
+            throw Error(`Unsupported 3D print export format: ${format}`);
+        }
+        shell?.dispatch({
+            type: 'SET_PRINT3D',
+            patch: {
+                preflight: study.preflight,
+                lastExportNote: `Exported ${filename} (1:${study.scale}, ${study.preflight.widthMm}×${study.preflight.depthMm}×${study.preflight.heightMm} mm)`,
+            },
+        });
+        return study;
+    }
+
     function bwvAnalysis() {
         const events = demonstrationForces();
         const duration = Math.max(...events.map((e) => e.end));
@@ -1227,6 +1468,43 @@ function createWorldController() {
                     }
                 },
                 onFileLoad: files => enterFiles(files),
+                onCymaticsChange: (cymState) => syncCymaticsToView(cymState),
+                onCymaticsPreset: (preset, cymState) => {
+                    const targetPid = preset?.proposalId ? normalizeProposalId(preset.proposalId) : null;
+                    if (
+                        cymState?.jumpToSite &&
+                        targetPid &&
+                        targetPid !== revision?.recipe?.proposalId &&
+                        V2_PROPOSAL_IDS.includes(targetPid)
+                    ) {
+                        rebuild(
+                            defaultRecipe(targetPid, {
+                                rules: recipe?.rules,
+                                parameters: {
+                                    ...(recipe?.parameters || {}),
+                                    span: targetPid === 'returning-court' ? 36 : 24,
+                                },
+                            }),
+                            analysis || bwvAnalysis(),
+                            plate,
+                        );
+                    }
+                    syncCymaticsToView(cymState);
+                },
+                onCymaticsToneToggle: (cymState) => {
+                    if (cymState?.toneAudition) toneSynth.start(cymState.hz);
+                    else toneSynth.stop();
+                },
+                onPrint3dChange: (printOpts) => refreshPrintPreflight(printOpts),
+                onPrint3dPreflight: (printOpts) => refreshPrintPreflight(printOpts),
+                onPrint3dExport: (format, printOpts, cymState) => {
+                    try {
+                        return export3dPrintFile(format, printOpts, cymState);
+                    } catch (error) {
+                        shell?.dispatch({ type: 'REPORT_SAFE_ERROR', error });
+                        return null;
+                    }
+                },
             });
             transport = worldTransport(worldView, shell, acoustics);
             worldView.readInput = () => ({ ...touchAxes(), musicTimeSec: transport.frame() });
@@ -1387,6 +1665,12 @@ function createWorldController() {
         transport.load(revision.model, analysis, rawAudio, currentDrive);
         shell.dispatch({ type: 'ENTER_EXPERIENCE', workspace: 'explore' });
         applyGhostCompareMode(shell.state.ghostCompare?.mode || 'none');
+        if (shell.state.cymatics) {
+            syncCymaticsToView(shell.state.cymatics);
+        }
+        if (shell.state.activeDrawer === 'print3d') {
+            refreshPrintPreflight(shell.state.print3d);
+        }
         worldCanvas.focus({ preventScroll: true });
         worldView.resize();
         syncPoseToShell(worldView.getCameraPose());
@@ -1488,6 +1772,7 @@ function createWorldController() {
         clearInterval(syncTimer);
         syncTimer = null;
         pause();
+        toneSynth.stop();
         document.querySelector('main').inert = false;
         worldView?.stop();
         root.hidden = true;
@@ -1495,6 +1780,7 @@ function createWorldController() {
 
     function destroy() {
         close();
+        toneSynth.dispose();
         worldView?.dispose();
         worldView = null;
         shell?.destroy();
@@ -1537,6 +1823,12 @@ function createWorldController() {
             if (shell) shell.dispatch({ type: 'SET_GHOST_COMPARE', mode });
             return applyGhostCompareMode(mode);
         },
+        setCymaticState: (patch) => {
+            if (shell) shell.dispatch({ type: 'SET_CYMATICS', patch });
+            return syncCymaticsToView(shell?.state?.cymatics || patch);
+        },
+        getPrintPreflight: (printOpts) => refreshPrintPreflight(printOpts),
+        export3dPrint: export3dPrintFile,
         close,
         destroy,
         setRule(ruleKey, value) {
@@ -1852,6 +2144,10 @@ async function init() {
             auditionBay: (roomId = null) => worldCtrl.auditionBay(roomId),
             setGhostCompare: (mode) => worldCtrl.setGhostCompare(mode),
             getGhostState: () => worldCtrl.worldView?.getGhostState() || null,
+            setCymaticState: (patch) => worldCtrl.setCymaticState(patch),
+            getPrintPreflight: (printOpts) => worldCtrl.getPrintPreflight(printOpts),
+            export3dPrint: (format, printOpts, cymState) =>
+                worldCtrl.export3dPrint(format, printOpts, cymState),
             exportCurrentZip: () => worldCtrl.exportCurrentZip(false),
             loadDesignJson: (data, name) => worldCtrl.loadDesignJson(data, name),
             loadAudioSamples: (samples, rate, label) =>

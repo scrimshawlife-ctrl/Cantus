@@ -20,6 +20,12 @@ import {
     formatSolarHour,
     formatDayOfYear,
     computeSolarPosition,
+    DEFAULT_CYMATIC_STATE,
+    CYMATIC_SITE_PRESETS,
+    resolveCymaticModeFromHz,
+    PRINTER_PRESETS,
+    PRINT_SCALE_OPTIONS,
+    DEFAULT_PRINT3D_STATE,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -67,6 +73,8 @@ import {
     renderStillCaptureOverlayHTML,
     renderAcousticsDrawerHTML,
     renderSectionEditorHTML,
+    renderCymaticsDrawerHTML,
+    renderPrint3dDrawerHTML,
 } from './experience/drawers.mjs';
 import { formatRoomNarration, createAriaNarrator } from './experience/aria-narrator.mjs';
 
@@ -85,6 +93,12 @@ export {
     formatSolarHour,
     formatDayOfYear,
     computeSolarPosition,
+    DEFAULT_CYMATIC_STATE,
+    CYMATIC_SITE_PRESETS,
+    resolveCymaticModeFromHz,
+    PRINTER_PRESETS,
+    PRINT_SCALE_OPTIONS,
+    DEFAULT_PRINT3D_STATE,
     ACOUSTIC_DISCLAIMER,
     PROPOSAL_CATALOG,
     RULE_META,
@@ -124,6 +138,8 @@ export {
     renderStillCaptureOverlayHTML,
     renderAcousticsDrawerHTML,
     renderSectionEditorHTML,
+    renderCymaticsDrawerHTML,
+    renderPrint3dDrawerHTML,
     formatRoomNarration,
     createAriaNarrator,
 };
@@ -189,6 +205,64 @@ export class ExperienceShell {
                         readout.textContent = `Azimuth ${pos.azimuthDeg.toFixed(1)}° · Altitude ${pos.altitudeDeg.toFixed(1)}° · Sunrise ${formatSolarHour(pos.sunriseHour)} · Sunset ${formatSolarHour(pos.sunsetHour)}`;
                     }
                     this.callbacks.onViewChange?.(this.state.view);
+                }
+            } else if (e.target.dataset?.cxCymatic === 'hz') {
+                const val = Number(e.target.value);
+                if (Number.isFinite(val)) {
+                    const resolved = resolveCymaticModeFromHz(val, {
+                        geometry: this.state.cymatics.geometry,
+                        parity: this.state.cymatics.parity,
+                    });
+                    this.state = reduceExperienceState(
+                        this.state,
+                        {
+                            type: 'SET_CYMATICS',
+                            patch: {
+                                hz: val,
+                                m: resolved.m,
+                                n: resolved.n,
+                                enabled: true,
+                                syncAudio: false,
+                                presetId: null,
+                            },
+                        },
+                        { model: this.model },
+                    );
+                    const c = this.state.cymatics;
+                    const readout = this.container?.querySelector('[data-cx-cymatic-hz-readout]');
+                    if (readout) readout.textContent = `${Math.round(c.hz)} Hz · mode (${c.m}, ${c.n})`;
+                    const mEl = this.container?.querySelector('[data-cx-cymatic-m]');
+                    if (mEl) mEl.textContent = String(c.m);
+                    const nEl = this.container?.querySelector('[data-cx-cymatic-n]');
+                    if (nEl) nEl.textContent = String(c.n);
+                    const toneBtn = this.container?.querySelector('[data-cx="cymatics:tone-toggle"]');
+                    if (toneBtn && !c.toneAudition) toneBtn.textContent = `Audition ${Math.round(c.hz)} Hz`;
+                    const toggleBtn = this.container?.querySelector('[data-cx="cymatics:toggle"]');
+                    if (toggleBtn) {
+                        toggleBtn.setAttribute('aria-pressed', 'true');
+                        toggleBtn.textContent = 'Disable Cymatics';
+                    }
+                    const syncEl = /** @type {HTMLInputElement | null} */ (this.container?.querySelector('[data-cx-cymatic-check="syncAudio"]'));
+                    if (syncEl) syncEl.checked = false;
+                    this.callbacks.onCymaticsChange?.(this.state.cymatics);
+                }
+            } else if (e.target.dataset?.cxCymatic === 'reliefDepth') {
+                const val = Number(e.target.value);
+                if (Number.isFinite(val)) {
+                    this.state = reduceExperienceState(
+                        this.state,
+                        { type: 'SET_CYMATICS', patch: { reliefDepth: val } },
+                        { model: this.model },
+                    );
+                    const readout = this.container?.querySelector('[data-cx-cymatic-relief-readout]');
+                    if (readout) readout.textContent = `Relief Depth (${this.state.cymatics.reliefDepth.toFixed(1)}×)`;
+                    this.callbacks.onCymaticsChange?.(this.state.cymatics);
+                }
+            } else if (e.target.dataset?.cxRule === 'plateInfluence') {
+                const val = Number(e.target.value);
+                if (Number.isFinite(val)) {
+                    const readout = this.container?.querySelector('[data-cx-plate-influence-readout]');
+                    if (readout) readout.textContent = `Architectural Carving (${Math.round(Math.min(1, Math.max(0, val)) * 100)}%)`;
                 }
             }
         };
@@ -319,6 +393,19 @@ export class ExperienceShell {
                     audEl.textContent = '';
                 }
             }
+        } else if (
+            action.type === 'SET_CYMATICS' &&
+            action.patch &&
+            Object.keys(action.patch).length === 1 &&
+            'alignment' in action.patch &&
+            this.state.cymatics.alignment &&
+            this.container.querySelector('[data-cx-cymatic-alignment]')
+        ) {
+            const alignEl = this.container.querySelector('[data-cx-cymatic-alignment]');
+            const al = this.state.cymatics.alignment;
+            if (alignEl) {
+                alignEl.innerHTML = `<strong>${Number(al.alignmentPct || 0).toFixed(0)}% structural node alignment</strong><span> (${al.alignedCount ?? 0}/${al.totalEvaluated ?? 0} piers &amp; walls sit on standing-wave nodes)</span>`;
+            }
         } else this.render();
         return this.state;
     }
@@ -401,6 +488,10 @@ export class ExperienceShell {
                 drawerHtml = renderSectionEditorHTML(this.analysis, this.state.selectedSectionId, {
                     currentTimeSec: this.state.playback.timeSec,
                 });
+            } else if (this.state.activeDrawer === 'cymatics') {
+                drawerHtml = renderCymaticsDrawerHTML(this.state, this.recipe);
+            } else if (this.state.activeDrawer === 'print3d') {
+                drawerHtml = renderPrint3dDrawerHTML(this.state);
             }
         }
         const aud = this.state.acoustics?.auditionBay;
@@ -456,6 +547,9 @@ export class ExperienceShell {
             if (key === 'close-drawer') key = 'drawer:' + this.lastDrawer;
             const target = key ? Array.from(scope.querySelectorAll('[data-cx]')).find(b => /** @type {HTMLElement} */ (b).dataset.cx === key)
                 : active.dataset.cxSeek ? scope.querySelector('[data-cx-seek]') :
+                  active.dataset.cxPrint3d ? scope.querySelector(`[data-cx-print3d="${active.dataset.cxPrint3d}"]`) :
+                  active.dataset.cxPrint3dCheck ? scope.querySelector(`[data-cx-print3d-check="${active.dataset.cxPrint3dCheck}"]`) :
+                  active.dataset.cxCymaticCheck ? scope.querySelector(`[data-cx-cymatic-check="${active.dataset.cxCymaticCheck}"]`) :
                   active.hasAttribute('data-cx-stop') ? scope.querySelector('[data-cx-stop]') : null;
             target?.focus({ preventScroll: true });
         }
@@ -612,6 +706,76 @@ export class ExperienceShell {
             this.callbacks.onVisitModeChange?.(mode);
         } else if (cmd.startsWith('drawer:')) {
             this.dispatch({ type: 'SET_DRAWER', drawer: cmd.slice(7), toggle: true });
+            if (this.state.activeDrawer === 'print3d') {
+                this.callbacks.onPrint3dPreflight?.(this.state.print3d);
+            }
+        } else if (cmd === 'cymatics:toggle') {
+            this.dispatch({ type: 'SET_CYMATICS', patch: { enabled: !this.state.cymatics.enabled } });
+            this.callbacks.onCymaticsChange?.(this.state.cymatics);
+        } else if (cmd === 'cymatics:tone-toggle') {
+            this.dispatch({ type: 'SET_CYMATICS', patch: { toneAudition: !this.state.cymatics.toneAudition } });
+            this.callbacks.onCymaticsToneToggle?.(this.state.cymatics);
+        } else if (cmd.startsWith('cymatics-preset:')) {
+            const presetId = cmd.slice(16);
+            const preset = CYMATIC_SITE_PRESETS.find((p) => p.id === presetId);
+            if (preset) {
+                this.dispatch({
+                    type: 'SET_CYMATICS',
+                    patch: {
+                        enabled: true,
+                        presetId: preset.id,
+                        geometry: preset.geometry,
+                        m: preset.m,
+                        n: preset.n,
+                        parity: preset.parity,
+                        hz: preset.hz,
+                        reliefDepth: preset.reliefDepth,
+                        syncAudio: false,
+                    },
+                });
+                this.callbacks.onCymaticsPreset?.(preset, this.state.cymatics);
+            }
+        } else if (cmd.startsWith('cymatics:geom:')) {
+            const geometry = cmd.slice(14) === 'polar' ? 'polar' : 'rectangular';
+            this.dispatch({ type: 'SET_CYMATICS', patch: { geometry, enabled: true, presetId: null } });
+            this.callbacks.onCymaticsChange?.(this.state.cymatics);
+        } else if (
+            cmd === 'cymatics:m-dec' ||
+            cmd === 'cymatics:m-inc' ||
+            cmd === 'cymatics:n-dec' ||
+            cmd === 'cymatics:n-inc' ||
+            cmd === 'cymatics:parity'
+        ) {
+            const c = this.state.cymatics;
+            const patch = {
+                enabled: true,
+                syncAudio: false,
+                presetId: null,
+                ...(cmd === 'cymatics:m-dec' ? { m: c.m - 1 } : {}),
+                ...(cmd === 'cymatics:m-inc' ? { m: c.m + 1 } : {}),
+                ...(cmd === 'cymatics:n-dec' ? { n: c.n - 1 } : {}),
+                ...(cmd === 'cymatics:n-inc' ? { n: c.n + 1 } : {}),
+                ...(cmd === 'cymatics:parity' ? { parity: c.parity >= 0 ? -1 : 1 } : {}),
+            };
+            this.dispatch({ type: 'SET_CYMATICS', patch });
+            this.callbacks.onCymaticsChange?.(this.state.cymatics);
+        } else if (cmd.startsWith('print3d:mode:')) {
+            const mode = cmd.slice(13) === 'single-piece' ? 'single-piece' : 'sectional';
+            this.dispatch({ type: 'SET_PRINT3D', patch: { mode } });
+            this.callbacks.onPrint3dChange?.(this.state.print3d);
+            this.callbacks.onPrint3dPreflight?.(this.state.print3d);
+        } else if (cmd === 'print3d:refresh') {
+            this.callbacks.onPrint3dPreflight?.(this.state.print3d);
+        } else if (cmd.startsWith('print3d-export:')) {
+            const format = cmd.slice(15);
+            try {
+                const res = this.callbacks.onPrint3dExport?.(format, this.state.print3d, this.state.cymatics);
+                if (res && typeof res.catch === 'function') {
+                    res.catch((error) => this.dispatch({ type: 'REPORT_SAFE_ERROR', error }));
+                }
+            } catch (error) {
+                this.dispatch({ type: 'REPORT_SAFE_ERROR', error });
+            }
         } else if (cmd.startsWith('lighting:')) {
             this.dispatch({ type: 'SET_VIEW', patch: { lighting: cmd.slice(9) } });
             this.callbacks.onViewChange?.(this.state.view);
@@ -740,6 +904,48 @@ export class ExperienceShell {
         } else if (t.dataset?.cxAcousticT30) {
             const val = Number(t.value);
             if (Number.isFinite(val)) this.dispatch({ type: 'SET_ACOUSTICS', patch: { customT30Sec: val } });
+        } else if (t.dataset?.cxCymatic === 'hz') {
+            const val = Number(t.value);
+            if (Number.isFinite(val)) {
+                const resolved = resolveCymaticModeFromHz(val, {
+                    geometry: this.state.cymatics.geometry,
+                    parity: this.state.cymatics.parity,
+                });
+                this.dispatch({
+                    type: 'SET_CYMATICS',
+                    patch: {
+                        hz: val,
+                        m: resolved.m,
+                        n: resolved.n,
+                        enabled: true,
+                        syncAudio: false,
+                        presetId: null,
+                    },
+                });
+                this.callbacks.onCymaticsChange?.(this.state.cymatics);
+            }
+        } else if (t.dataset?.cxCymatic === 'reliefDepth') {
+            const val = Number(t.value);
+            if (Number.isFinite(val)) {
+                this.dispatch({ type: 'SET_CYMATICS', patch: { reliefDepth: val } });
+                this.callbacks.onCymaticsChange?.(this.state.cymatics);
+            }
+        } else if (t.dataset?.cxCymaticCheck) {
+            const key = t.dataset.cxCymaticCheck;
+            this.dispatch({ type: 'SET_CYMATICS', patch: { [key]: Boolean(t.checked) } });
+            this.callbacks.onCymaticsChange?.(this.state.cymatics);
+        } else if (t.dataset?.cxPrint3d) {
+            const key = t.dataset.cxPrint3d;
+            const patch =
+                key === 'scale'
+                    ? { scale: t.value === 'auto' ? 'auto' : Number(t.value) }
+                    : { [key]: t.value };
+            this.dispatch({ type: 'SET_PRINT3D', patch });
+            this.callbacks.onPrint3dChange?.(this.state.print3d);
+        } else if (t.dataset?.cxPrint3dCheck) {
+            const key = t.dataset.cxPrint3dCheck;
+            this.dispatch({ type: 'SET_PRINT3D', patch: { [key]: Boolean(t.checked) } });
+            this.callbacks.onPrint3dChange?.(this.state.print3d);
         } else if (t.dataset?.cxRule && this.recipe) {
             const key = t.dataset.cxRule;
             const next = structuredClone(this.recipe);
