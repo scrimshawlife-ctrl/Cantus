@@ -38,6 +38,12 @@ import {
 } from './hybrid-light.mjs';
 import { createWaterSurface, buildShorelineCausticsNode } from './water-surface.mjs';
 import { createInstancedFoliage } from './foliage-instanced.mjs';
+import {
+    DEFAULT_CYMATIC_STATE,
+    computeBuildingCymaticBounds,
+    resolveCymaticModeFromHz,
+} from './cymatics-engine.mjs';
+import { createCymaticSandSystem } from './cymatic-sand.mjs';
 
 export const QUALITY_PRESETS = Object.freeze({
     low: Object.freeze({
@@ -210,6 +216,12 @@ export class WorldView {
         this.waterGroup.name = 'cantus-water';
         this.foliageGroup = new T.Group();
         this.foliageGroup.name = 'cantus-foliage';
+        this._cymaticState = { ...DEFAULT_CYMATIC_STATE };
+        this._cymaticSand = createCymaticSandSystem({
+            quality: this.quality,
+            reducedMotion: this.reducedMotion,
+        });
+        this.cymaticsGroup = this._cymaticSand.group;
         this.scene.add(
             this.buildingGroup,
             this.ghostGroup,
@@ -218,6 +230,7 @@ export class WorldView {
             this.bounceGroup,
             this.waterGroup,
             this.foliageGroup,
+            this.cymaticsGroup,
         );
         this._instancedFoliage = null;
         this._idleRefine = {
@@ -596,7 +609,113 @@ export class WorldView {
 
     setPlayback(timeSec, rms, hz) {
         this._playback = [timeSec, rms, hz];
-        if (!this._capturing) this._fields.playback(timeSec, rms, hz);
+        if (!this._capturing) {
+            this._fields.playback(timeSec, rms, hz);
+            if (
+                this._cymaticState?.enabled &&
+                this._cymaticState.syncAudio &&
+                Number.isFinite(hz) &&
+                hz >= 55
+            ) {
+                const bounds = this.model ? computeBuildingCymaticBounds(this.model) : null;
+                const resolved = resolveCymaticModeFromHz(hz, {
+                    geometry: this._cymaticState.geometry,
+                    parity: this._cymaticState.parity,
+                    widthM: bounds?.spanX,
+                    depthM: bounds?.spanZ,
+                });
+                if (resolved.m !== this._cymaticState.m || resolved.n !== this._cymaticState.n) {
+                    this._cymaticState = {
+                        ...this._cymaticState,
+                        m: resolved.m,
+                        n: resolved.n,
+                        hz: resolved.hz,
+                    };
+                    this._syncCymatics();
+                }
+            }
+        }
+    }
+
+    _syncCymatics() {
+        const bounds = this.model ? computeBuildingCymaticBounds(this.model) : null;
+        this._cymaticSand?.setState(this._cymaticState);
+        this._fields?.setCymaticState?.(this._cymaticState, bounds);
+        const faraday = {
+            enabled: Boolean(this._cymaticState?.enabled && this._cymaticState?.faradayWater),
+            m: this._cymaticState.m,
+            n: this._cymaticState.n,
+            polarMix: this._cymaticState.geometry === 'polar' ? 1 : 0,
+            drive: 0.65 + 0.35 * (this._fields?.playbackLevel?.() || 0),
+        };
+        this._hybrid?.caustics?.setCymaticState?.(faraday);
+        this._hybrid?.water?.setCymaticState?.(faraday);
+    }
+
+    setCymaticState(patch = {}) {
+        const prev = this._cymaticState;
+        const next = {
+            ...prev,
+            ...(patch && typeof patch === 'object' ? patch : {}),
+        };
+        next.enabled = Boolean(next.enabled);
+        if (next.geometry !== 'polar' && next.geometry !== 'rectangular') {
+            next.geometry = prev.geometry || 'rectangular';
+        }
+        next.m = Number.isFinite(Number(next.m)) ? clamp(Math.round(Number(next.m)), 0, 12) : prev.m;
+        next.n = Number.isFinite(Number(next.n)) ? clamp(Math.round(Number(next.n)), 1, 12) : prev.n;
+        next.parity = Number(next.parity) >= 0 ? 1 : -1;
+        next.hz = Number.isFinite(Number(next.hz)) ? clamp(Number(next.hz), 20, 4000) : prev.hz;
+        next.reliefDepth = Number.isFinite(Number(next.reliefDepth))
+            ? clamp(Number(next.reliefDepth), 0, 2.5)
+            : prev.reliefDepth;
+        next.syncAudio = Boolean(next.syncAudio);
+        next.sandEnabled = Boolean(next.sandEnabled);
+        next.reliefEnabled = Boolean(next.reliefEnabled);
+        next.alignmentEnabled = Boolean(next.alignmentEnabled);
+        next.faradayWater = Boolean(next.faradayWater);
+
+        const changed =
+            next.enabled !== prev.enabled ||
+            next.geometry !== prev.geometry ||
+            next.m !== prev.m ||
+            next.n !== prev.n ||
+            next.parity !== prev.parity ||
+            next.reliefEnabled !== prev.reliefEnabled ||
+            next.reliefDepth !== prev.reliefDepth ||
+            next.sandEnabled !== prev.sandEnabled ||
+            next.alignmentEnabled !== prev.alignmentEnabled ||
+            next.faradayWater !== prev.faradayWater;
+
+        this._cymaticState = next;
+        this._syncCymatics();
+        if (changed) {
+            this._disposeIdleRefine();
+        }
+        return {
+            state: { ...this._cymaticState },
+            alignment: this.getCymaticAlignment(),
+            stats: this.getCymaticsStats(),
+        };
+    }
+
+    getCymaticState() {
+        return { ...this._cymaticState };
+    }
+
+    getCymaticAlignment() {
+        return this._cymaticSand?.getAlignmentSummary?.() ?? null;
+    }
+
+    getCymaticsStats() {
+        return (
+            this._cymaticSand?.getStats?.() ?? {
+                grainCount: 0,
+                visible: false,
+                alignedCount: 0,
+                alignmentPct: 0,
+            }
+        );
     }
 
     _getOrBuildBvh(clayMode = false) {
@@ -804,6 +923,8 @@ export class WorldView {
             this._metrics.triangles = 0;
             this._metrics.drawCalls = 0;
             this._clearHybridLight();
+            this._cymaticSand?.setModel(null, []);
+            this._syncCymatics();
             return this;
         }
 
@@ -882,6 +1003,8 @@ export class WorldView {
         this._modelFrameCount = 0;
 
         this._rebuildHybridLight();
+        this._cymaticSand?.setModel(this.model, this._hybrid.basins);
+        this._syncCymatics();
         this._rebuildFoliage();
 
         // Position horizon ground slightly below lowest site datum
@@ -1211,9 +1334,13 @@ export class WorldView {
                 sunDirection: this._sunInfo.direction,
                 sunColor: LIGHTING_PRESETS[this.lightingMode].sunColor,
             });
+            this._syncCymatics();
             return;
         }
-        if (!shouldEnable || this._hybrid.causticsLoading) return;
+        if (!shouldEnable || this._hybrid.causticsLoading) {
+            this._syncCymatics();
+            return;
+        }
         this._hybrid.causticsLoading = true;
         import('./tsl-subset.mjs')
             .then((tsl) => {
@@ -1228,6 +1355,7 @@ export class WorldView {
                 });
                 this._hybrid.caustics = caustics;
                 this._bindCausticsToMaterials(caustics);
+                this._syncCymatics();
             })
             .catch(() => {
                 this._hybrid.causticsLoading = false;
@@ -1269,6 +1397,7 @@ export class WorldView {
         if (!basins.length) {
             this.waterGroup.visible = false;
             this._syncCaustics();
+            this._syncCymatics();
             return;
         }
         this._hybrid.water = createWaterSurface(basins, {
@@ -1283,6 +1412,7 @@ export class WorldView {
         this.waterGroup.add(this._hybrid.water.group);
         this.waterGroup.visible = true;
         this._syncCaustics();
+        this._syncCymatics();
     }
 
     _createGpuBake(atlasSize) {
@@ -1625,6 +1755,7 @@ export class WorldView {
             this._rebuildFoliage();
             this._updateSunAndShadowFrustum();
         }
+        this._cymaticSand?.setQuality(quality);
         this._pipeline?.dispose();
         this._pipeline = null;
         return this.quality;
@@ -1656,6 +1787,7 @@ export class WorldView {
             this.walker.setReducedMotion(this.reducedMotion);
         }
         this._instancedFoliage?.setReducedMotion?.(this.reducedMotion);
+        this._cymaticSand?.setReducedMotion(this.reducedMotion);
         this._pipeline?.dispose();
         this._pipeline = null;
         return this.reducedMotion;
@@ -2276,6 +2408,9 @@ export class WorldView {
     tick(dtSec, extraInput = {}) {
         if (this._disposed) return null;
         this._tickClapRipples(dtSec);
+        if (this._cymaticState?.enabled && this._cymaticState?.sandEnabled) {
+            this._cymaticSand?.update(dtSec, Math.max(0.35, this._fields?.playbackLevel?.() || 0.5));
+        }
         if (this.walker) {
             const kb = this._readKeyboardInput();
             const res = this.walker.step(dtSec, {
@@ -2389,6 +2524,9 @@ export class WorldView {
             pathTracerReady: this.supportsPathTracedStill(),
             solarClockEnabled: Boolean(this._solarClock?.enabled),
             daylightMeanDfPct: this._daylightAudit?.meanDfPct ?? null,
+            cymaticsEnabled: Boolean(this._cymaticState?.enabled),
+            cymaticSandGrains: this._cymaticSand?.getStats?.().grainCount ?? 0,
+            cymaticAlignmentPct: this._cymaticSand?.getAlignmentSummary?.()?.alignmentPct ?? null,
         };
     }
 
@@ -2435,6 +2573,7 @@ export class WorldView {
         }
         this.materials.dispose();
         this._fields?.dispose?.();
+        this._cymaticSand?.dispose?.();
         this._releaseRenderer();
         this.scene.clear();
         this.model = null;

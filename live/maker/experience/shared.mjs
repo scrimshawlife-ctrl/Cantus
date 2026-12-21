@@ -16,6 +16,15 @@ import {
     formatDayOfYear,
     computeSolarPosition,
 } from '../daylight.mjs';
+import {
+    DEFAULT_CYMATIC_STATE,
+    CYMATIC_SITE_PRESETS,
+    resolveCymaticModeFromHz,
+} from '../cymatics-engine.mjs';
+import {
+    PRINTER_PRESETS,
+    PRINT_SCALE_OPTIONS,
+} from '../exchange/study-model.mjs';
 
 export {
     ACOUSTIC_TARGET_PRESETS,
@@ -25,7 +34,24 @@ export {
     formatSolarHour,
     formatDayOfYear,
     computeSolarPosition,
+    DEFAULT_CYMATIC_STATE,
+    CYMATIC_SITE_PRESETS,
+    resolveCymaticModeFromHz,
+    PRINTER_PRESETS,
+    PRINT_SCALE_OPTIONS,
 };
+
+export const DEFAULT_PRINT3D_STATE = Object.freeze({
+    printerId: 'bambu-p1s',
+    scale: /** @type {'auto' | number} */ ('auto'),
+    mode: /** @type {'sectional' | 'single-piece'} */ ('sectional'),
+    carveOpenings: true,
+    registrationPins: true,
+    embossCymaticRelief: false,
+    minWallMm: 1.2,
+    preflight: /** @type {any} */ (null),
+    lastExportNote: '',
+});
 
 export const SPATIAL_AUDIO_MODES = Object.freeze([
     { id: 'stereo', label: 'Stereo' },

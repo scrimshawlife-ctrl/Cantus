@@ -913,7 +913,7 @@
 .cx-drawer { top: 5.75rem; bottom: 5.75rem; border-radius: .35rem; background: var(--surface-raised); }
 .cx-drawer > * { flex-shrink: 0; min-width: 0; overflow-wrap: anywhere; }
 .cx-drawer input { max-width: 100%; min-width: 0; }
-.cx-drawer-head { position: sticky; top: -.95rem; padding-top: .65rem; background: var(--surface-raised); z-index: 1; }
+.cx-drawer-head { position: sticky; top: -.95rem; margin: -.95rem -1rem 0; padding: .95rem 1rem .65rem; background: var(--surface-raised, #121820); z-index: 3; }
 .cx-sections-panel { top: auto; max-height: calc(100dvh - 12rem); }
 .cx-minimap-dock { bottom: 5.6rem; max-width: 12.5rem; border-radius: 4px; }
 .cx-minimap-dock svg { height: auto; }
@@ -941,7 +941,7 @@
     .cx-select-wrap { flex:1; min-width:0; }
     .cx-hud-controls .cx-proposal-select { width:100%; max-width:100%; }
     .cx-hud-meta .cx-source-title { display:block; max-width:35%; }
-    .cx-drawer-triggers { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .cx-drawer-triggers { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
     .cx-drawer, .cx-sections-panel { inset: 6px; margin: 0 0 0 auto; width:min(30rem,calc(100% - 12px)); max-height: none; }
     .cx-minimap-dock { bottom: 8.6rem; }
     .cx-hud:has(~ .cx-drawer) { visibility:hidden; }
@@ -1129,4 +1129,123 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
+}
+
+/* =========================================================================
+ * CYMATICS LAB & 3D PRINT STUDIO DRAWERS
+ * ========================================================================= */
+
+.cx-cymatics-panel,
+.cx-print3d-panel {
+    gap: 0.6rem;
+    padding: 0.85rem 1.05rem 1.15rem;
+}
+
+.cx-cymatics-panel fieldset,
+.cx-print3d-panel fieldset {
+    padding-top: 0.5rem;
+    gap: 0.45rem;
+}
+
+.cx-print3d-panel select {
+    min-height: 2.25rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: 0.45rem;
+    background: var(--surface-elevated);
+    color: var(--cx-ink);
+    border: 1px solid var(--cx-border);
+    font: 500 0.82rem/1.2 var(--cx-sans);
+    max-width: 14.5rem;
+}
+
+.cx-mode-steppers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.cx-stepper-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.35rem;
+    border-radius: 0.5rem;
+    background: var(--cx-metrics-bg);
+    border: 1px solid var(--cx-border);
+}
+
+.cx-stepper-label {
+    font: 600 0.78rem/1 var(--cx-mono);
+    color: var(--cx-muted);
+    padding-inline: 0.2rem;
+}
+
+.cx-stepper-val {
+    min-width: 1.4rem;
+    text-align: center;
+    font: 600 0.84rem/1 var(--cx-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--cx-ink);
+}
+
+.cx-step-btn {
+    min-height: 1.9rem;
+    min-width: 1.9rem;
+    padding: 0.2rem 0.45rem;
+    font: 600 0.9rem/1 var(--cx-mono);
+}
+
+.cx-preflight-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 0.65rem;
+    background: var(--cx-metrics-bg);
+    border: 1px solid var(--cx-border);
+}
+
+.cx-preflight-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    font-size: 0.84rem;
+}
+
+.cx-fit-badge {
+    font: 600 0.74rem/1.1 var(--cx-sans);
+    padding: 0.25rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--cx-border);
+    background: var(--cx-badge-bg);
+    color: var(--cx-ink);
+}
+
+.cx-fit-badge[data-fits='true'] {
+    background: var(--cx-conf-bg);
+    border-color: var(--cx-teal-hi);
+    color: var(--cx-teal-hi);
+}
+
+.cx-fit-badge[data-fits='false'] {
+    background: var(--cx-delta-bg);
+    border-color: var(--cx-danger);
+    color: var(--cx-danger);
+}
+
+.cx-export-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+}
+
+.cx-print3d-status {
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.5rem;
+    background: var(--cx-delta-bg);
+    border: 1px solid var(--cx-delta-border);
+    color: var(--cx-accent);
 }

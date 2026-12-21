@@ -139,6 +139,13 @@ export function normalizeCausticsBasins(basins) {
  *   intensity?: number,
  *   timeSec?: number,
  *   sunColor?: any,
+ *   cymatic?: {
+ *     enabled?: boolean,
+ *     m?: number,
+ *     n?: number,
+ *     polarMix?: number,
+ *     drive?: number,
+ *   },
  * }} [options]
  * @returns {[number, number, number]}
  */
@@ -188,7 +195,36 @@ export function computeShorelineCausticsFactor(worldPos, normal, basins, sunDir,
     const v2 = pz * 1.68 + Math.sin(px * 1.24 + t * 0.92) * 0.28 - 0.9;
     const cellA = Math.abs(Math.sin(u1 * 2.1 + v1 * 1.4) * Math.cos(v1 * 2.0 - u1 * 1.3));
     const cellB = Math.abs(Math.sin(u2 * 1.9 - v2 * 1.7) * Math.cos(v2 * 2.3 + u2 * 1.1));
-    const ridge = Math.pow(clamp(1 - Math.min(cellA, cellB), 0, 1), 3.0);
+    let ridge = Math.pow(clamp(1 - Math.min(cellA, cellB), 0, 1), 3.0);
+
+    // Optional Faraday standing-wave cymatic caustic lattice (off by default)
+    if (options.cymatic?.enabled) {
+        const b0 = activeBasins[0];
+        const cx = (b0.minX + b0.maxX) * 0.5;
+        const cz = (b0.minZ + b0.maxZ) * 0.5;
+        const halfW = Math.max(1.0, (b0.maxX - b0.minX) * 0.5);
+        const halfD = Math.max(1.0, (b0.maxZ - b0.minZ) * 0.5);
+        const ux = (px - cx) / halfW;
+        const uz = (pz - cz) / halfD;
+        const cm = clamp(finite(options.cymatic.m, 3), 0, 12);
+        const cn = clamp(finite(options.cymatic.n, 2), 1, 12);
+        const polarMix = clamp(finite(options.cymatic.polarMix, 0), 0, 1);
+        const drive = clamp(finite(options.cymatic.drive, 1), 0, 2);
+
+        const wRect = 0.5 * (
+            Math.cos(cm * ux * Math.PI) * Math.cos(cn * uz * Math.PI) +
+            Math.cos(cn * ux * Math.PI) * Math.cos(cm * uz * Math.PI)
+        );
+        const r = Math.max(1e-4, Math.hypot(ux, uz));
+        const theta = Math.atan2(uz, ux);
+        const kRad = (cn + 0.5 * cm) * Math.PI;
+        const wPolar = Math.cos(r * kRad) * Math.cos(cm * theta);
+        const faradayWave = wRect * (1 - polarMix) + wPolar * polarMix;
+        const shimmer = 0.65 + 0.35 * Math.sin(t * 3.5);
+        const faradayRidge = Math.pow(clamp(Math.abs(faradayWave), 0, 1), 1.6) * shimmer;
+        const cymBlend = clamp(drive * 0.72, 0, 0.92);
+        ridge = ridge * (1 - cymBlend) + faradayRidge * cymBlend;
+    }
 
     const k = bestProx * orientWeight * sunElev * intensity * (0.28 + 0.72 * ridge);
     // Slight cool cyan-aquatic refraction tint blended with sun color
@@ -216,6 +252,13 @@ export function computeShorelineCausticsFactor(worldPos, normal, basins, sunDir,
  *   sunDirection?: any,
  *   sunColor?: any,
  *   timeSec?: number,
+ *   cymatic?: {
+ *     enabled?: boolean,
+ *     m?: number,
+ *     n?: number,
+ *     polarMix?: number,
+ *     drive?: number,
+ *   },
  * }} [options]
  */
 export function buildShorelineCausticsNode(tsl, basins = [], options = {}) {
@@ -254,6 +297,16 @@ export function buildShorelineCausticsNode(tsl, basins = [], options = {}) {
     const uCausticsSunDir = uniform(new T.Vector3(sunDirArr[0], sunDirArr[1], sunDirArr[2]), 'vec3');
     const uCausticsSunColor = uniform(new T.Color(sunColorArr[0], sunColorArr[1], sunColorArr[2]), 'color');
     const uCausticsTimeOffset = uniform(finite(options.timeSec, 0), 'float');
+    const uCymaticEnabled = uniform(options.cymatic?.enabled ? 1 : 0, 'float');
+    const uCymaticParams = uniform(
+        new T.Vector4(
+            clamp(finite(options.cymatic?.m, 3), 0, 12),
+            clamp(finite(options.cymatic?.n, 2), 1, 12),
+            clamp(finite(options.cymatic?.polarMix, 0), 0, 1),
+            clamp(finite(options.cymatic?.drive, 1), 0, 2),
+        ),
+        'vec4',
+    );
 
     /** @type {Array<any>} */
     const uBasinBounds = [];
@@ -305,7 +358,54 @@ export function buildShorelineCausticsNode(tsl, basins = [], options = {}) {
     );
     const layerA = abs(sin(g1.x.mul(2.1).add(g1.y.mul(1.4))).mul(cos(g1.y.mul(2.0).sub(g1.x.mul(1.3)))));
     const layerB = abs(sin(g2.x.mul(1.9).sub(g2.y.mul(1.7))).mul(cos(g2.y.mul(2.3).add(g2.x.mul(1.1)))));
-    const causticPattern = pow(tslClamp(float(1).sub(min(layerA, layerB)), float(0), float(1)), float(3.0));
+    const baseCausticPattern = pow(tslClamp(float(1).sub(min(layerA, layerB)), float(0), float(1)), float(3.0));
+
+    // Optional Faraday standing-wave cymatic caustic modulation (pure subset-safe TSL)
+    const b0 = uBasinBounds[0];
+    const bCx = b0.x.add(b0.z).mul(0.5);
+    const bCz = b0.y.add(b0.w).mul(0.5);
+    const bHalfW = max(b0.z.sub(b0.x).mul(0.5), float(1.0));
+    const bHalfD = max(b0.w.sub(b0.y).mul(0.5), float(1.0));
+    const cymUx = wp.x.sub(bCx).div(bHalfW);
+    const cymUz = wp.z.sub(bCz).div(bHalfD);
+    const cymM = uCymaticParams.x;
+    const cymN = uCymaticParams.y;
+    const cymPolarMix = tslClamp(uCymaticParams.z, float(0), float(1));
+    const cymDrive = tslClamp(uCymaticParams.w, float(0), float(2));
+
+    const pxPi = cymUx.mul(Math.PI);
+    const pzPi = cymUz.mul(Math.PI);
+    const faradayRect = cos(cymM.mul(pxPi))
+        .mul(cos(cymN.mul(pzPi)))
+        .add(cos(cymN.mul(pxPi)).mul(cos(cymM.mul(pzPi))))
+        .mul(0.5);
+
+    const cymR = max(length(vec2(cymUx, cymUz)), float(1e-4));
+    const cymKRad = cymN.add(cymM.mul(0.5)).mul(Math.PI);
+    // cos(m * atan2(uz, ux)) === cos(m * acos(ux / r)) identically; use tsl.atan when available
+    let cymTheta;
+    if (typeof tsl.atan === 'function') {
+        cymTheta = tsl.atan(cymUz, cymUx);
+    } else {
+        const cxDir = tslClamp(cymUx.div(cymR), float(-1), float(1));
+        const ax = abs(cxDir);
+        const cxSign = cxDir.div(pow(cxDir.mul(cxDir).add(float(1e-6)), float(0.5)));
+        const acosAx = pow(max(float(0), float(1).sub(ax)), float(0.5)).mul(
+            float(1.5707288)
+                .sub(ax.mul(0.2121144))
+                .add(ax.mul(ax).mul(0.074261))
+                .sub(ax.mul(ax).mul(ax).mul(0.0187293)),
+        );
+        cymTheta = float(1.5707963).mul(float(1).sub(cxSign)).add(cxSign.mul(acosAx));
+    }
+    const faradayPolar = cos(cymR.mul(cymKRad)).mul(cos(cymM.mul(cymTheta)));
+    const faradayWave = faradayRect.mul(float(1).sub(cymPolarMix)).add(faradayPolar.mul(cymPolarMix));
+    const faradayShimmer = float(0.65).add(sin(animTime.mul(3.5)).mul(0.35));
+    const faradayRidge = pow(tslClamp(abs(faradayWave), float(0), float(1)), float(1.6)).mul(faradayShimmer);
+    const cymBlend = tslClamp(uCymaticEnabled.mul(cymDrive).mul(0.72), float(0), float(0.92));
+    const causticPattern = baseCausticPattern
+        .mul(float(1).sub(cymBlend))
+        .add(faradayRidge.mul(cymBlend));
 
     const sunElev = tslClamp(uCausticsSunDir.y, float(0), float(1));
     const causticTint = vec3(
@@ -328,6 +428,8 @@ export function buildShorelineCausticsNode(tsl, basins = [], options = {}) {
         uCausticsSunDir,
         uCausticsSunColor,
         uCausticsTimeOffset,
+        uCymaticEnabled,
+        uCymaticParams,
         uBasinBounds,
         uBasinY,
         uBasinActive,
@@ -386,8 +488,34 @@ export function buildShorelineCausticsNode(tsl, basins = [], options = {}) {
             const shouldEnable = state.enabled !== false && state.clayMode !== true && anyBasin;
             uCausticsEnabled.value = shouldEnable ? 1 : 0;
         },
+        /**
+         * Configure optional Faraday standing-wave cymatic caustic modulation.
+         * @param {{ enabled?: boolean, m?: number, n?: number, polarMix?: number, drive?: number }} [cymState]
+         */
+        setCymaticState(cymState = {}) {
+            if (!cymState || typeof cymState !== 'object') {
+                uCymaticEnabled.value = 0;
+                return;
+            }
+            if (cymState.enabled !== undefined) {
+                uCymaticEnabled.value = cymState.enabled ? 1 : 0;
+            }
+            if (Number.isFinite(cymState.m)) {
+                uCymaticParams.value.x = clamp(cymState.m, 0, 12);
+            }
+            if (Number.isFinite(cymState.n)) {
+                uCymaticParams.value.y = clamp(cymState.n, 1, 12);
+            }
+            if (Number.isFinite(cymState.polarMix)) {
+                uCymaticParams.value.z = clamp(cymState.polarMix, 0, 1);
+            }
+            if (Number.isFinite(cymState.drive)) {
+                uCymaticParams.value.w = clamp(cymState.drive, 0, 2);
+            }
+        },
         dispose() {
             uCausticsEnabled.value = 0;
+            uCymaticEnabled.value = 0;
         },
     };
 }
@@ -494,6 +622,7 @@ export function createWaterSurface(basins, options = {}) {
             dispose() {},
             setSun() {},
             setCausticsEnabled() {},
+            setCymaticState() {},
         };
     }
     const caustics = native && options.caustics !== false && options.tsl
@@ -558,6 +687,9 @@ export function createWaterSurface(basins, options = {}) {
         },
         setCausticsEnabled(enabled, clayMode = false) {
             caustics?.update({ enabled, clayMode, basins });
+        },
+        setCymaticState(cymState) {
+            caustics?.setCymaticState?.(cymState);
         },
         dispose() {
             caustics?.dispose();

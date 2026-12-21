@@ -17,6 +17,9 @@ import {
     CUSTOM_T30_BOUNDS,
     DEFAULT_SOLAR_CLOCK,
     SOLAR_CLOCK_BOUNDS,
+    DEFAULT_CYMATIC_STATE,
+    DEFAULT_PRINT3D_STATE,
+    PRINTER_PRESETS,
     PROPOSAL_CATALOG,
     MISSING_ITEM_LABELS,
     clamp,
@@ -103,6 +106,17 @@ export function createExperienceState(initial = {}) {
             clapMetrics: null,
             auditionBay: null,
         },
+        cymatics: {
+            ...DEFAULT_CYMATIC_STATE,
+            jumpToSite: true,
+            toneAudition: false,
+            alignment: null,
+            ...(initial.cymatics || {}),
+        },
+        print3d: {
+            ...DEFAULT_PRINT3D_STATE,
+            ...(initial.print3d || {}),
+        },
         ghostCompare: {
             mode: 'none',
             hasPrevious: Boolean(initial.hasPreviousRevision ?? false),
@@ -178,6 +192,8 @@ export function reduceExperienceState(state, action, context = {}) {
                 poseHistory: [],
                 pinnedCamera: null,
                 acoustics: { ...state.acoustics, poseA: null, poseB: null, poseSlot: 'A', clapMetrics: null, auditionBay: null, targetPreset: null, tuningResult: null },
+                cymatics: { ...(state.cymatics || DEFAULT_CYMATIC_STATE), alignment: null },
+                print3d: { ...(state.print3d || DEFAULT_PRINT3D_STATE), preflight: null },
                 view: { ...state.view, daylightAudit: null },
                 ghostCompare: { ...state.ghostCompare, mode: 'none' },
                 ruleComparison: { ruleKey: null, delta: null },
@@ -186,6 +202,7 @@ export function reduceExperienceState(state, action, context = {}) {
         case 'SYNC_PROJECT': {
             const nextModel = action.model ?? model;
             const rev = action.revisionId || nextModel?.revisionId || state.revisionId;
+            const revChanged = rev !== state.revisionId;
             const nextPose = action.pose ?? state.pose;
             const room = findRoomAtPoint(nextModel, nextPose.x, nextPose.z) || nextModel?.rooms?.[0] || null;
             return {
@@ -202,6 +219,12 @@ export function reduceExperienceState(state, action, context = {}) {
                 pose: nextPose,
                 retainedProject: action.project ?? state.retainedProject,
                 canResume: Boolean(action.project ?? state.retainedProject),
+                cymatics: revChanged
+                    ? { ...(state.cymatics || DEFAULT_CYMATIC_STATE), alignment: null }
+                    : state.cymatics,
+                print3d: revChanged
+                    ? { ...(state.print3d || DEFAULT_PRINT3D_STATE), preflight: null }
+                    : state.print3d,
                 ghostCompare: {
                     ...state.ghostCompare,
                     hasPrevious: action.hasPreviousRevision !== undefined
@@ -428,6 +451,62 @@ export function reduceExperienceState(state, action, context = {}) {
             if (action.capturePose === 'A') nextAc.poseA = { ...state.pose, roomName: state.currentRoomName };
             if (action.capturePose === 'B') nextAc.poseB = { ...state.pose, roomName: state.currentRoomName };
             return { ...state, acoustics: nextAc };
+        }
+        case 'SET_CYMATICS': {
+            const patch = action.patch || {};
+            const base = state.cymatics || { ...DEFAULT_CYMATIC_STATE, jumpToSite: true, toneAudition: false, alignment: null };
+            const nextCym = { ...base, ...patch };
+            const rawHz = Number(nextCym.hz);
+            nextCym.hz = clamp(Number.isFinite(rawHz) ? rawHz : DEFAULT_CYMATIC_STATE.hz, 60, 880);
+            const rawM = Number(nextCym.m);
+            nextCym.m = Math.round(clamp(Number.isFinite(rawM) ? rawM : DEFAULT_CYMATIC_STATE.m, 0, 8));
+            const rawN = Number(nextCym.n);
+            nextCym.n = Math.round(clamp(Number.isFinite(rawN) ? rawN : DEFAULT_CYMATIC_STATE.n, 1, 8));
+            const rawRelief = Number(nextCym.reliefDepth);
+            nextCym.reliefDepth = clamp(Number.isFinite(rawRelief) ? rawRelief : DEFAULT_CYMATIC_STATE.reliefDepth, 0.2, 2.2);
+            nextCym.parity = (Number.isFinite(Number(nextCym.parity)) ? Number(nextCym.parity) : -1) >= 0 ? 1 : -1;
+            nextCym.geometry = nextCym.geometry === 'polar' ? 'polar' : 'rectangular';
+            nextCym.enabled = Boolean(nextCym.enabled);
+            nextCym.syncAudio = Boolean(nextCym.syncAudio);
+            nextCym.sandEnabled = Boolean(nextCym.sandEnabled);
+            nextCym.reliefEnabled = Boolean(nextCym.reliefEnabled);
+            nextCym.alignmentEnabled = Boolean(nextCym.alignmentEnabled);
+            nextCym.faradayWater = Boolean(nextCym.faradayWater);
+            nextCym.jumpToSite = Boolean(nextCym.jumpToSite);
+            nextCym.toneAudition = Boolean(nextCym.toneAudition);
+            return { ...state, cymatics: nextCym };
+        }
+        case 'SET_PRINT3D': {
+            const patch = action.patch || {};
+            const base = state.print3d || { ...DEFAULT_PRINT3D_STATE };
+            const nextP3 = { ...base, ...patch };
+            const matchedPrinter = PRINTER_PRESETS.find((p) => p.id === nextP3.printerId);
+            if (matchedPrinter) {
+                nextP3.printerId = matchedPrinter.id;
+                if (patch.printerId !== undefined && patch.printerId !== base.printerId && patch.minWallMm === undefined) {
+                    nextP3.minWallMm = matchedPrinter.minWallMm;
+                }
+            } else {
+                nextP3.printerId = base.printerId || DEFAULT_PRINT3D_STATE.printerId;
+            }
+            if (patch.minWallMm !== undefined) {
+                const rawWall = Number(patch.minWallMm);
+                nextP3.minWallMm = Number.isFinite(rawWall) && rawWall > 0 ? clamp(rawWall, 0.4, 5.0) : base.minWallMm;
+            }
+            nextP3.mode = nextP3.mode === 'single-piece' ? 'single-piece' : 'sectional';
+            if (patch.scale !== undefined) {
+                if (patch.scale === 'auto') {
+                    nextP3.scale = 'auto';
+                } else {
+                    const numScale = Number(patch.scale);
+                    nextP3.scale = Number.isFinite(numScale) && numScale > 0 ? numScale : base.scale;
+                }
+            }
+            nextP3.carveOpenings = Boolean(nextP3.carveOpenings);
+            nextP3.registrationPins = Boolean(nextP3.registrationPins);
+            nextP3.embossCymaticRelief = Boolean(nextP3.embossCymaticRelief);
+            nextP3.lastExportNote = String(nextP3.lastExportNote ?? '');
+            return { ...state, print3d: nextP3 };
         }
         case 'REPORT_SAFE_ERROR':
             // Never discard retainedProject or current pose/model on cancel or corrupt input!

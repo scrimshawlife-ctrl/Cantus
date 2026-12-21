@@ -3,7 +3,25 @@
 // Clarity ('clarity', C80) overlays are driven by the steady-state Acoustic
 // Radiance Transfer (ART) patch solver baked onto per-element uv1 charts.
 import * as T from 'three';
-import { uniform, vec3, uv, texture, positionView, materialNormal, faceDirection } from 'three/tsl';
+import {
+    uniform,
+    vec2,
+    vec3,
+    float,
+    uv,
+    texture,
+    positionView,
+    positionWorld,
+    materialNormal,
+    faceDirection,
+    cos,
+    sqrt,
+    atan,
+    length,
+    max,
+    mix,
+    smoothstep,
+} from 'three/tsl';
 import { bakeArtFieldData } from './art-solver.mjs';
 import { bakeDaylightFieldData } from './daylight-audit.mjs';
 
@@ -27,6 +45,18 @@ export function createSurfaceFields() {
     const level = uniform(0);
     const phase = uniform(0);
     const order = uniform(2);
+
+    // World-space architectural Cymatics / Chladni standing-wave uniforms
+    const cymModeM = uniform(3);
+    const cymModeN = uniform(2);
+    const cymParity = uniform(-1);
+    const cymPolarMix = uniform(0);
+    const cymReliefDepth = uniform(1);
+    const cymBoundsMin = uniform(new T.Vector2(-12, -12));
+    const cymBoundsSize = uniform(new T.Vector2(24, 24));
+    const cymActive = uniform(0);
+    let cymSyncAudio = false;
+    let manualCymaticModes = false;
 
     // ART steady-state radiance atlas on uv1: R = normalized SPL, G = normalized C80 clarity
     let artTexture = makeArtTexture(new Uint8Array([0, 128, 0, 255]), 1);
@@ -67,15 +97,33 @@ export function createSurfaceFields() {
 
     const fieldEmission = splEmission.add(clarityEmission).add(daylightEmission);
 
-    // Antisymmetric square-plate mode in local stone coordinates. Vary
-    // integer mode by pitch, displacement by the playback envelope and phase.
-    const p = uv().mul(Math.PI / 1.8);
-    const a = p.mul(order).cos();
-    const b = p.mul(order.add(1)).cos();
-    const displacement = a.x.mul(b.y).sub(a.y.mul(b.x));
-    const ridge = displacement.abs().smoothstep(0.02, 0.18).oneMinus().mul(relief);
+    // World-space architectural standing-wave field (rectangular Chladni & polar
+    // Bessel-like radial dome/rose mode) spanning floors, piers, walls, and vaults.
+    const u01 = positionWorld.x.sub(cymBoundsMin.x).div(max(cymBoundsSize.x, float(1.0)));
+    const v01 = positionWorld.z.sub(cymBoundsMin.y).div(max(cymBoundsSize.y, float(1.0)));
+    const mPi = cymModeM.mul(Math.PI);
+    const nPi = cymModeN.mul(Math.PI);
+    const wRect = cos(mPi.mul(u01))
+        .mul(cos(nPi.mul(v01)))
+        .add(cymParity.mul(cos(nPi.mul(u01)).mul(cos(mPi.mul(v01)))))
+        .mul(0.5);
+
+    const uPolar = u01.mul(2.0).sub(1.0);
+    const vPolar = v01.mul(2.0).sub(1.0);
+    const rPolar = length(vec2(uPolar, vPolar));
+    const thetaPolar = atan(vPolar, uPolar);
+    const kRad = cymModeN.add(cymModeM.mul(0.5)).mul(Math.PI);
+    const kr = rPolar.mul(kRad);
+    const radial = cos(kr.sub(cymModeM.mul(0.7853981633974483))).div(sqrt(max(kr, float(0.35))));
+    const polarEnvelope = smoothstep(float(0.95), float(1.15), rPolar).oneMinus();
+    const wPolar = radial.mul(cos(cymModeM.mul(thetaPolar))).mul(polarEnvelope);
+
+    const displacement = mix(wRect, wPolar, cymPolarMix);
+    const reliefGate = max(relief, cymActive);
+    const effRelief = reliefGate.mul(cymReliefDepth);
+    const ridge = displacement.abs().smoothstep(0.025, 0.16).oneMinus().mul(effRelief.clamp(0, 2.5));
     const height = ridge.mul(level.mul(0.012).add(0.006))
-        .add(displacement.mul(relief).mul(phase).mul(level).mul(0.007));
+        .add(displacement.mul(effRelief).mul(phase).mul(level).mul(0.007));
     const dx = positionView.dFdx(), dy = positionView.dFdy();
     const dhx = height.dFdx(), dhy = height.dFdy();
 
@@ -83,13 +131,13 @@ export function createSurfaceFields() {
         bind(material, key) {
             if (['foliage', 'court_earth', 'glazing_clear', 'water_basin'].includes(key)) return;
             const stone = key.startsWith('limestone') || key === 'plain_plaster';
-            material.emissiveNode = stone ? fieldEmission.add(vec3(0.6, 0.39, 0.16).mul(ridge)) : fieldEmission;
+            material.emissiveNode = stone ? fieldEmission.add(vec3(0.72, 0.48, 0.18).mul(ridge)) : fieldEmission;
             if (stone) {
                 const baseNormal = material.userData?.baseNormalNode || materialNormal;
                 const r1 = dy.cross(baseNormal), r2 = baseNormal.cross(dx);
                 const det = dx.dot(r1).mul(faceDirection);
                 const grad = r1.mul(dhx).add(r2.mul(dhy));
-                const chladniDelta = grad.mul(det.sign()).div(det.abs().max(1e-8)).mul(relief);
+                const chladniDelta = grad.mul(det.sign()).div(det.abs().max(1e-8)).mul(reliefGate.clamp(0, 1));
                 material.normalNode = baseNormal.sub(chladniDelta).normalize();
             }
         },
@@ -163,10 +211,72 @@ export function createSurfaceFields() {
             relief.value = Number(mode === 'chladni');
             daylight.value = Number(mode === 'daylight');
         },
+        /**
+         * Configure the world-space Cymatics stone relief standing wave.
+         * @param {Record<string, any> | null} state
+         * @param {{ minX?: number, maxX?: number, minZ?: number, maxZ?: number, spanX?: number, spanZ?: number } | null} [bounds=null]
+         */
+        setCymaticState(state, bounds = null) {
+            if (!state) {
+                cymActive.value = 0;
+                cymSyncAudio = false;
+                manualCymaticModes = false;
+                return;
+            }
+            const active = Boolean(state.enabled && state.reliefEnabled !== false);
+            cymActive.value = active ? 1 : 0;
+            if (state.geometry !== undefined) {
+                cymPolarMix.value = state.geometry === 'polar' ? 1 : 0;
+            }
+            if (Number.isFinite(state.m)) {
+                cymModeM.value = Math.max(0, Math.min(12, Math.round(state.m)));
+                manualCymaticModes = true;
+            }
+            if (Number.isFinite(state.n)) {
+                cymModeN.value = Math.max(1, Math.min(12, Math.round(state.n)));
+                manualCymaticModes = true;
+            }
+            if (Number.isFinite(state.parity)) {
+                cymParity.value = state.parity >= 0 ? 1 : -1;
+            }
+            if (Number.isFinite(state.reliefDepth)) {
+                cymReliefDepth.value = Math.max(0, Math.min(2.5, state.reliefDepth));
+            }
+            if (typeof state.syncAudio === 'boolean') {
+                cymSyncAudio = state.syncAudio;
+            }
+            if (bounds && Number.isFinite(bounds.minX) && Number.isFinite(bounds.minZ)) {
+                const sizeX = Math.max(
+                    1,
+                    Number.isFinite(bounds.spanX)
+                        ? bounds.spanX
+                        : Number.isFinite(bounds.maxX)
+                            ? bounds.maxX - bounds.minX
+                            : 24,
+                );
+                const sizeZ = Math.max(
+                    1,
+                    Number.isFinite(bounds.spanZ)
+                        ? bounds.spanZ
+                        : Number.isFinite(bounds.maxZ)
+                            ? bounds.maxZ - bounds.minZ
+                            : 24,
+                );
+                cymBoundsMin.value.set(bounds.minX, bounds.minZ);
+                cymBoundsSize.value.set(sizeX, sizeZ);
+            }
+        },
         playback(seconds, rms, hz) {
             level.value = Number.isFinite(rms) ? Math.min(1, Math.max(0, rms * 4)) : 0;
             order.value = Number.isFinite(hz) ? Math.max(1, Math.min(9, Math.round(Math.sqrt(hz > 0 ? hz / 55 : 4)))) : 2;
             phase.value = Number.isFinite(seconds) ? Math.sin((seconds % 1) * Math.PI * 4) : 0;
+            const canSyncModes =
+                (cymActive.value > 0 && cymSyncAudio) ||
+                (cymActive.value === 0 && !manualCymaticModes && relief.value > 0);
+            if (canSyncModes && Number.isFinite(hz) && hz > 0) {
+                cymModeM.value = order.value;
+                cymModeN.value = Math.min(12, order.value + 1);
+            }
         },
         playbackLevel() {
             return level.value;
