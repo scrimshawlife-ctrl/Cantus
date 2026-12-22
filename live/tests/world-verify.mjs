@@ -116,8 +116,14 @@ async function waitForWorldRendered(page, label = 'world') {
         const c = document.querySelector('#world-canvas');
         const ctx = c?.getContext('2d');
         if (!c || !ctx || !c.width || !c.height) return false;
-        const row = ctx.getImageData(0, c.height >> 1, c.width, 1);
-        return new Set(new Uint32Array(row.data.buffer)).size > 4;
+        const h = c.height;
+        const rows = [Math.floor(h * 0.25), Math.floor(h * 0.5), Math.floor(h * 0.75)];
+        const colors = new Set();
+        for (const y of rows) {
+            const u32 = new Uint32Array(ctx.getImageData(0, y, c.width, 1).data.buffer);
+            for (let i = 0; i < u32.length; i += 4) colors.add(u32[i]);
+        }
+        return colors.size > 4;
     }, undefined, { timeout: 60000 }).catch((err) => {
         throw Error(`Timed out waiting for rendered pixels (${label}): ${err.message}`);
     });
