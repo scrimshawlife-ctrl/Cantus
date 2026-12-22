@@ -462,6 +462,7 @@ export class ExperienceShell {
                 type: 'SET_AUTOSAVE',
                 patch: { available: false, enabled: false, reason: res.error, notice: res.error || 'Could not save locally.' },
             });
+            this.render();
             return false;
         }
         this._savedAutosave = snap;

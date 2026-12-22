@@ -1088,37 +1088,32 @@
     .cx-drawer, .cx-sections-panel { inset: 6px; margin: 0 0 0 auto; width: min(30rem, calc(100% - 12px)); max-height: none; }
     .cx-minimap-dock { bottom: 10.5rem; }
     .cx-hud:has(~ .cx-drawer) { visibility: hidden; }
-    .cx-banner { top: 6.75rem; }
+    .cx-banner { top: 8.6rem; }
 }
 @media (max-width: 560px) {
     .cx-hud-meta .cx-source-title, .cx-hud-meta .cx-sep { display: none; }
-    .cx-hud-top, .cx-hud-bottom { left: 6px; right: 6px; padding: 5px; gap: 4px; }
+    .cx-hud-top, .cx-hud-bottom { left: 6px; right: 6px; padding: 4px; gap: 3px; }
     .cx-hud-top { top: max(6px, env(safe-area-inset-top)); }
     .cx-hud-bottom { bottom: max(6px, env(safe-area-inset-bottom)); }
     .cx-hud button, .cx-hud summary, .cx-hud select { padding-inline: 0.4rem; font-size: 11.5px; min-height: 44px; height: auto; }
     .cx-hud .cx-room-name { font-size: 0.85rem; }
-    .cx-hud-controls { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+    .cx-hud-controls { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
     .cx-select-wrap { flex: 1 1 0; min-width: 0; }
     .cx-hud-controls > [data-cx="toggle-quiet"] { flex: 0 0 auto; }
-    .cx-mode-group { width: 100%; display: grid; grid-template-columns: auto auto auto; gap: 4px; order: 3; }
+    .cx-mode-group { width: 100%; display: grid; grid-template-columns: auto auto auto; gap: 3px; order: 3; }
     .cx-mode-btn { width: 100%; padding-inline: 0.35rem; font-size: 11.5px; }
     .cx-transport-row { flex-wrap: wrap; }
-    .cx-score { gap: 4px; }
+    .cx-score { gap: 3px; }
     .cx-score > .cx-group-label { display: none; }
     .cx-score [data-cx-stop] { flex: 1 1 5rem; min-width: 0; }
     .cx-seek-row { flex: 1 1 100%; min-width: 0; gap: 6px; }
     .cx-score [data-cx-seek] { min-width: 64px; min-height: 36px; }
     .cx-score .cx-time-readout { font-size: 0.72rem; }
-    .cx-score-extras { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-    .cx-groups-row { gap: 4px 6px; padding-top: 4px; }
-    .cx-group { gap: 4px; }
+    .cx-score-extras { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+    .cx-groups-row { gap: 3px 6px; padding-top: 3px; }
+    .cx-group { gap: 3px; }
     .cx-group-label { font-size: 0.62rem; padding-right: 1px; }
-    .cx-move-menu:not([open]) > .cx-nav-actions,
-.cx-export-menu:not([open]) > .cx-nav-actions,
-.cx-autosave-menu:not([open]) > .cx-nav-actions {
-    display: none;
-}
-.cx-move-menu[open] > .cx-nav-actions,
+    .cx-move-menu[open] > .cx-nav-actions,
     .cx-export-menu[open] > .cx-nav-actions,
     .cx-autosave-menu[open] > .cx-nav-actions {
         position: fixed;
@@ -1134,7 +1129,32 @@
     .cx-drawer, .cx-acoustics-panel, .cx-cymatics-panel, .cx-print3d-panel { padding: 0.75rem; }
     .cx-drawer > .cx-drawer-head { top: -0.75rem; margin: -0.75rem -0.75rem 0; padding: 0.75rem 0.75rem 0.6rem; }
     .cx-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cx-banner { top: 8.75rem; width: calc(100% - 12px); padding: 0.65rem 0.75rem; }
+    .cx-banner { top: calc(10.6rem + env(safe-area-inset-top)); width: calc(100% - 12px); padding: 0.65rem 0.75rem; }
+}
+@media (pointer: coarse) and (max-width: 560px) {
+    /* Place touch D-pad cleanly in the open hall band between top bar and grouped bottom bar. */
+    body:has(#world-experience:not([hidden])) #walk-pad {
+        top: calc(10.6rem + env(safe-area-inset-top));
+        bottom: auto;
+        transform: none;
+    }
+    /* When an autosave/status banner sits directly beneath the top bar, dock the pad below the banner. */
+    body:has(#world-experience:not([hidden]) .cx-banner:not([hidden])) #walk-pad {
+        top: calc(17.5rem + env(safe-area-inset-top));
+        bottom: auto;
+    }
+}
+@media (pointer: coarse) and (max-width: 360px) {
+    body:has(#world-experience:not([hidden])) #walk-pad {
+        top: calc(10.35rem + env(safe-area-inset-top));
+        bottom: auto;
+        transform: none;
+    }
+    /* On 320x700 keep touch D-pad clear of banner & bottom bar (top bar ~158px, banner ~100px). */
+    body:has(#world-experience:not([hidden]) .cx-banner:not([hidden])) #walk-pad {
+        top: auto;
+        bottom: calc(22.25rem + max(6px, env(safe-area-inset-bottom)));
+    }
 }
 @media (max-height: 540px) {
     .cx-minimap-dock { display: none; }

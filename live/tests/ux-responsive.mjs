@@ -164,11 +164,42 @@ async function checkLayoutAndAxe(page, label) {
             .filter((el) => el.scrollWidth > el.clientWidth + 1 || (el.textContent.trim() === 'Inspect' && el.getBoundingClientRect().width < 58))
             .map((el) => ({ text: el.textContent.trim(), w: Math.round(el.getBoundingClientRect().width) }));
 
+        // 7. Cross-element overlap: #walk-pad and .cx-banner must not collide with HUD bars
+        const crossOverlaps = [];
+        const intersect = (ra, rb) => {
+            const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+            const iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+            return ix > 1 && iy > 1 ? { ix: Math.round(ix * 10) / 10, iy: Math.round(iy * 10) / 10 } : null;
+        };
+        const topBar = document.querySelector('.cx-hud-top');
+        const bottomBar = document.querySelector('.cx-hud-bottom');
+        const walkPad = document.querySelector('#walk-pad');
+        if (walkPad && isActuallyVisible(walkPad)) {
+            const pr = walkPad.getBoundingClientRect();
+            for (const [name, bar] of [['cx-hud-top', topBar], ['cx-hud-bottom', bottomBar]]) {
+                if (bar && isActuallyVisible(bar)) {
+                    const hit = intersect(pr, bar.getBoundingClientRect());
+                    if (hit) crossOverlaps.push({ a: '#walk-pad', b: name, ...hit, padRect: [Math.round(pr.top), Math.round(pr.bottom)], barRect: [Math.round(bar.getBoundingClientRect().top), Math.round(bar.getBoundingClientRect().bottom)] });
+                }
+            }
+        }
+        for (const banner of document.querySelectorAll('.cx-banner')) {
+            if (!isActuallyVisible(banner)) continue;
+            const bnr = banner.getBoundingClientRect();
+            for (const [name, bar] of [['cx-hud-top', topBar], ['cx-hud-bottom', bottomBar]]) {
+                if (bar && isActuallyVisible(bar)) {
+                    const hit = intersect(bnr, bar.getBoundingClientRect());
+                    if (hit) crossOverlaps.push({ a: banner.className, b: name, ...hit, bannerRect: [Math.round(bnr.top), Math.round(bnr.bottom)], barRect: [Math.round(bar.getBoundingClientRect().top), Math.round(bar.getBoundingClientRect().bottom)] });
+                }
+            }
+        }
+
         return {
             tag,
             overflow,
             clipped,
             overlaps,
+            crossOverlaps,
             seekWidth,
             stopWidth,
             inspectCount,
@@ -198,6 +229,7 @@ try {
             if (closed.overflow.length) fail(`overflow@${w}`, JSON.stringify(closed.overflow));
             if (closed.clipped.length) fail(`clipped@${w}`, JSON.stringify(closed.clipped));
             if (closed.overlaps.length) fail(`overlaps@${w}`, JSON.stringify(closed.overlaps));
+            if (closed.crossOverlaps.length) fail(`cross-overlaps@${w}`, JSON.stringify(closed.crossOverlaps));
             if (closed.axeViolations.length) fail(`axe@${w}`, JSON.stringify(closed.axeViolations));
             if (closed.inspectCount > 1) fail(`duplicate-inspect@${w}`, `Found ${closed.inspectCount} visible "Inspect" controls`);
             if (closed.wrappedModeBtns.length) fail(`mode-wrap@${w}`, JSON.stringify(closed.wrappedModeBtns));
@@ -383,10 +415,12 @@ try {
 
     // =========================================================================
     // 5. Unavailable localStorage (throws SecurityError) handled cleanly
+    //    at 320, 390, 768, 1024 px with zero banner/HUD/walk-pad overlaps
     // =========================================================================
-    {
+    for (const [w, h] of [[320, 700], [390, 844], [768, 1024], [1024, 768]]) {
         const { context, page, errors, network } = await createPage({
-            viewport: { width: 1024, height: 768 },
+            viewport: { width: w, height: h },
+            hasTouch: w < 900,
             blockLocalStorage: true,
         });
         try {
@@ -396,17 +430,55 @@ try {
             const notice = page.locator('[data-cx-autosave-unavailable]:visible');
             await notice.waitFor({ state: 'visible', timeout: 5000 });
             const text = (await notice.textContent())?.trim() || '';
-            if (!/unavailable/i.test(text)) fail('localstorage-notice', `Unexpected notice text: "${text}"`);
+            if (!/unavailable/i.test(text)) fail(`localstorage-notice@${w}`, `Unexpected notice text: "${text}"`);
 
-            // Check axe-core on unavailable-storage state too
-            const audit = await checkLayoutAndAxe(page, 'storage-unavailable@1024x768');
-            if (audit.axeViolations.length) fail('storage-unavailable-axe', JSON.stringify(audit.axeViolations));
-            if (audit.overlaps.length) fail('storage-unavailable-overlaps', JSON.stringify(audit.overlaps));
-            if (audit.clipped.length) fail('storage-unavailable-clipped', JSON.stringify(audit.clipped));
+            const audit = await checkLayoutAndAxe(page, `storage-unavailable@${w}x${h}`);
+            if (audit.axeViolations.length) fail(`storage-unavailable-axe@${w}`, JSON.stringify(audit.axeViolations));
+            if (audit.overlaps.length) fail(`storage-unavailable-overlaps@${w}`, JSON.stringify(audit.overlaps));
+            if (audit.crossOverlaps.length) fail(`storage-unavailable-cross-overlaps@${w}`, JSON.stringify(audit.crossOverlaps));
+            if (audit.clipped.length) fail(`storage-unavailable-clipped@${w}`, JSON.stringify(audit.clipped));
 
-            if (errors.length) fail('storage-unavailable-errors', JSON.stringify(errors));
-            if (network.length) fail('storage-unavailable-network', JSON.stringify(network));
-            pass('localstorage-unavailable', `Clean notice shown with 0 errors: "${text.slice(0, 80)}"`);
+            if (errors.length) fail(`storage-unavailable-errors@${w}`, JSON.stringify(errors));
+            if (network.length) fail(`storage-unavailable-network@${w}`, JSON.stringify(network));
+            pass(`localstorage-unavailable@${w}`, `clean banner clearance + 0 errors`);
+        } finally {
+            await context.close();
+        }
+    }
+
+    // =========================================================================
+    // 6. Mid-session QuotaExceededError surfaces clearly in UI (unchecks toggle,
+    //    shows unavailable notice banner, 0 console/page errors)
+    // =========================================================================
+    {
+        const { context, page, errors, network } = await createPage({ viewport: { width: 1024, height: 768 } });
+        try {
+            await page.addInitScript(() => {
+                const origSetItem = Storage.prototype.setItem;
+                Storage.prototype.setItem = function (key, value) {
+                    if (key === 'cantus.autosave.v1') {
+                        throw new DOMException('Quota exceeded.', 'QuotaExceededError');
+                    }
+                    return origSetItem.call(this, key, value);
+                };
+            });
+            await page.goto(qaUrl + '#example');
+            await page.evaluate(async () => { await __cantusQA.worldView.ready; });
+
+            await page.locator('[data-cx="autosave-menu"]').click();
+            await page.locator('[data-cx-autosave-toggle]').click();
+            await page.waitForTimeout(120);
+
+            const notice = page.locator('[data-cx-autosave-unavailable]:visible');
+            await notice.waitFor({ state: 'visible', timeout: 5000 });
+            await page.locator('[data-cx="autosave-menu"]').click();
+            const checkedAfterFail = await page.locator('[data-cx-autosave-toggle]').isChecked();
+            if (checkedAfterFail) fail('quota-exceeded-checkbox', 'Autosave checkbox stayed checked after QuotaExceededError');
+            const statusText = (await page.locator('[data-cx-autosave-status]').textContent())?.trim() || '';
+            if (!/unavailable|quota/i.test(statusText)) fail('quota-exceeded-status', `Expected unavailable/quota status, got "${statusText}"`);
+            if (errors.length) fail('quota-exceeded-errors', JSON.stringify(errors));
+            if (network.length) fail('quota-exceeded-network', JSON.stringify(network));
+            pass('localstorage-quota-exceeded', `checkbox unchecked, notice visible, status="${statusText.slice(0, 60)}"`);
         } finally {
             await context.close();
         }
