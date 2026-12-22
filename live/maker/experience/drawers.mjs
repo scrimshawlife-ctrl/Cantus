@@ -4,6 +4,7 @@
 import { strataPlate } from '../../strata.mjs';
 import { BOOLEAN_RULE_KEYS, SCALAR_RULE_KEYS, WATER_MODES } from '../schema.mjs';
 import { renderTimeRulerSVG } from './mini-plan.mjs';
+import { AUTOSAVE_UNAVAILABLE_NOTICE, formatAutosaveTime } from './autosave.mjs';
 import {
     EXPERIENCE_MODES,
     LIGHTING_MODES,
@@ -61,6 +62,36 @@ export function renderBannerHTML(banner) {
 </div>`;
 }
 
+export function renderAutosaveBannerHTML(autosave) {
+    if (!autosave) return '';
+    if (!autosave.available) {
+        return `<div class="cx-banner cx-banner-storage-unavailable" role="status" aria-live="polite" data-cx-autosave-unavailable>
+  <div class="cx-banner-copy">
+    <strong>Local autosave unavailable</strong>
+    <p>${escapeHtml(AUTOSAVE_UNAVAILABLE_NOTICE)}</p>
+  </div>
+</div>`;
+    }
+    if (autosave.hasSaved && !autosave.recoveryDismissed) {
+        const when = formatAutosaveTime(autosave.savedAt);
+        const proposalMeta = PROPOSAL_CATALOG.find((p) => p.id === autosave.savedProposalId);
+        const label = proposalMeta?.title || autosave.savedProposalId || 'saved study';
+        const titleText = autosave.savedTitle ? `${autosave.savedTitle} · ${label}` : label;
+        return `<div class="cx-banner cx-banner-autosave-recovery" role="status" aria-live="polite" data-cx-autosave-banner>
+  <div class="cx-banner-copy">
+    <strong>Saved session found</strong>
+    <p>Local autosave${when ? ` from ${escapeHtml(when)}` : ''} · ${escapeHtml(titleText)}.</p>
+  </div>
+  <div class="cx-banner-actions">
+    <button type="button" class="cx-btn-primary" data-cx="autosave:recover">Recover session</button>
+    <button type="button" class="cx-btn-ghost" data-cx="autosave:delete">Delete saved</button>
+    <button type="button" class="cx-btn-ghost" data-cx="autosave:dismiss">Dismiss</button>
+  </div>
+</div>`;
+    }
+    return '';
+}
+
 export function renderNewcomerEntryHTML(state) {
     const resumeBtn = state.canResume
         ? `<button type="button" class="cx-btn-secondary" data-cx="resume-project">Resume current building</button>`
@@ -69,7 +100,9 @@ export function renderNewcomerEntryHTML(state) {
         ? `<button type="button" class="cx-btn-secondary" data-cx="review-score">Review detected notes</button>`
         : '';
     return `<section class="cx-entry" aria-label="Start with Cantus" ${state.entryVisible ? '' : 'hidden'}>
-  ${renderBannerHTML(state.banner)}
+  ${state.entryVisible ? renderBannerHTML(state.banner) : ''}
+  ${state.entryVisible ? renderAutosaveBannerHTML(state.autosave) : ''}
+  <p class="cx-first-minute">Open music → Enter → Hear it → See why it looks this way</p>
   <div class="cx-entry-grid">
     <article class="cx-entry-card cx-entry-primary" data-priority="top">
       <span class="cx-kicker">01 · Your Source</span>
@@ -131,11 +164,28 @@ export function renderHudHTML(state, stops = []) {
         ? `Clap EDT ${Number.isFinite(clap.edtSec) ? clap.edtSec.toFixed(2) + ' s' : '—'} · T30 ${Number.isFinite(clap.t30Sec) ? clap.t30Sec.toFixed(2) + ' s' : '—'} · C80 ${Number.isFinite(clap.c80Db) ? clap.c80Db.toFixed(1) + ' dB' : '—'}`
         : '';
 
+    const as = state.autosave || { available: false, enabled: false, hasSaved: false, savedAt: null, notice: '' };
+    const asWhen = formatAutosaveTime(as.savedAt);
+    const asStatusText = !as.available
+        ? AUTOSAVE_UNAVAILABLE_NOTICE
+        : as.notice
+          ? as.notice
+          : as.enabled
+            ? as.hasSaved
+                ? `Autosave on · Saved locally${asWhen ? ` at ${asWhen}` : ''}.`
+                : 'Autosave on · Changes will be saved on this device.'
+            : as.hasSaved
+              ? `Autosave off · Previous save${asWhen ? ` (${asWhen})` : ''} stored locally.`
+              : 'Off — nothing is stored locally.';
+
+    const topBanner = state.quietView
+        ? ''
+        : `${renderBannerHTML(state.banner)}${state.entryVisible ? '' : renderAutosaveBannerHTML(state.autosave)}`;
+
     return `<div class="cx-hud" data-quiet-view="${state.quietView ? 'true' : 'false'}">
   <div class="cx-hud-top" role="region" aria-label="Architecture controls" ${state.quietView ? 'hidden' : ''}>
     <div class="cx-hud-meta">
       <button type="button" data-cx="explore-buildings" class="cx-btn-ghost cx-home">Library</button>
-      <button type="button" data-cx="create" class="cx-btn-ghost">Create</button>
       <span class="cx-source-title" data-cx-field="source-title">${escapeHtml(state.sourceTitle)}</span>
       <span class="cx-sep" aria-hidden="true">·</span>
       <span class="cx-room-name" data-cx-field="room-name" title="${escapeHtml(state.currentRoomName)}">${escapeHtml(state.currentRoomName)}</span>
@@ -146,39 +196,62 @@ export function renderHudHTML(state, stops = []) {
         <span class="cx-sr-only">Architectural proposal</span>
         <select class="cx-proposal-select" data-cx-select="proposal" aria-label="Architectural proposal">${proposalOptions}</select>
       </label>
-      <div class="cx-mode-group" role="group" aria-label="Visit mode">${modeButtons}</div>
+      <div class="cx-mode-group" role="group" aria-label="Walk mode">${modeButtons}</div>
       <button type="button" class="cx-btn-ghost" data-cx="toggle-quiet" aria-pressed="${state.quietView}" title="Quiet View (H)">Quiet</button>
     </div>
   </div>
-  ${state.quietView ? '' : renderBannerHTML(state.banner)}
+  ${topBanner}
   <nav class="cx-hud-bottom" aria-label="Spatial navigation and tools" ${state.quietView ? 'hidden' : ''}>
-    <div class="cx-score">
+    <div class="cx-score cx-group-listen-bar" role="group" aria-label="Listen transport">
+      <span class="cx-group-label" aria-hidden="true">Listen</span>
       <button type="button" class="cx-btn-primary" data-cx="audio-toggle" title="Play or pause the selected source">${state.playback.playing ? 'Pause' : state.playback.source === 'test-impulse' ? 'Test sound' : state.playback.source === 'silence' ? 'Silent' : 'Play'}</button>
       <select data-cx-stop aria-label="Jump to a bay or listening position">${stops.map((stop,i) => `<option value="${i}">${escapeHtml(stop.name)}</option>`).join('')}</select>
-      <input type="range" data-cx-seek="true" aria-label="Score position in seconds" min="0" step="0.01" max="${state.playback.durationSec}" value="${state.playback.timeSec}">
-      <span class="cx-time-readout">${formatTimeSec(state.playback.timeSec)} / ${formatTimeSec(state.playback.durationSec)}</span>
-      <button type="button" class="cx-btn-ghost" data-cx="here" title="Seek the score to your nearest position on the route">Sync here</button>
-      <button type="button" class="cx-btn-ghost" data-cx="clap-here" title="Clap Here (C) · Measure local EDT, T30 & C80">Clap Here</button>
+      <div class="cx-seek-row">
+        <input type="range" data-cx-seek="true" aria-label="Score position in seconds" min="0" step="0.01" max="${state.playback.durationSec}" value="${state.playback.timeSec}">
+        <span class="cx-time-readout">${formatTimeSec(state.playback.timeSec)} / ${formatTimeSec(state.playback.durationSec)}</span>
+      </div>
+      <div class="cx-score-extras">
+        <button type="button" class="cx-btn-ghost" data-cx="here" title="Seek the score to your nearest position on the route">Sync here</button>
+        <button type="button" class="cx-btn-ghost" data-cx="clap-here" title="Clap Here (C) · Measure local EDT, T30 & C80">Clap Here</button>
+      </div>
       <span class="cx-clap-readout" data-cx-clap-readout role="status" ${clap ? '' : 'hidden'}>${escapeHtml(clapSummary)}</span>
     </div>
-    <details class="cx-move-menu"><summary>Move</summary><div class="cx-nav-actions">
-      <button type="button" class="cx-btn-ghost" data-cx="return-entrance">Return to entrance</button>
-      <button type="button" class="cx-btn-ghost" data-cx="undo-move" ${state.poseHistory.length ? '' : 'disabled'}>Undo move</button>
-      <button type="button" class="cx-btn-ghost" data-cx="pin-camera" aria-pressed="${Boolean(state.pinnedCamera)}">Pin camera</button>
-    </div></details>
-    <div class="cx-drawer-triggers">
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:inspect" aria-expanded="${state.activeDrawer === 'inspect'}">Inspect</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Score</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Light</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Sound</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:cymatics" aria-expanded="${state.activeDrawer === 'cymatics'}">Cymatics</button>
-      <button type="button" class="cx-btn-ghost" data-cx="drawer:print3d" aria-expanded="${state.activeDrawer === 'print3d'}">3D Print</button>
-      <details class="cx-export-menu"><summary>Export</summary><div class="cx-nav-actions">
-        <label class="cx-check-row"><input type="checkbox" data-cx-export="includeIfc" ${state.exportOpts?.includeIfc ? 'checked' : ''} /><span>Include IFC 4.3 (.ifc)</span></label>
-        <label class="cx-check-row"><input type="checkbox" data-cx-export="includeStudyModel" ${state.exportOpts?.includeStudyModel ? 'checked' : ''} /><span>Include Study Model (1:100 / 1:200)</span></label>
-        <label class="cx-tech-row"><span>Scale</span><select data-cx-export="studyModelScale" ${state.exportOpts?.includeStudyModel ? '' : 'disabled'}><option value="100" ${state.exportOpts?.studyModelScale === 200 ? '' : 'selected'}>1:100</option><option value="200" ${state.exportOpts?.studyModelScale === 200 ? 'selected' : ''}>1:200</option></select></label>
-      </div></details>
-      <button type="button" class="cx-btn-ghost" data-cx="save-project">Save ZIP</button>
+    <div class="cx-drawer-triggers cx-groups-row">
+      <div class="cx-group" role="group" aria-label="Walk">
+        <span class="cx-group-label" aria-hidden="true">Walk</span>
+        <details class="cx-move-menu"><summary>Move</summary><div class="cx-nav-actions">
+          <button type="button" class="cx-btn-ghost" data-cx="return-entrance">Return to entrance</button>
+          <button type="button" class="cx-btn-ghost" data-cx="undo-move" ${state.poseHistory.length ? '' : 'disabled'}>Undo move</button>
+          <button type="button" class="cx-btn-ghost" data-cx="pin-camera" aria-pressed="${Boolean(state.pinnedCamera)}">Pin camera</button>
+        </div></details>
+      </div>
+      <div class="cx-group" role="group" aria-label="Listen">
+        <span class="cx-group-label" aria-hidden="true">Listen</span>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Score</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Sound</button>
+      </div>
+      <div class="cx-group" role="group" aria-label="Look">
+        <span class="cx-group-label" aria-hidden="true">Look</span>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:inspect" aria-expanded="${state.activeDrawer === 'inspect'}" title="See why this part looks the way it does">Why here</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Light</button>
+      </div>
+      <div class="cx-group" role="group" aria-label="Make">
+        <span class="cx-group-label" aria-hidden="true">Make</span>
+        <button type="button" class="cx-btn-ghost" data-cx="create">Create</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:cymatics" aria-expanded="${state.activeDrawer === 'cymatics'}">Cymatics</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:print3d" aria-expanded="${state.activeDrawer === 'print3d'}">3D Print</button>
+        <details class="cx-export-menu"><summary>Export</summary><div class="cx-nav-actions">
+          <label class="cx-check-row"><input type="checkbox" data-cx-export="includeIfc" ${state.exportOpts?.includeIfc ? 'checked' : ''} /><span>Include IFC 4.3 (.ifc)</span></label>
+          <label class="cx-check-row"><input type="checkbox" data-cx-export="includeStudyModel" ${state.exportOpts?.includeStudyModel ? 'checked' : ''} /><span>Include Study Model (1:100 / 1:200)</span></label>
+          <label class="cx-tech-row"><span>Scale</span><select data-cx-export="studyModelScale" ${state.exportOpts?.includeStudyModel ? '' : 'disabled'}><option value="100" ${state.exportOpts?.studyModelScale === 200 ? '' : 'selected'}>1:100</option><option value="200" ${state.exportOpts?.studyModelScale === 200 ? 'selected' : ''}>1:200</option></select></label>
+        </div></details>
+        <details class="cx-autosave-menu"><summary data-cx="autosave-menu">Autosave</summary><div class="cx-nav-actions cx-autosave-panel">
+          <label class="cx-check-row"><input type="checkbox" data-cx-autosave-toggle="true" ${as.enabled ? 'checked' : ''} ${as.available ? '' : 'disabled'} /><span>Local autosave (opt-in)</span></label>
+          <p class="cx-panel-note" data-cx-autosave-status>${escapeHtml(asStatusText)}</p>
+          <button type="button" class="cx-btn-ghost" data-cx="autosave:delete" ${as.available && (as.hasSaved || as.enabled) ? '' : 'disabled'}>Delete saved data</button>
+        </div></details>
+        <button type="button" class="cx-btn-ghost" data-cx="save-project">Save ZIP</button>
+      </div>
     </div>
   </nav>
   <button type="button" class="cx-quiet-restore" data-cx="restore-ui" ${state.quietView ? '' : 'hidden'}>Show controls (Esc)</button>
