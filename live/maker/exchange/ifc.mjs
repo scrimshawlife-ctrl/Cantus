@@ -482,7 +482,7 @@ export function buildModelIFC(model, tess = null, options = {}) {
             }
         }
         if (!ptList.length || !coordIdx.length) return null;
-        const pointList = sb.add('IFCCARTESIANPOINTLIST3D', [`(${ptList.join(',')})`]);
+        const pointList = sb.add('IFCCARTESIANPOINTLIST3D', [`(${ptList.join(',')})`, '$']);
         const tfs = sb.add('IFCTRIANGULATEDFACESET', [pointList, '$', '.F.', `(${coordIdx.join(',')})`, '$']);
         return sb.add('IFCSHAPEREPRESENTATION', [bodyCtx, stepStr('Body'), stepStr('Tessellation'), `(${tfs})`]);
     };
@@ -675,7 +675,7 @@ export function buildModelIFC(model, tess = null, options = {}) {
                 '$',
             ]);
         } else if (entityType === 'IFCGEOGRAPHICELEMENT') {
-            elRef = sb.add(entityType, [...commonArgs, el.kind === 'water-basin' ? '.BASIN.' : '.TERRAIN.']);
+            elRef = sb.add(entityType, [...commonArgs, el.kind === 'water-basin' ? '.USERDEFINED.' : '.TERRAIN.']);
         } else {
             elRef = sb.add(entityType, [...commonArgs, '.NOTDEFINED.']);
         }
