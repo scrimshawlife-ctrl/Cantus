@@ -15,6 +15,7 @@ import {
 // ============================================================================
 
 export function buildReturningCourt(ctx, recipe, plate) {
+    const isV2 = recipe.generatorVersion === 2;
     const coverage = ctx.analysis.strata?.coverage ?? 0;
     const strata = stratumOffsets(ctx.analysis.strata, ctx.w('register') * coverage);
     const plinthDepth = round(0.56 + strata.plinth, 3);
@@ -48,8 +49,9 @@ export function buildReturningCourt(ctx, recipe, plate) {
 
     // Architectural decisions from MusicalAnalysis + Recipe
     const isSilent = ctx.isSilent;
+    const v2RegDelta = isV2 ? round(mix(0, (ctx.meanRegister - 0.5) * 0.90, ctx.w('register')), 3) : 0;
     const baseParapetY = isSilent ? 2.6 : 4.2;
-    const baseSoffitY = isSilent ? 2.4 : 3.1;
+    const baseSoffitY = isSilent ? 2.4 : round(clamp(3.1 + v2RegDelta, 2.75, 3.65), 3);
     const northSplitActive = ctx.splitActive;
     const northBrightCeilingY = northSplitActive
         ? round(clamp(3.8 + 1.0 * Math.max(0.6, ctx.meanSpread), 3.8, 4.8), 2)
@@ -1803,6 +1805,97 @@ export function buildReturningCourt(ctx, recipe, plate) {
     mb.addPortal({ id: 'pt-wb-ret', cellA: 'cell-west-break', cellB: 'cell-return', areaM2: 15.8, transmission: 1.0 });
     mb.addPortal({ id: 'pt-ret-entry', openingId: opReturnCut, cellA: 'cell-return', cellB: 'cell-entry-south', areaM2: closedReturn ? 5.94 : 15.8, transmission: 1.0 });
     mb.addPortal({ id: 'pt-ret-ext', openingId: opSwExit, cellA: 'cell-return', cellB: 'cell-forecourt', areaM2: 4.24, transmission: 1.0 });
+
+    // v2 Music-Responsive Perimeter Rooms, Sky Wells & Register Provenance (v1 untouched)
+    if (isV2 && !ctx.useNeutral) {
+        const on = ctx.onsets || [];
+        let ioiSum = 0;
+        const iois = [];
+        for (let i = 1; i < on.length; i++) {
+            const d = Math.max(1e-4, on[i].t - on[i - 1].t);
+            iois.push(d);
+            ioiSum += d;
+        }
+        const meanIoi = iois.length ? ioiSum / iois.length : 0;
+        const sdIoi = iois.length ? Math.sqrt(iois.reduce((s, d) => s + (d - meanIoi) ** 2, 0) / iois.length) : 0;
+        const ioiCV = round(meanIoi > 1e-4 ? sdIoi / meanIoi : 0, 3);
+        const onsetRate = round(on.length / Math.max(0.1, ctx.duration), 2);
+
+        const addV2Room = ({ roomId, name, kind, x0, x1, z0, z1, h, parentCellId, parentFloorId, rule, feature, reason, openSky = false }) => {
+            const cx = 0.5 * (x0 + x1);
+            const cz = 0.5 * (z0 + z1);
+            const dx = Math.abs(x1 - x0);
+            const dz = Math.abs(z1 - z0);
+            const rm = mb.addRoom({ id: roomId, name, kind, polygonXZ: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], floorY: 0, ceilingY: openSky ? null : h });
+            const elSlab = mb.addBox({ id: `el-${roomId}-slab`, roomId: rm, kind: 'slab', material: openSky ? 'court_gravel' : 'limestone_honed', cx, y0: -0.04, cz, dx, dy: 0.04, dz, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
+            if (!openSky) {
+                mb.addBox({ id: `el-${roomId}-roof`, roomId: rm, kind: 'roof', material: 'timber_soffit', cx, y0: h, cz, dx, dy: 0.40, dz, structuralRole: 'primary-bearing', acousticRole: 'roof', collision: false });
+                mb.addBox({ id: `el-${roomId}-wall`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: Math.abs(x0) > Math.abs(x1) ? x0 + 0.225 : x1 - 0.225, y0: 0, cz, dx: 0.45, dy: h, dz, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+            } else {
+                mb.addOpening({ id: `op-${roomId}-sky`, hostElementId: elSlab, kind: 'sky-cut', center: [cx, h * 0.5, cz], width: dx, height: dz, sillY: 0, revealDepth: 0.45, normal: [0, 1, 0], glazed: false, connectsRooms: [rm, 'exterior'] });
+            }
+            const fl = mb.addFloor({ id: `fl-${roomId}`, roomId: rm, x0, x1, z0, z1, elevationFn: { kind: 'flat', y: 0 }, connects: [parentFloorId], clearHeight: openSky ? 8.0 : h, exterior: openSky });
+            const parentFl = mb.floors.find((f) => f.id === parentFloorId);
+            if (parentFl && !parentFl.connects.includes(fl)) parentFl.connects.push(fl);
+            mb.addCell({ id: `cell-${roomId}`, roomId: rm, name, volumeM3: round(dx * dz * h, 1), openSkyAreaM2: openSky ? round(dx * dz, 1) : 0, exterior: openSky, boundsXZ: [x0, x1, z0, z1], floorY: 0, ceilingY: openSky ? 10 : h });
+            mb.addPortal({ id: `pt-${roomId}`, cellA: parentCellId, cellB: `cell-${roomId}`, areaM2: round(Math.min(dx, dz) * Math.min(h, 3.0), 2), transmission: openSky ? 0.85 : 1.0 });
+            mb.addProvenance({
+                id: `prov-${roomId}`,
+                rule,
+                offSwitch: rule,
+                musicalFeature: feature,
+                elementIds: [elSlab],
+                parameter: 'perimeterRoom',
+                baselineValue: false,
+                computedValue: true,
+                delta: `${round(dx, 1)}x${round(dz, 1)}x${round(h, 1)}m`,
+                confidence: 0.85,
+                reason,
+            });
+            return rm;
+        };
+
+        if (ctx.w('phrasing') > 0 && (ioiCV >= 0.25 || ctx.meanSilence >= 0.25 || ctx.codaActive)) {
+            addV2Room({ roomId: 'rm-east-pocket', name: 'East Quiet Listening Pocket', kind: 'interior', x0: 17.55, x1: 19.75, z0: -1.5, z1: 3.0, h: 2.55, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'phrasing', feature: 'trace.onsets', reason: `Expressive phrasing, breathing silence, or sustained coda promotes the East quiet pocket into a dedicated listening room.` });
+        }
+        if (ctx.w('timbre') > 0 && (ctx.meanSilence >= 0.40 || ctx.silenceCuts.length >= 4)) {
+            addV2Room({ roomId: 'rm-east-skywell', name: 'North-East Silence Sky Well', kind: 'open-court', x0: 18.0, x1: 21.8, z0: -11.0, z1: -5.5, h: 4.2, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'timbre', feature: 'cues.silenceCuts', openSky: true, reason: `High silence ratio (${round(ctx.meanSilence, 2)}) or breath cuts (${ctx.silenceCuts.length}) carve an open-sky courtyard off the East gallery.` });
+        }
+        if (ctx.w('motifs') > 0 && (onsetRate >= 3.0 || ctx.sections.length >= 5)) {
+            addV2Room({ roomId: 'rm-south-annex', name: 'South Multi-Section Annex Gallery', kind: 'interior', x0: 2.0, x1: 14.0, z0: 15.0, z1: 18.4, h: round(baseSoffitY, 2), parentCellId: 'cell-entry-south', parentFloorId: flEntrySouth, rule: 'motifs', feature: 'sections[]', reason: `Multi-section form (${ctx.sections.length} sections) or active onset rate (${onsetRate}/s) adds an outer South annex clear of the entry ramp.` });
+        }
+        if (ctx.w('topology') > 0 && ctx.duration >= 45) {
+            addV2Room({ roomId: 'rm-west-reading', name: 'West Long-Form Reading Chamber', kind: 'interior', x0: -21.6, x1: -18.0, z0: -5.5, z1: 0.5, h: round(baseSoffitY, 2), parentCellId: 'cell-lantern', parentFloorId: flWestLantern, rule: 'topology', feature: 'source.duration', reason: `Extended duration (${round(ctx.duration, 1)} s >= 45 s) adds a quiet reading chamber off the West lantern wing.` });
+        }
+        if (ctx.w('motifs') > 0 && ctx.pairedActive) {
+            addV2Room({ roomId: 'rm-east-arcade', name: 'East Paired-Motif Arcade', kind: 'covered-exterior', x0: 18.0, x1: 21.0, z0: 4.5, z1: 11.5, h: round(baseSoffitY, 2), parentCellId: 'cell-east', parentFloorId: flEast, rule: 'motifs', feature: 'cues.pairedMotifs', reason: `Periodic paired motifs extend the East flank with a shaded colonnade arcade.` });
+        }
+        if (ctx.w('motifs') > 0 && ctx.breakActive) {
+            addV2Room({ roomId: 'rm-break-echo', name: 'West Recurrence-Break Echo Chamber', kind: 'interior', x0: -21.4, x1: -18.0, z0: 1.5, z1: 5.5, h: 2.9, parentCellId: 'cell-west-break', parentFloorId: flWestBreak, rule: 'motifs', feature: 'cues.recurrenceBreak', reason: `Recurrence break opens a reflective echo chamber flanking the sealed West bay.` });
+        }
+        if (ctx.w('timbre') > 0 && ctx.isUnpitched) {
+            addV2Room({ roomId: 'rm-percussion-baffle', name: 'Percussive Transient Baffle Room', kind: 'covered-exterior', x0: 18.0, x1: 21.6, z0: -4.5, z1: -2.0, h: 3.1, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'timbre', feature: 'source.classification', reason: `Unpitched percussive transients add a baffled side alcove for diffuse reflection.` });
+        }
+        if (ctx.w('topology') > 0 && ctx.duration <= 3.5 && !isSilent) {
+            addV2Room({ roomId: 'rm-entry-threshold-niche', name: 'Compact Entry Threshold Niche', kind: 'covered-exterior', x0: -1.5, x1: 1.8, z0: 15.0, z1: 17.4, h: 2.9, parentCellId: 'cell-entry-south', parentFloorId: flEntrySouth, rule: 'topology', feature: 'source.duration', reason: `Very short duration (${round(ctx.duration, 2)} s) frames the South facade with an intimate threshold niche clear of the entry ramp.` });
+        }
+        if (ctx.w('register') > 0 && ctx.meanSpread >= 0.65) {
+            addV2Room({ roomId: 'rm-north-high-belvedere', name: 'North Wide-Register Clerestory Room', kind: 'interior', x0: 10.0, x1: 16.0, z0: -18.2, z1: -15.0, h: 4.1, parentCellId: 'cell-north-bright', parentFloorId: flNorthBright, rule: 'register', feature: 'groups[].registerSpread', reason: `Wide register span (${round(ctx.meanSpread, 2)}) lifts a tall clerestory chamber off the North-East wing.` });
+        }
+        mb.addProvenance({
+            id: 'prov-v2-register-soffit',
+            rule: 'register',
+            offSwitch: 'register',
+            musicalFeature: 'groups[].register',
+            elementIds: [elRoofSouth],
+            parameter: 'baseSoffitY',
+            baselineValue: 3.1,
+            computedValue: baseSoffitY,
+            delta: v2RegDelta,
+            confidence: 0.9,
+            reason: `Mean pitch register (${round(ctx.meanRegister, 3)}) sets the gallery soffit datum to ${baseSoffitY} m while keeping form-driven topology stable.`,
+        });
+    }
 
     mb.sourceDefault = [-15.0, 1.5, -3.5];
     mb.listenerDefault = [-15.0, 1.6, 12.0];
