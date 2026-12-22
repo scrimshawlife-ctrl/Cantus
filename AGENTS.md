@@ -15,6 +15,7 @@ npm run package:mac                 # Builds Cantus Live.html + dist/Cantus-macO
 npm run package:web                 # Builds Cantus Live.html + hosted static site under dist/
 npm run verify:imports              # QA build + maker/scan/recording browser checks
 npm run verify:architecture         # Build + QA build + atlas-browser.mjs + fragment-browser.mjs
+npm run verify:world                # Build + QA build + world-verify.mjs (17 designs, drawers, moods, envs, palettes, print)
 npm run verify                      # Build + QA build + live/browser.mjs (eight studies)
 npm run verify:audio                # live/verify-audio.mjs
 node live/reproduce-study.mjs       # Deterministic flagship export check (rev-e58ab19be234faad, 15,896 tris at 4128653)
@@ -50,7 +51,7 @@ npm run verify:architecture
 1. **Reproduce first:** Reproduce every finding at the baseline commit and write a failing test before fixing it.
 2. **Never loosen thresholds or edit golden values:** Do not skip tests, relax assertions, or alter `docs/validation/*.json` or `docs/benchmarks/*.json` to get green. See [do not loosen timing checks](.trail/learnings/2026-12-16-do-not-loosen-the-architecture-suite-daniel.md).
 3. **Preserve the offline contract:** Single HTML document, zero network requests, `connect-src 'none'`, no CDNs or external fonts. Keep hosted downloads non-HTML with `application/octet-stream` per [hosted downloads learning](.trail/learnings/2026-12-17-serve-hosted-downloads-as-non-html-daniel.md).
-4. **Stay under 6,000,000 bytes:** Enforced in `live/build.mjs` and `live/web-kit.mjs` (baseline `Cantus Live.html` is `5,926,404` bytes at `4128653`).
+4. **Stay under 6,000,000 bytes:** Enforced in `live/build.mjs` and `live/web-kit.mjs` (`Cantus Live.html` is `5,937,462` bytes at `e7612a1`; baseline was `5,926,404` bytes at `4128653`).
 5. **Preserve saved-project compatibility & canonical revision:** `cantus/architecture/2` designs must reopen with identical geometry. Preserve the RC 14 baseline flagship `rev-e58ab19be234faad` (`15,896` triangles at `4128653`; RC 11's `rev-6bf21455c605083a` / `11,796` triangles had already changed prior to `4128653`). Gate new generation behavior behind explicit `recipe.generatorVersion`.
 6. **No unapproved runtime dependencies:** Runtime `dependencies` are strictly `pdfjs-dist` and `three`. Adding one requires license, byte-cost, and CSP review. Pin any dev/test dependencies.
 7. **Honest claims only:** Never call generated designs "certified" — state plainly that they are conceptual studies. Say "Verified" only with exact command, commit SHA, and observed result. Link every claim in [Capability-Matrix.md](docs/validation/Capability-Matrix.md) to an actual test or script.
