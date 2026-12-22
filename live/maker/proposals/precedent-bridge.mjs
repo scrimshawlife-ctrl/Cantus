@@ -1502,9 +1502,11 @@ function buildPrecedentTourSpec(proposalId, title, generated, planBounds, bounds
     } else if (proposalId === 'istanbul') {
         const sNarthex = st(0, cx, 11.5);
         const sDome = st(1, cx, -2.8);
-        const sAisle = st(2, 8.2, -2.6);
         const zOuter = Math.min(bz1 - 1.6, sNarthex.z + 2.4);
-        const zHalfDome = Math.max(bz0 + 3.0, sDome.z - halfD * 0.54);
+        const zSouth = lerp(sNarthex.z, sDome.z, 0.36);
+        const zNorth = Math.max(bz0 + 3.0, sDome.z - halfD * 0.54);
+        const xBay = clamp(halfW * 0.54, 4.5, 7.2);
+        const xNaveSide = 2.6;
         stops = [
             {
                 name: 'Outer Narthex Entry',
@@ -1528,26 +1530,52 @@ function buildPrecedentTourSpec(proposalId, title, generated, planBounds, bounds
             {
                 name: 'South Half-Dome',
                 x: cx,
-                z: lerp(sNarthex.z, sDome.z, 0.5),
+                z: zSouth,
                 beat: '03-sequence',
                 description: 'Stepping onto the main floor where volume blossoms overhead in stepped curves.',
                 holdSec: 1.0,
             },
             {
+                name: 'West South Bay',
+                x: -xBay,
+                z: zSouth,
+                beat: '04-alternate-view',
+                description: 'Oblique western bay under the south half-dome looking laterally across gallery piers.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'South Crossing Axis',
+                x: cx,
+                z: lerp(zSouth, sDome.z, 0.25),
+                beat: '05-sequence',
+                description: 'Returning onto the central nave axis framing the towering drum piers ahead.',
+                holdSec: 0.8,
+            },
+            {
                 name: 'Under Central Dome',
                 x: sDome.x,
                 z: sDome.z,
-                beat: '04-focal-pause',
+                beat: '06-focal-pause',
                 description: 'Primary focal pause beneath the central dome drum ring and clerestory openings.',
                 pitch: 0.34,
                 holdSec: 2.4,
                 camera: true,
             },
             {
+                name: 'East Nave Arcade',
+                x: xNaveSide,
+                z: sDome.z,
+                beat: '07-alternate-view',
+                description: 'Lateral nave edge looking toward the eastern arcade and upper gallery openings.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
                 name: 'North Half-Dome',
                 x: cx,
-                z: zHalfDome,
-                beat: '05-sanctuary',
+                z: zNorth,
+                beat: '08-sanctuary',
                 description: 'Far axial bay beneath the north half-dome looking back across the vast interior.',
                 yaw: Math.PI,
                 pitch: 0.16,
@@ -1555,19 +1583,10 @@ function buildPrecedentTourSpec(proposalId, title, generated, planBounds, bounds
                 camera: true,
             },
             {
-                name: 'East Side Aisle',
-                x: sAisle.x,
-                z: sAisle.z,
-                beat: '06-alternate-view',
-                description: 'Alternate side-aisle vantage illustrating coupled volumes under the flanking galleries.',
-                holdSec: 1.1,
-                camera: true,
-            },
-            {
                 name: 'Return to Narthex',
                 x: cx,
-                z: lerp(sDome.z, sNarthex.z, 0.65),
-                beat: '07-return',
+                z: zSouth,
+                beat: '09-return',
                 description: 'Closing threshold view toward the inner narthex wall before completing the sequence.',
                 yaw: Math.PI,
                 pitch: 0.06,

@@ -13,6 +13,7 @@ import { tessellateBuildingModel } from '../maker/craft.mjs';
 import { defaults as plateDefaults } from '../maker/plate.mjs';
 import {
     createGuideTour,
+    createWalker,
     directionFromAngles,
     findActiveRoom,
     getEntrancePose,
@@ -221,6 +222,24 @@ test('all 13 bridged designs validate cleanly with zero collisions on waypoints 
                     break;
                 }
                 prevY = chk.floor.y;
+            }
+        }
+
+        // Verify live Follow-the-Piece walker completes full forward and reverse walks with zero blocks
+        for (const [label, reverse] of [['forward', false], ['reverse', true]]) {
+            const walker = createWalker(model, { routeId: 'route-primary', reverse });
+            const liveTour = walker.getTour();
+            if (liveTour.blockedAt !== null) {
+                failures.push(`${pid}: ${label} createWalker.getTour().blockedAt=${liveTour.blockedAt} (expected null)`);
+                continue;
+            }
+            for (let i = 0; i <= 50; i++) {
+                const u = i / 50;
+                const step = walker.stepFollowWalk(u, { normalized: true });
+                if (step.blocked) {
+                    failures.push(`${pid}: ${label} stepFollowWalk(${u.toFixed(2)}) blocked at (${step.x.toFixed(2)},${step.z.toFixed(2)})`);
+                    break;
+                }
             }
         }
     }
