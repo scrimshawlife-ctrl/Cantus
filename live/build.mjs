@@ -1,11 +1,16 @@
 // The distribution is one offline document. File URLs never fetch modules.
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
 const exclude = /<\/script/i;
 const require = createRequire(import.meta.url);
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '..');
 const options = {
     bundle: true,
     write: false,
@@ -14,7 +19,142 @@ const options = {
     legalComments: 'none',
     minify: true,
     charset: 'utf8',
+    metafile: true,
 };
+
+export const MAIN_VALIDATION_FILES = [
+    'surveys.json',
+    'local.json',
+    'decay.json',
+    'offset.json',
+    'eindhoven.json',
+    'finite.json',
+    'york.json',
+    'ensemble.json',
+    'risers.json',
+    'directional.json',
+    'calibration.json',
+    'pantheon-ambient.json',
+];
+
+export const WORKER_VALIDATION_FILES = ['eindhoven.json', 'offset.json'];
+
+// Build-time lossless validation JSON packer. Source files under docs/validation/
+// are never modified; every imported JSON resolves to a bit-for-bit identical
+// parsed object inflated once synchronously via the already-bundled fflate library.
+export async function createValidationPackPlugin(files, { root = repoRoot, stats = null } = {}) {
+    const allowed = new Set(files);
+    const valDir = resolve(root, 'docs/validation');
+    const loaderPath = resolve(root, 'live/atlas/data-compact.mjs');
+    const combined = {};
+    let rawMinBytes = 0;
+    for (const file of files) {
+        const raw = await readFile(resolve(valDir, file), 'utf8');
+        const parsed = JSON.parse(raw);
+        combined[file] = parsed;
+        rawMinBytes += Buffer.byteLength(JSON.stringify(parsed));
+    }
+    const packed = deflateRawSync(JSON.stringify(combined), { level: 9 });
+    const base64 = packed.toString('base64');
+    if (stats) {
+        stats.files = files.length;
+        stats.rawMinBytes = rawMinBytes;
+        stats.deflatedBytes = packed.length;
+        stats.base64Bytes = Buffer.byteLength(base64);
+    }
+    const packId = '\0cantus-validation-pack';
+    return {
+        name: 'cantus-validation-pack',
+        setup(b) {
+            b.onResolve({ filter: /\.json$/ }, (args) => {
+                if (args.kind !== 'import-statement') return null;
+                const resolved = resolve(args.resolveDir, args.path);
+                if (dirname(resolved) !== valDir) return null;
+                const file = basename(resolved);
+                if (!allowed.has(file)) return null;
+                return { path: file, namespace: 'cantus-validation-entry' };
+            });
+            b.onResolve({ filter: /^\0cantus-validation-pack$/ }, () => ({
+                path: packId,
+                namespace: 'cantus-validation-pack',
+            }));
+            b.onLoad({ filter: /.*/, namespace: 'cantus-validation-entry' }, (args) => ({
+                contents: `import { get } from ${JSON.stringify(packId)};\nexport default get(${JSON.stringify(args.path)});`,
+                loader: 'js',
+            }));
+            b.onLoad({ filter: /.*/, namespace: 'cantus-validation-pack' }, () => ({
+                contents: `import { createValidationLoader } from ${JSON.stringify(loaderPath)};\nexport const get = createValidationLoader(${JSON.stringify(base64)});`,
+                loader: 'js',
+                resolveDir: root,
+            }));
+        },
+    };
+}
+
+function formatBytes(n) {
+    return n.toLocaleString('en-US') + ' B';
+}
+
+export function formatBundleReport({
+    htmlBytes,
+    maxBytes,
+    mainBytes,
+    mainMeta,
+    workers,
+    cssRawBytes,
+    cssMinBytes,
+    templateBytes,
+    creditsBytes,
+    mainValStats,
+    workerValStats,
+}) {
+    const out = Object.values(mainMeta.outputs)[0];
+    const entries = Object.entries(out.inputs)
+        .map(([k, v]) => [k, v.bytesInOutput])
+        .sort((a, b) => b[1] - a[1]);
+    const groups = new Map();
+    for (const [k, b] of entries) {
+        let g;
+        if (k.startsWith('cantus-validation-')) g = 'validation pack (deflated)';
+        else if (k.startsWith('docs/validation/')) g = 'docs/validation/*.json';
+        else if (k.includes('three.webgpu')) g = 'three/webgpu';
+        else if (k.includes('three.core')) g = 'three/core';
+        else if (k.includes('three.module')) g = 'three/webgl (three.module)';
+        else if (k.includes('three.tsl')) g = 'three/tsl';
+        else if (k.includes('three/examples/jsm')) g = 'three/addons';
+        else if (k.includes('node_modules/pdfjs-dist')) g = 'pdfjs-dist';
+        else if (k.startsWith('live/maker/')) g = 'live/maker/*';
+        else if (k.startsWith('live/atlas/')) g = 'live/atlas/*';
+        else g = 'other';
+        groups.set(g, (groups.get(g) || 0) + b);
+    }
+    const lines = [
+        `Bundle breakdown (${formatBytes(htmlBytes)} / ${formatBytes(maxBytes)} budget):`,
+        `  main.js:       ${formatBytes(mainBytes)}`,
+        `  PDF_BUNDLE:    ${formatBytes(workers.pdfRaw)} raw / ${formatBytes(workers.pdfEnc)} embedded`,
+        `  ATLAS_WORKER:  ${formatBytes(workers.atlasRaw)} raw / ${formatBytes(workers.atlasEnc)} embedded`,
+        `  MESH_WORKER:   ${formatBytes(workers.meshRaw)} raw / ${formatBytes(workers.meshEnc)} embedded`,
+        `  SCORE_READER:  ${formatBytes(workers.readerRaw)} raw / ${formatBytes(workers.readerEnc)} embedded`,
+        `  CSS:           ${formatBytes(cssMinBytes)} minified (${formatBytes(cssRawBytes)} raw)`,
+        `  HTML shell:    ${formatBytes(templateBytes)}`,
+        `  Credits:       ${formatBytes(creditsBytes)}`,
+        `  Validation:    main ${mainValStats.files} files ${formatBytes(mainValStats.rawMinBytes)} min-JSON -> ${formatBytes(mainValStats.deflatedBytes)} deflated (${formatBytes(mainValStats.base64Bytes)} b64); worker ${workerValStats.files} files ${formatBytes(workerValStats.rawMinBytes)} min-JSON -> ${formatBytes(workerValStats.deflatedBytes)} deflated (${formatBytes(workerValStats.base64Bytes)} b64)`,
+        'Top modules (main):',
+    ];
+    for (const [k, b] of entries.slice(0, 15)) {
+        lines.push(`  ${String(b).padStart(9)}  ${k}`);
+    }
+    lines.push('Groups (main):');
+    for (const [g, b] of [...groups.entries()].sort((a, b) => b[1] - a[1])) {
+        lines.push(`  ${String(b).padStart(9)}  ${g}`);
+    }
+    return lines.join('\n');
+}
+
+async function minifyCss(text) {
+    return (await transform(text, { loader: 'css', minify: true, charset: 'utf8' })).code;
+}
+
 // PDF.js normally loads its image decoders from separate resource URLs.
 // Compile its JavaScript fallbacks into the embedded worker. The embedding
 // has no wasm dependency, eval permission, CDN, file server or network.
@@ -71,13 +211,33 @@ async function bundledVersions() {
     if (!three || !deflate) throw Error('Unreadable Three.js or fflate version');
     return { three: 'r' + three, fflate: deflate };
 }
-const [worker, template, css, license, atlas, atelier, maker, experienceCss, pdf, reader, noticesText, versions] =
-    await Promise.all([
+
+async function runBuild() {
+    const mainValStats = {};
+    const workerValStats = {};
+    const [mainPackPlugin, workerPackPlugin] = await Promise.all([
+        createValidationPackPlugin(MAIN_VALIDATION_FILES, { stats: mainValStats }),
+        createValidationPackPlugin(WORKER_VALIDATION_FILES, { stats: workerValStats }),
+    ]);
+    const [
+        worker,
+        template,
+        cssRaw,
+        license,
+        atlas,
+        atelierRaw,
+        makerRaw,
+        experienceCssRaw,
+        pdf,
+        reader,
+        noticesText,
+        versions,
+    ] = await Promise.all([
         build({ ...options, entryPoints: ['live/worker.mjs'] }),
         readFile('live/layout.html', 'utf8'),
         readFile('live/style.css', 'utf8'),
         readFile(resolve(threeRoot, 'LICENSE'), 'utf8'),
-        build({ ...options, entryPoints: ['live/atlas/jobs.mjs'] }),
+        build({ ...options, entryPoints: ['live/atlas/jobs.mjs'], plugins: [workerPackPlugin] }),
         readFile('live/atlas/studio.css', 'utf8'),
         readFile('live/maker/designer.css', 'utf8'),
         readFile('live/maker/experience.css', 'utf8'),
@@ -86,49 +246,93 @@ const [worker, template, css, license, atlas, atelier, maker, experienceCss, pdf
         notices(),
         bundledVersions(),
     ]);
-const js = (
-    await build({
+    const [css, atelier, maker, experienceCss] = await Promise.all([
+        minifyCss(cssRaw),
+        minifyCss(atelierRaw),
+        minifyCss(makerRaw),
+        minifyCss(experienceCssRaw),
+    ]);
+    const pdfEnc = JSON.stringify(pdf.outputFiles[0].text);
+    const readerEnc = JSON.stringify(reader.outputFiles[0].text);
+    const meshEnc = JSON.stringify(worker.outputFiles[0].text);
+    const atlasEnc = JSON.stringify(atlas.outputFiles[0].text);
+    const mainResult = await build({
         ...options,
         entryPoints: ['live/main.mjs'],
+        plugins: [mainPackPlugin],
         define: {
-            PDF_BUNDLE: JSON.stringify(pdf.outputFiles[0].text),
-            SCORE_READER: JSON.stringify(reader.outputFiles[0].text),
-            MESH_WORKER: JSON.stringify(worker.outputFiles[0].text),
-            ATLAS_WORKER: JSON.stringify(atlas.outputFiles[0].text),
+            PDF_BUNDLE: pdfEnc,
+            SCORE_READER: readerEnc,
+            MESH_WORKER: meshEnc,
+            ATLAS_WORKER: atlasEnc,
             QA_BUILD: JSON.stringify(process.argv.includes('--qa')),
         },
-    })
-).outputFiles[0].text;
-if (exclude.test(js)) throw Error('Unsafe inline script');
-// Every copy of the document carries Cantus's own license with the bundled ones.
-const cantusLicense = await readFile('LICENSE', 'utf8');
-if (cantusLicense.includes('--')) throw Error('The license cannot sit inside an HTML comment');
-const hash = createHash('sha256').update(js).digest('base64');
-const html = template
-    .replace('/*STYLES*/', () => css + '\n' + atelier + '\n' + maker + '\n' + experienceCss)
-    .replaceAll("'sha256-HASH'", "'sha256-" + hash + "'")
-    .replace('/*CODE*/', () => js)
-    .replace(
-        '<!--CREDITS-->',
-        () =>
-            '<!-- Cantus\n' +
-            cantusLicense +
-            '\nThree.js ' +
-            versions.three +
-            '\n' +
-            license +
-            '\nfflate ' +
-            versions.fflate +
-            '\n' +
-            license.replace(/Copyright[^\n]+/, 'Copyright (c) 2023 Arjun Barrett') +
-            '\n' +
-            noticesText +
-            '-->',
+    });
+    const js = mainResult.outputFiles[0].text;
+    if (exclude.test(js)) throw Error('Unsafe inline script');
+    // Every copy of the document carries Cantus's own license with the bundled ones.
+    const cantusLicense = await readFile('LICENSE', 'utf8');
+    if (cantusLicense.includes('--')) throw Error('The license cannot sit inside an HTML comment');
+    const hash = createHash('sha256').update(js).digest('base64');
+    const html = template
+        .replace('/*STYLES*/', () => css + '\n' + atelier + '\n' + maker + '\n' + experienceCss)
+        .replaceAll("'sha256-HASH'", "'sha256-" + hash + "'")
+        .replace('/*CODE*/', () => js)
+        .replace(
+            '<!--CREDITS-->',
+            () =>
+                '<!-- Cantus\n' +
+                cantusLicense +
+                '\nThree.js ' +
+                versions.three +
+                '\n' +
+                license +
+                '\nfflate ' +
+                versions.fflate +
+                '\n' +
+                license.replace(/Copyright[^\n]+/, 'Copyright (c) 2023 Arjun Barrett') +
+                '\n' +
+                noticesText +
+                '-->',
+        );
+    await writeFile(process.argv.includes('--qa') ? 'Cantus.qa.html' : 'Cantus Live.html', html);
+    const outputBytes = Buffer.byteLength(html);
+    const mainBytes = Buffer.byteLength(js);
+    const cssRawBytes = Buffer.byteLength(cssRaw + '\n' + atelierRaw + '\n' + makerRaw + '\n' + experienceCssRaw);
+    const cssMinBytes = Buffer.byteLength(css + '\n' + atelier + '\n' + maker + '\n' + experienceCss);
+    const templateBytes = Buffer.byteLength(template);
+    const creditsBytes = outputBytes - mainBytes - cssMinBytes - templateBytes;
+    console.log('Built offline Cantus · ' + outputBytes + ' bytes');
+    const MAX_BUNDLE_BYTES = 6_000_000;
+    console.log(
+        formatBundleReport({
+            htmlBytes: outputBytes,
+            maxBytes: MAX_BUNDLE_BYTES,
+            mainBytes,
+            mainMeta: mainResult.metafile,
+            workers: {
+                pdfRaw: Buffer.byteLength(pdf.outputFiles[0].text),
+                pdfEnc: Buffer.byteLength(pdfEnc),
+                atlasRaw: Buffer.byteLength(atlas.outputFiles[0].text),
+                atlasEnc: Buffer.byteLength(atlasEnc),
+                meshRaw: Buffer.byteLength(worker.outputFiles[0].text),
+                meshEnc: Buffer.byteLength(meshEnc),
+                readerRaw: Buffer.byteLength(reader.outputFiles[0].text),
+                readerEnc: Buffer.byteLength(readerEnc),
+            },
+            cssRawBytes,
+            cssMinBytes,
+            templateBytes,
+            creditsBytes,
+            mainValStats,
+            workerValStats,
+        }),
     );
-await writeFile(process.argv.includes('--qa') ? 'Cantus.qa.html' : 'Cantus Live.html', html);
-const outputBytes = Buffer.byteLength(html);
-console.log('Built offline Cantus · ' + outputBytes + ' bytes');
-const MAX_BUNDLE_BYTES = 6_000_000;
-if (!process.argv.includes('--qa') && outputBytes > MAX_BUNDLE_BYTES) {
-    throw Error(`Offline bundle Cantus Live.html (${outputBytes} bytes) exceeds ${MAX_BUNDLE_BYTES}-byte CI budget.`);
+    if (!process.argv.includes('--qa') && outputBytes > MAX_BUNDLE_BYTES) {
+        throw Error(`Offline bundle Cantus Live.html (${outputBytes} bytes) exceeds ${MAX_BUNDLE_BYTES}-byte CI budget.`);
+    }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+    await runBuild();
 }
