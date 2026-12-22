@@ -1,5 +1,17 @@
 # Cantus release notes
 
+## 2.0.0-rc.16 · 21 December 2026 (`rc16/walkthrough-ui`)
+
+### Pass A — Guided Walkthrough, Live Story Card & Calmed HUD
+- **Walkthrough & Narration (`live/maker/experience/walkthrough.mjs`, `live/maker/experience/shortcuts.mjs`, `live/tests/walkthrough.test.mjs`):** Added a floating first-load control hint pill (`Drag to look · WASD to walk` · `Start tour` · dismiss), a replayable 4-step guided walkthrough (`Tour` button / `?` shortcut / `Esc` close), and a live **Follow the Piece** stop narration card showing `Stop N / M · Room Name`, plain-language musical provenance, and `Prev` / `Next` / `Why here?` / `Hide` controls.
+- **Calmed HUD & Popover Fixes (`live/maker/experience/drawers.mjs`, `live/maker/experience.mjs`, `live/maker/experience.css`):** Removed the duplicate visible `Listen` label in the transport row, added tooltips across HUD buttons, auto-populated **Why here** with the current room's explanation above `Ghost Trace Overlay`, collapsed advanced Acoustics sections into progressive disclosures, enforced single-active popovers clearing Row 1, kept the `Light` drawer `Close` button single-line (`38 px`), and aligned `Move`, `Export`, `Autosave`, `Sound`, and `Save ZIP` cleanly (`top: 841.4 px` / `36 px` height on desktop; `44 px` touch targets preserved on mobile/coarse pointers).
+- **CI Walk Flake Fix (`live/tests/world-verify.mjs`):** Held `KeyW` and `ArrowRight` across animation frames during `walk-movement` so software renderers always register a frame change.
+
+### Pass B — Unified Navigation, Create CTA & Landing Page Sync
+- **Loading & Stale-Drawer Reset (`live/main.mjs`):** Added a `Preparing 3D hall…` loading indicator until the renderer is ready and closed stale drawers when re-entering World from Library or Create.
+- **Library ↔ World & Create CTA (`live/atlas/*`, `live/maker/designer.*`):** Added a `Walk` button (`data-do="walkthrough"`) in Atlas mode returning to World, clarified the 12 historical precedents vs 5 music-driven proposals blurb, and added `Walk this building →` (`data-cm="walk-aside"`) at the bottom of Step `03 Architecture` in Create.
+- **Landing Page & Hero Refresh (`live/web-page.mjs`, `docs/validation/entry.jpg`):** Added `Library` to the top nav, updated showcase copy to *"Five generative halls and twelve historical precedents"* (noting the 8 classic sound studies alongside them), and replaced `docs/validation/entry.jpg` with a `1440×900` sunlit Returning Court courtyard/gallery capture.
+
 ## 2.0.0-rc.15 · 21 December 2026 (`integration/rc15`)
 
 ### Wave 1 — Make It True (`rc15/wave-1-truth`)
