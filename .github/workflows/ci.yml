@@ -116,6 +116,39 @@ jobs:
           "$CANTUS_CHROME" --version
           npm run verify:architecture
 
+  linux-world:
+    name: Linux world, render paths, and controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CANTUS_TEST_GL: software
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+      - name: Exercise world verification, render paths, and 2030 controls on Linux
+        run: |
+          npm ci --ignore-scripts
+          CANTUS_CHROME="$(command -v google-chrome)"
+          export CANTUS_CHROME
+          "$CANTUS_CHROME" --version
+          npm run verify:world
+          node live/tests/render-paths.mjs --software
+          node live/tests/controls-2030.mjs
+      - name: Run world-browser walkthrough when local fixtures are present
+        run: |
+          if [ -f reports/fixtures/loc-2.png ] && [ -f reports/fixtures/loc.pdf ] && [ -f reports/fixtures/pink.wav ] && [ -f reports/fixtures/court.wav ]; then
+            CANTUS_CHROME="$(command -v google-chrome)"
+            export CANTUS_CHROME
+            node live/tests/world-browser.mjs reports/fixtures
+          else
+            echo "::notice::Skipped live/tests/world-browser.mjs: requires gitignored reports/fixtures/{loc-2.png,loc.pdf,pink.wav,court.wav} and a GPU (>= 60 rendered fps assertion)."
+          fi
+
   render:
     name: Blender 5.3 (${{ matrix.os }})
     if: startsWith(github.ref, 'refs/heads/test/platforms-') || startsWith(github.ref, 'refs/heads/test/safari-launch-') || github.event_name == 'workflow_dispatch'

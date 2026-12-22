@@ -22,7 +22,11 @@ const server = createServer((req,res) => {
 server.listen(0, '127.0.0.1');
 await once(server,'listening');
 const origin = 'http://127.0.0.1:' + server.address().port;
-const browser = await chromium.launch({channel:'chromium',args:['--enable-gpu','--ignore-gpu-blocklist','--mute-audio','--disable-background-networking']});
+const browser = await chromium.launch({
+    ...(process.env.CANTUS_CHROME ? { executablePath: process.env.CANTUS_CHROME } : { channel: 'chromium' }),
+    args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-background-networking',
+        ...(process.env.CANTUS_TEST_GL === 'software' ? ['--use-gl=angle', '--use-angle=swiftshader'] : [])],
+});
 const report = {browser:browser.version(),sha256:digest(html),cases:[]};
 function tap() {
     window.samples2030 = {channels:[],processors:[],draws:0,paints:0,violations:[]};
