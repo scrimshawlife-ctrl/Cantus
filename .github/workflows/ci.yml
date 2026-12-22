@@ -143,24 +143,33 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Validate IFC4X3_ADD2 exports across all 17 designs
+      - name: Validate IFC4X3_ADD2 and trimesh print solids across all 17 designs
         run: |
           python -m pip install --only-binary=:all: --require-hashes -r requirements-ifc.txt
-          mkdir -p "$RUNNER_TEMP/cantus-ifc"
+          mkdir -p "$RUNNER_TEMP/cantus-ifc" "$RUNNER_TEMP/cantus-stl"
           node --input-type=module -e "
             import { writeFileSync } from 'node:fs';
             import { join } from 'node:path';
             import { PROPOSAL_IDS, generateBuildingModel } from './live/maker/proposals.mjs';
             import { tessellateBuildingModel } from './live/maker/craft.mjs';
             import { buildModelIFC } from './live/maker/exchange/ifc.mjs';
-            const out = process.env.RUNNER_TEMP + '/cantus-ifc';
+            import { buildStudyModel, PRINTER_PRESETS } from './live/maker/exchange/study-model.mjs';
+            const ifcOut = process.env.RUNNER_TEMP + '/cantus-ifc';
+            const stlOut = process.env.RUNNER_TEMP + '/cantus-stl';
+            const manifest = {};
             for (const id of PROPOSAL_IDS) {
               const model = generateBuildingModel(null, { proposalId: id });
               const tess = tessellateBuildingModel(model);
-              writeFileSync(join(out, id + '.ifc'), buildModelIFC(model, tess));
+              writeFileSync(join(ifcOut, id + '.ifc'), buildModelIFC(model, tess));
+              const sm = buildStudyModel(model, null, { printerId: PRINTER_PRESETS[0].id, mode: 'sectional' });
+              const stlPath = join(stlOut, id + '-body.stl');
+              writeFileSync(stlPath, Buffer.from(sm.bodyStl));
+              manifest[id] = { stl: stlPath, reportedCm3: sm.stats.signedVolumeBodyMm3 / 1000 };
             }
+            writeFileSync(join(stlOut, 'manifest.json'), JSON.stringify(manifest, null, 2));
           "
           python tests/verify_ifc.py "$RUNNER_TEMP"/cantus-ifc/*.ifc
+          python tests/verify_print_trimesh.py "$RUNNER_TEMP/cantus-stl/manifest.json"
       - name: Run world-browser walkthrough when local fixtures are present
         run: |
           if [ -f reports/fixtures/loc-2.png ] && [ -f reports/fixtures/loc.pdf ] && [ -f reports/fixtures/pink.wav ] && [ -f reports/fixtures/court.wav ]; then

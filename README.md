@@ -7,7 +7,7 @@ Cantus turns a musical score, MIDI, ABC, or audio recording into a **conceptual 
 ## Try it in 30 seconds
 
 - **In the browser:** Open [The Returning Court (BWV 846 example)](https://cantus.zer0state.com/live/#example) or [Create from your own score or recording](https://cantus.zer0state.com/live/#create).
-- **Offline download:** Grab `Cantus Live.html` (`~4.62 MB`, `4,621,260` bytes on `integration/rc15`) or the Mac kit with SHA-256 checksums at [cantus.zer0state.com](https://cantus.zer0state.com/#download).
+- **Offline download:** Grab `Cantus Live.html` (`~4.62 MB`, `4,621,686` bytes on `rc15/wave-3-integrate`) or the Mac kit with SHA-256 checksums at [cantus.zer0state.com](https://cantus.zer0state.com/#download).
 - **From source (Node 22.13+):**
   ```sh
   npm ci --ignore-scripts
@@ -19,7 +19,7 @@ Cantus turns a musical score, MIDI, ABC, or audio recording into a **conceptual 
 
 ---
 
-## What is inside (`cantus/architecture/2`, `2.0.0-rc.14`)
+## What is inside (`cantus/architecture/2`, `2.0.0-rc.15`)
 
 Choose **Create**, pick **Returning Court**, **Branching Hall**, **Excavated Terrace**, **Adaptive Grammar**, **Cymatic Hall**, or any of the **12 unified historical precedents** (Pantheon, Hagia Sophia, Notre-Dame, York Minster, Córdoba, Epidaurus, Karnak, Parthenon, Pattadakal, Hampi, Kanheri, Nara), and select **Walk** to enter the building at `1.60 m` standing eye height. One immutable revision feeds the WebGPU / WebGL 2 viewport, swept-collision walkthrough (**Free Walk**, **Follow the Piece**, **Inspect & Understand**), **Living Cymatics Lab**, coupled multi-cell acoustics (with FOA binaural Ambisonics, UTD/Maekawa diffraction & inverse T30 tuning), **3D Print Studio**, OpenBIM IFC 4.3, CAD drawings, and Blender export.
 

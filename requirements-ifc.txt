@@ -1,7 +1,21 @@
-# Linux CPython 3.13 test-only IFC4X3_ADD2 schema + EXPRESS rule validator.
+# Test-only CPython 3.13 validation tools (IFC4X3_ADD2 + independent trimesh).
 # Installed solely in the Ubuntu linux-world CI job so cross-platform
 # requirements-dev.txt (Ubuntu/macOS/Windows) remains unaffected.
 # Never imported by the shipped offline Cantus Live.html bundle.
+numpy==2.5.5 \
+    --hash=sha256:228e3d90e967495d61ddc79dd64e95267aae3bcf1b1c516a6186429106a0b444 \
+    --hash=sha256:7e71ac4284c700afa654e2d15b1b174166710dca932f24045e5dc92001b5bda0 \
+    --hash=sha256:e0cf407a83118faf0463ade48a4533982f1737c7c58aac29e08855f7d9ad2977 \
+    --hash=sha256:ac910558645a4b006f70596b450712b8564730c1b2ac10291fcedd656d321ec0 \
+    --hash=sha256:ae2b8285d0b4eed24739c3ca9ec0fa424a0247489c01e1d5fe2815a599e11d33 \
+    --hash=sha256:824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4 \
+    --hash=sha256:4302902ebf82d37f446664757be59db53587822c8b35f16368ca69fe66ec4315 \
+    --hash=sha256:3cedc2980b45794a6a2cfee9c8c3a80f04517082cc1d387e4cc895506c481696 \
+    --hash=sha256:10396f7c5ebc37d8f3cbdec44e3313912ccc2dc5841cc905de5de54ebbe8e2d3 \
+    --hash=sha256:e0608d1585557b68dcb6a70a41654f7536567960afad79d91752d2863b242b68 \
+    --hash=sha256:e0b87886bb45621d9279dad4ab9f2d154b5db0b019d378c107b8f71527b06a4a
+trimesh==4.6.4 \
+    --hash=sha256:608eba071f13840a1c9de69f560d93b81cd216ce95da7bf748457aed989cf722
 ifcopenshell==0.9.0.post1 \
     --hash=sha256:9555bc68018b72015965adf310f66f35d8b31452fa713bd7ae5b519d24f4e33f \
     --hash=sha256:38363eb74d82f8d85b378793a2f4daf632553384ea75de18afd22e19f8b46ee1 \

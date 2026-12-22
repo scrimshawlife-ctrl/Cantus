@@ -1307,6 +1307,9 @@ function createWorldController() {
                     const pid = normalizeProposalId(proposalId);
                     if (V2_PROPOSAL_IDS.includes(pid)) {
                         const nextRecipe = defaultRecipe(pid, {
+                            ...(recipe?.generatorVersion !== undefined
+                                ? { generatorVersion: recipe.generatorVersion }
+                                : {}),
                             rules: recipe?.rules,
                             parameters: {
                                 ...(recipe?.parameters || {}),
@@ -1488,6 +1491,9 @@ function createWorldController() {
                     ) {
                         rebuild(
                             defaultRecipe(targetPid, {
+                                ...(recipe?.generatorVersion !== undefined
+                                    ? { generatorVersion: recipe.generatorVersion }
+                                    : {}),
                                 rules: recipe?.rules,
                                 parameters: {
                                     ...(recipe?.parameters || {}),
@@ -1582,6 +1588,9 @@ function createWorldController() {
         if (!worldView || !revision?.model) return null;
         if (mode === 'neutral') {
             const neutralRecipe = defaultRecipe(recipe?.proposalId || revision.model.proposalId, {
+                ...(recipe?.generatorVersion !== undefined
+                    ? { generatorVersion: recipe.generatorVersion }
+                    : {}),
                 parameters: { ...(recipe?.parameters || {}) },
                 rules: {
                     motifs: false,
@@ -1776,7 +1785,14 @@ function createWorldController() {
             const normPid = normalizeProposalId(p.recipe.proposalId);
             const pid = V2_PROPOSAL_IDS.includes(normPid) ? normPid : 'returning-court';
             const nextRecipe =
-                normPid === pid ? p.recipe : defaultRecipe(pid, { rules: p.recipe.rules });
+                normPid === pid
+                    ? p.recipe
+                    : defaultRecipe(pid, {
+                          ...(p.recipe.generatorVersion !== undefined
+                              ? { generatorVersion: p.recipe.generatorVersion }
+                              : {}),
+                          rules: p.recipe.rules,
+                      });
             const nextAnalysis = p.analysis || bwvAnalysis();
             const nextModel = p.model || generateBuildingModel(nextAnalysis, nextRecipe, p.plate || plateDefaults);
             const nextRev = p.model

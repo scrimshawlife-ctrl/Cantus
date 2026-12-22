@@ -422,6 +422,7 @@ export class Maker {
             v2Recipe =
                 restoredV2?.recipe ||
                 defaultRecipe(v2Pid, {
+                    generatorVersion: this.v2Recipe?.generatorVersion ?? 2,
                     rules: {
                         ...(this.v2Recipe?.rules || {}),
                         plateInfluence: design.strength,
@@ -619,6 +620,7 @@ export class Maker {
                 const targetPid = V2_PROPOSAL_IDS.includes(pid) ? pid : 'returning-court';
                 const analysis = this.analysis || deriveAnalysisFromDrive(this.drive, this.rawAudio);
                 const recipe = defaultRecipe(targetPid, {
+                    generatorVersion: this.v2Recipe?.generatorVersion ?? 2,
                     rules: { plateInfluence: this.design.strength },
                     parameters: {
                         span: this.design.span,

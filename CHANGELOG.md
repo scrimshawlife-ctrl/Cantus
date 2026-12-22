@@ -1,6 +1,6 @@
 # Cantus release notes
 
-## 2.0.0-rc.15 (in progress · integration branch `integration/rc15`)
+## 2.0.0-rc.15 · 21 December 2026 (`integration/rc15`)
 
 ### Wave 1 — Make It True (`rc15/wave-1-truth`)
 - **Manifold 3D Print Solids (`live/maker/exchange/study-model.mjs`, `live/tests/print-solids.test.mjs`):** Replaced raw display-triangle passthrough and overlapping primitive dumps with a cubic voxel-union solidifier with pinch-edge repair and outward-CCW boundary extraction. Measured actual minimum wall thickness directly from final voxel geometry (removing `Math.max(minWallMm, spanMin)` clamping) and computed volume/filament from union volume. Verified `0` open, `0` non-manifold, `0` bad-winding, and `0` degenerate edges at `0.001` / `0.01` / `0.05 mm` across all 17 designs × 2 modes × 4 presets (and independently audited with `trimesh==4.6.4`, max volume error `0.0096%`). Slicer import and physical prints remain not verified.

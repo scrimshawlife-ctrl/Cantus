@@ -661,3 +661,17 @@ test('adaptive-grammar user-visible text avoids internal "certified" claims whil
     assert.equal(/Emit certified layout/i.test(src), false, 'comment must not say "certified layout"');
     assert.ok(src.includes('certified: true'), 'boolean property key `certified` must be preserved for existing test contract');
 });
+
+test('new Create creations default to generatorVersion: 2 while openExample stays v1 and switches preserve version', () => {
+    const designerSrc = readFileSync(new URL('../maker/designer.mjs', import.meta.url), 'utf8');
+    const mainSrc = readFileSync(new URL('../main.mjs', import.meta.url), 'utf8');
+    const gvMatches = designerSrc.match(/generatorVersion:\s*this\.v2Recipe\?\.generatorVersion\s*\?\?\s*2/g) || [];
+    assert.ok(gvMatches.length >= 2, 'designer.mjs must default new v2 recipes to generatorVersion: 2');
+    const preserveMatches = mainSrc.match(/generatorVersion:\s*(?:p\.)?recipe(?:\?)?\.generatorVersion/g) || [];
+    assert.ok(preserveMatches.length >= 4, 'main.mjs must preserve generatorVersion on proposal switch, preset jump, ghost compare, and migrate');
+    assert.ok(
+        mainSrc.includes("proposalId === 'returning-court'\n                ? returningCourtExampleRecipe()") ||
+            mainSrc.includes('? returningCourtExampleRecipe()'),
+        'openExample must remain on v1 returningCourtExampleRecipe()',
+    );
+});
