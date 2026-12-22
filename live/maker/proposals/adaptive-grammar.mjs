@@ -3058,7 +3058,7 @@ export function certifyAndRepairLayout(layout, graph) {
             repairs.push({
                 check: 'timber-span-limit',
                 targetId: box.id,
-                action: `Split ${round(span, 2)} m beam into ${parts} certified spans <= ${MAX_TIMBER_SPAN} m with intermediate pier.`,
+                action: `Split ${round(span, 2)} m beam into ${parts} validated-bound spans <= ${MAX_TIMBER_SPAN} m with intermediate pier.`,
             });
         }
     }
@@ -3321,23 +3321,24 @@ export function certifyAndRepairLayout(layout, graph) {
 // ============================================================================
 
 /**
- * Compile MusicalAnalysis + Recipe + Plate into a certified `cantus/architecture/2`
- * Adaptive Grammar `BuildingModel`.
+ * Compile MusicalAnalysis + Recipe + Plate into a conceptual `cantus/architecture/2`
+ * Adaptive Grammar `BuildingModel` checked against local geometric bounds.
  * @param {any} ctx
  * @param {any} recipe
  * @param {any} plate
  */
 export function buildAdaptiveGrammar(ctx, recipe, plate) {
+    const isV2 = recipe.generatorVersion === 2;
     // Stage 1: Extract Musical Program Graph
     const graph = extractSpatialProgramGraph(ctx, recipe);
 
     // Stage 2: Constrained Modular Layout Solver
     const layout = solveModularLayout(graph, ctx, recipe, plate);
 
-    // Stage 3: Exact Geometric Certifier & Deterministic Fallback Repair
+    // Stage 3: Exact Geometric Check & Deterministic Fallback Repair
     const certification = certifyAndRepairLayout(layout, graph);
 
-    // Emit certified layout into Cantus ModelBuilder
+    // Emit validated-bounds layout into Cantus ModelBuilder
     const mb = new ModelBuilder('adaptive-grammar', 'The Adaptive Grammar', recipe, layout.site);
 
     for (const r of layout.rooms) {
@@ -3410,6 +3411,177 @@ export function buildAdaptiveGrammar(ctx, recipe, plate) {
         mb.addProvenance(pr);
     }
 
+    // v2 Music-Responsive Modular Annexes placed outside compiled layout bounds (v1 untouched)
+    if (isV2 && !ctx.useNeutral) {
+        const on = ctx.onsets || [];
+        let ioiSum = 0;
+        const iois = [];
+        for (let i = 1; i < on.length; i++) {
+            const d = Math.max(1e-4, on[i].t - on[i - 1].t);
+            iois.push(d);
+            ioiSum += d;
+        }
+        const meanIoi = iois.length ? ioiSum / iois.length : 0;
+        const sdIoi = iois.length ? Math.sqrt(iois.reduce((s, d) => s + (d - meanIoi) ** 2, 0) / iois.length) : 0;
+        const ioiCV = round(meanIoi > 1e-4 ? sdIoi / meanIoi : 0, 3);
+        const onsetRate = round(on.length / Math.max(0.1, ctx.duration), 2);
+
+        // Attach contiguous, grounded South forecourt modular wings flush at the open South edge of fl-rm-ag-entry-plaza (zero gaps, zero detached slabs!)
+        const anchorFl = mb.floors[0];
+        const anchorCell = mb.cells[0];
+        const anchorId = anchorFl?.id || 'fl-rm-ag-entry-plaza';
+        const anchorCellId = anchorCell?.id || 'cell-ag-anchor';
+        const southEdgeZ = Number.isFinite(anchorFl?.bounds?.[3]) ? anchorFl.bounds[3] : 22.0;
+        const centerX = anchorFl && Array.isArray(anchorFl.bounds) ? 0.5 * (anchorFl.bounds[0] + anchorFl.bounds[1]) : 0;
+
+        const specs = [];
+        if (ctx.w('topology') > 0 && ctx.duration >= 45) {
+            specs.push({ id: 'rm-ag-v2-long-study', name: 'Long-Form Study Annex', kind: 'interior', rule: 'topology', feature: 'source.duration', reason: `Extended duration (${round(ctx.duration, 1)} s >= 45 s) compiles a connected study annex off the South forecourt.`, w: 4.5, d: 4.2, h: 3.3, openSky: false });
+        }
+        if (ctx.w('timbre') > 0 && (ctx.meanSilence >= 0.40 || ctx.silenceCuts.length >= 4)) {
+            specs.push({ id: 'rm-ag-v2-silence-court', name: 'Silence Open-Sky Court', kind: 'open-court', rule: 'timbre', feature: 'cues.silenceCuts', reason: `High silence ratio (${round(ctx.meanSilence, 2)}) or breath cuts (${ctx.silenceCuts.length}) opens an unroofed courtyard connected to the forecourt sequence.`, w: 4.5, d: 4.2, h: 4.2, openSky: true });
+        }
+        if (ctx.w('register') > 0 && (ctx.meanSpread >= 0.45 || ctx.splitActive)) {
+            specs.push({ id: 'rm-ag-v2-wide-gallery', name: 'Wide-Register Counterpoint Gallery', kind: 'interior', rule: 'register', feature: 'groups[].registerSpread', reason: `Wide register spread (${round(ctx.meanSpread, 2)}) splits off a taller connected side gallery.`, w: 4.5, d: 4.2, h: 4.6, openSky: false });
+        }
+        if (ctx.w('rhythm') > 0 && ioiCV >= 0.35) {
+            specs.push({ id: 'rm-ag-v2-rubato-alcove', name: 'Rubato Pause Alcove', kind: 'interior', rule: 'rhythm', feature: 'trace.onsets', reason: `Expressive rubato timing (IOI CV=${ioiCV}) adds a quiet rhythmic pause alcove.`, w: 4.5, d: 4.2, h: 3.2, openSky: false });
+        }
+        if (ctx.w('motifs') > 0 && ctx.pairedActive) {
+            specs.push({ id: 'rm-ag-v2-paired-arcade', name: 'Paired-Motif Colonnade Wing', kind: 'covered-exterior', rule: 'motifs', feature: 'cues.pairedMotifs', reason: `Periodic paired motifs extend a modular colonnade arcade from the forecourt.`, w: 4.5, d: 4.2, h: 3.5, openSky: false });
+        }
+        if (ctx.w('motifs') > 0 && ctx.breakActive) {
+            specs.push({ id: 'rm-ag-v2-break-echo', name: 'Recurrence-Break Echo Chamber', kind: 'interior', rule: 'motifs', feature: 'cues.recurrenceBreak', reason: `Recurrence break opens an echo chamber connected to the forecourt wing.`, w: 4.5, d: 4.2, h: 3.1, openSky: false });
+        }
+        if (ctx.w('timbre') > 0 && ctx.isUnpitched) {
+            specs.push({ id: 'rm-ag-v2-perc-baffle', name: 'Transient Baffle Pavilion', kind: 'covered-exterior', rule: 'timbre', feature: 'source.classification', reason: `Unpitched percussive transients add a baffled acoustic pavilion.`, w: 4.5, d: 4.2, h: 3.2, openSky: false });
+        }
+        if (ctx.w('energy') > 0 && ctx.peakActive) {
+            specs.push({ id: 'rm-ag-v2-peak-overlook', name: 'Energy-Peak Overlook Chamber', kind: 'interior', rule: 'energy', feature: 'cues.energyPeak', reason: `Prominent energy peak adds a tall overlook chamber.`, w: 4.5, d: 4.2, h: 5.4, openSky: false });
+        }
+        if (ctx.w('tonal') > 0 && ctx.codaActive) {
+            specs.push({ id: 'rm-ag-v2-coda-sanctum', name: 'Sustained-Coda Sanctum', kind: 'interior', rule: 'tonal', feature: 'cues.sustainedCoda', reason: `Sustained closing cadence appends a calm coda sanctum.`, w: 4.5, d: 4.2, h: 3.8, openSky: false });
+        }
+        if (ctx.w('motifs') > 0 && onsetRate >= 5.0) {
+            specs.push({ id: 'rm-ag-v2-dense-hall', name: 'High-Density Side Hall', kind: 'interior', rule: 'motifs', feature: 'trace.onsets', reason: `High onset density (${onsetRate} onsets/s) expands the program with a side hall.`, w: 4.5, d: 4.2, h: 3.4, openSky: false });
+        }
+        if (ctx.w('topology') > 0 && ctx.duration <= 3.5 && !ctx.isSilent) {
+            specs.push({ id: 'rm-ag-v2-short-canopy', name: 'Compact Entry Canopy', kind: 'covered-exterior', rule: 'topology', feature: 'source.duration', reason: `Very short duration (${round(ctx.duration, 2)} s) adds an intimate arrival canopy.`, w: 4.5, d: 4.2, h: 2.9, openSky: false });
+        }
+
+        // First room attaches flush to anchorFl's South edge (z0 = southEdgeZ); remaining rooms extend cleanly East & West from the central spine so EVERY room is 100% physically walkable with zero gaps!
+        let prevSpineFl = anchorFl;
+        let prevSpineId = anchorId;
+        let prevSpineCell = anchorCellId;
+        let spineZ = southEdgeZ;
+        let eastX = centerX + 2.25;
+        let westX = centerX - 2.25;
+        let prevEast = null;
+        let prevWest = null;
+
+        for (let i = 0; i < specs.length; i++) {
+            const sp = specs[i];
+            let x0, x1, z0, z1, pFl, pId, pCell, endWallSide;
+            if (i === 0 || i % 3 === 0) {
+                // Spine room advancing cleanly South (+Z), flush against previous spine room
+                x0 = centerX - sp.w * 0.5;
+                x1 = centerX + sp.w * 0.5;
+                z0 = spineZ;
+                z1 = spineZ + sp.d;
+                spineZ = z1;
+                pFl = prevSpineFl;
+                pId = prevSpineId;
+                pCell = prevSpineCell;
+                endWallSide = 'none';
+            } else if (i % 3 === 1) {
+                // East branch flush against the spine room
+                x0 = prevEast ? eastX : centerX + 2.25;
+                x1 = x0 + sp.w;
+                z0 = spineZ - sp.d;
+                z1 = spineZ;
+                eastX = x1;
+                pFl = prevEast ? prevEast.fl : prevSpineFl;
+                pId = prevEast ? prevEast.id : prevSpineId;
+                pCell = prevEast ? prevEast.cell : prevSpineCell;
+                endWallSide = 'east';
+            } else {
+                // West branch flush against the spine room
+                x1 = prevWest ? westX : centerX - 2.25;
+                x0 = x1 - sp.w;
+                z0 = spineZ - sp.d;
+                z1 = spineZ;
+                westX = x0;
+                pFl = prevWest ? prevWest.fl : prevSpineFl;
+                pId = prevWest ? prevWest.id : prevSpineId;
+                pCell = prevWest ? prevWest.cell : prevSpineCell;
+                endWallSide = 'west';
+            }
+            const cx = 0.5 * (x0 + x1);
+            const cz = 0.5 * (z0 + z1);
+            const rm = mb.addRoom({ id: sp.id, name: sp.name, kind: sp.kind, polygonXZ: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], floorY: 0, ceilingY: sp.openSky ? null : sp.h });
+            const elSlab = mb.addBox({ id: `el-${sp.id}-slab`, roomId: rm, kind: 'slab', material: sp.openSky ? 'court_gravel' : 'limestone_honed', cx, y0: -0.04, cz, dx: sp.w, dy: 0.04, dz: sp.d, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
+            if (!sp.openSky) {
+                mb.addBox({ id: `el-${sp.id}-roof`, roomId: rm, kind: 'roof', material: 'timber_soffit', cx, y0: sp.h, cz, dx: sp.w, dy: 0.40, dz: sp.d, structuralRole: 'primary-bearing', acousticRole: 'roof', collision: false });
+                if (endWallSide === 'east') {
+                    mb.addBox({ id: `el-${sp.id}-wall-e`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x1 - 0.25, y0: 0, cz, dx: 0.5, dy: sp.h, dz: sp.d, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                } else if (endWallSide === 'west') {
+                    mb.addBox({ id: `el-${sp.id}-wall-w`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x0 + 0.25, y0: 0, cz, dx: 0.5, dy: sp.h, dz: sp.d, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                }
+            } else {
+                mb.addOpening({ id: `op-${sp.id}-sky`, hostElementId: elSlab, kind: 'sky-cut', center: [cx, sp.h * 0.5, cz], width: sp.w, height: sp.d, sillY: 0, revealDepth: 0.5, normal: [0, 1, 0], glazed: false, connectsRooms: [rm, 'exterior'] });
+            }
+            const fl = mb.addFloor({ id: `fl-${sp.id}`, roomId: rm, x0, x1, z0, z1, elevationFn: { kind: 'flat', y: 0 }, connects: [pId], clearHeight: sp.openSky ? 8.0 : sp.h, exterior: sp.openSky });
+            const flObj = mb.floors.find((f) => f.id === fl);
+            if (pFl && !pFl.connects.includes(fl)) pFl.connects.push(fl);
+            mb.addCell({ id: `cell-${sp.id}`, roomId: rm, name: sp.name, volumeM3: round(sp.w * sp.d * sp.h, 1), openSkyAreaM2: sp.openSky ? round(sp.w * sp.d, 1) : 0, exterior: sp.openSky, boundsXZ: [x0, x1, z0, z1], floorY: 0, ceilingY: sp.openSky ? 10 : sp.h });
+            mb.addPortal({ id: `pt-${sp.id}`, cellA: pCell, cellB: `cell-${sp.id}`, areaM2: round(sp.d * Math.min(sp.h, 3.0), 2), transmission: sp.openSky ? 0.85 : 1.0 });
+            mb.addProvenance({
+                id: `prov-${sp.id}`,
+                rule: sp.rule,
+                offSwitch: sp.rule,
+                musicalFeature: sp.feature,
+                elementIds: [elSlab],
+                parameter: 'programAnnex',
+                baselineValue: false,
+                computedValue: true,
+                delta: `${round(sp.w, 1)}x${round(sp.d, 1)}x${round(sp.h, 1)}m`,
+                confidence: 0.85,
+                reason: sp.reason,
+            });
+            if (i === 0 || i % 3 === 0) {
+                prevSpineFl = flObj;
+                prevSpineId = fl;
+                prevSpineCell = `cell-${sp.id}`;
+                prevEast = null;
+                prevWest = null;
+                eastX = centerX + 2.25;
+                westX = centerX - 2.25;
+            } else if (i % 3 === 1) {
+                prevEast = { fl: flObj, id: fl, cell: `cell-${sp.id}` };
+            } else {
+                prevWest = { fl: flObj, id: fl, cell: `cell-${sp.id}` };
+            }
+        }
+        // Record the actual register-driven roof height already compiled by solveModularLayout (no mismatched room overwrite!)
+        const regRoom = mb.rooms.find((r) => r.kind === 'interior' && r.ceilingY !== null) || null;
+        if (regRoom) {
+            const roofEl = mb.elements.find((el) => el.roomId === regRoom.id && el.kind === 'roof');
+            mb.addProvenance({
+                id: 'prov-ag-v2-register',
+                rule: 'register',
+                offSwitch: 'register',
+                musicalFeature: 'groups[].register',
+                elementIds: [roofEl?.id || mb.elements.find((el) => el.roomId === regRoom.id)?.id || regRoom.id],
+                parameter: 'compiledCeilingY',
+                baselineValue: regRoom.ceilingY,
+                computedValue: regRoom.ceilingY,
+                delta: 0,
+                confidence: 0.9,
+                reason: `Mean pitch register (${round(ctx.meanRegister, 3)}) sets ${regRoom.name} compiled roof height to ${regRoom.ceilingY} m (matching its 3D roof slab) while keeping form-driven topology stable.`,
+            });
+        }
+    }
+
     mb.sourceDefault = layout.sourceDefault;
     mb.listenerDefault = layout.listenerDefault;
 
@@ -3464,11 +3636,11 @@ export function buildAdaptiveGrammar(ctx, recipe, plate) {
             ...certification,
             sightlinesVerified,
         },
-        description: `Topology-first spatial program compiler (${graph.topologyKind}; themes ${graph.themeSequence.join('-')}) on Cantus's 3.0 m masonry-and-timber kit with full Spiral Array tension authority and certified circulation.`,
+        description: `Topology-first spatial program compiler (${graph.topologyKind}; themes ${graph.themeSequence.join('-')}) on Cantus's 3.0 m masonry-and-timber kit with Spiral Array tension rules and validated conceptual circulation bounds.`,
     };
 
     const model = mb.finalize(ctx.analysis, recipe);
-    // Elevate circulation contract minimums to match Adaptive Grammar's stricter certified bounds
+    // Elevate circulation contract minimums to match Adaptive Grammar's stricter validated bounds
     model.circulation.minClearWidth = MIN_CORRIDOR_WIDTH;
     model.circulation.minHeadroom = MIN_HEADROOM;
     return model;
