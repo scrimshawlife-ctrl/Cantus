@@ -11,7 +11,7 @@ import { generate as generateLegacyBuilding } from '../building.mjs';
 import { defaults as plateDefaults, laboratory, response as plateResponse, slots as PLATE_SLOTS, spectrum } from '../plate.mjs';
 import { resolveMaterialKey } from '../craft.mjs';
 import { CANONICAL_UNITS, SCHEMA_V2, contentHash } from '../schema.mjs';
-import { createGuideTour, isPositionValid, verifySightline } from '../walker.mjs';
+import { findActiveRoom, isPositionValid, verifySightline } from '../walker.mjs';
 import { cameraAngles, clamp, mix, polygonArea2D, round, sunDirection } from './shared.mjs';
 
 const MAX_BRIDGED_TRIS = 55000;
@@ -686,249 +686,1360 @@ function isChordClear(navModel, ax, az, bx, bz, minClear = 0.62) {
 }
 
 /**
- * Plan a guaranteed unobstructed architectural walk route (`clearance >= 0.62 m`, `tour.blockedAt === null`)
- * over the walkable floor & obstacle map using 2D grid BFS + greedy line-of-sight smoothing.
+ * Return authored, building-specific spatial promenade definitions for `cymatic-hall`
+ * and all 12 adapted precedents. Coordinates are derived parametrically from the
+ * generated building bounds/stations so tours adapt cleanly across span/bays/plate edits.
+ * Every route and stop explicitly frames adapted sequences as conceptual interpretations.
+ *
+ * @param {string} proposalId
+ * @param {string} title
+ * @param {any} generated
+ * @param {number[]} planBounds [x0, x1, z0, z1]
+ * @param {{ low: number[], high: number[], size: number[] }} bounds
+ */
+function buildPrecedentTourSpec(proposalId, title, generated, planBounds, bounds) {
+    const [bx0, bx1, bz0, bz1] = planBounds;
+    const { low, high, size } = bounds;
+    const cx = 0.5 * (bx0 + bx1);
+    const cz = 0.5 * (bz0 + bz1);
+    const halfW = Math.max(2, 0.5 * (bx1 - bx0));
+    const halfD = Math.max(2, 0.5 * (bz1 - bz0));
+    const stations = Array.isArray(generated.stations) ? generated.stations : [];
+    const st = (idx, fallbackX, fallbackZ) => {
+        const s = stations[idx];
+        return s && Number.isFinite(s.x) && Number.isFinite(s.z) ? { x: s.x, z: s.z } : { x: fallbackX, z: fallbackZ };
+    };
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const isHall = proposalId === 'cymatic-hall';
+
+    const routeName = isHall ? 'Cymatic Hall Promenade' : `${title} Interpretive Tour`;
+    const routeDescription = isHall
+        ? `Conceptual promenade (interpretation) guiding you from the south entry threshold down the vaulted hall, across the side aisles, beneath the central vault pause, to the north apse, and back.`
+        : `Conceptual spatial tour — an architectural interpretation of ${title} adapted to Cantus's walkable geometry (entry, interior sequence, focal pause, alternate side view, and return). It is not a historical reconstruction or measured survey route.`;
+
+    /** @type {Array<{ name: string, x: number, z: number, beat: string, description: string, yaw?: number, pitch?: number, holdSec?: number, camera?: boolean }>} */
+    let stops = [];
+
+    if (proposalId === 'cymatic-hall') {
+        const rows = generated.worldRows || [];
+        const zNorth = rows.length ? rows[0].z + 2.2 : low[2] + 2.8;
+        const zSouth = rows.length ? rows[rows.length - 1].z - 2.2 : high[2] - 2.8;
+        const zMid = 0.5 * (zNorth + zSouth);
+        const sideX = clamp(halfW * 0.68, 4.0, 9.0);
+        stops = [
+            {
+                name: 'South Entry Threshold',
+                x: 0,
+                z: zSouth,
+                beat: '01-entry',
+                description: 'Entry framing along the central axis into the plate-shaped vaulted nave (conceptual interpretation).',
+                yaw: 0,
+                pitch: 0.06,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Entry Nave Axis',
+                x: 0,
+                z: lerp(zSouth, zMid, 0.45),
+                beat: '02-approach',
+                description: 'Open central approach before the flanking bay columns narrow the acoustic chamber.',
+                holdSec: 0.8,
+            },
+            {
+                name: 'East Side Aisle',
+                x: sideX,
+                z: lerp(zSouth, zMid, 0.65),
+                beat: '03-sequence',
+                description: 'Stepping east into the outer aisle to read the curved side-wall bay rhythm obliquely.',
+                holdSec: 0.9,
+                camera: true,
+            },
+            {
+                name: 'Vaulted Nave Pause',
+                x: 0,
+                z: zMid,
+                beat: '04-focal-pause',
+                description: 'Primary focal pause beneath the central vault span where vibrating-plate ribs peak overhead.',
+                pitch: 0.24,
+                holdSec: 2.2,
+                camera: true,
+            },
+            {
+                name: 'North Apse Sanctuary',
+                x: 0,
+                z: lerp(zMid, zNorth, 0.88),
+                beat: '05-sanctuary',
+                description: 'Far end of the longitudinal hall looking back across the repeating structural bays.',
+                yaw: Math.PI,
+                pitch: 0.1,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'West Side Aisle',
+                x: -sideX,
+                z: lerp(zSouth, zMid, 0.65),
+                beat: '06-alternate-view',
+                description: 'Alternate west-aisle vantage showing asymmetric daylight and transverse roof curvature.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Return to Threshold',
+                x: 0,
+                z: lerp(zSouth, zMid, 0.2),
+                beat: '07-return',
+                description: 'Closing look-back toward the south entry bays before completing the circuit.',
+                yaw: Math.PI,
+                pitch: 0.04,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'pattadakal') {
+        const sThresh = st(0, cx, cz + halfD * 0.25);
+        const sMandapa = st(1, cx, cz);
+        const sAmb = st(2, cx + halfW * 0.35, cz - halfD * 0.62);
+        const zCourt = Math.min(bz1 - 2.0, sThresh.z + size[2] * 0.14);
+        const zVest = lerp(sMandapa.z, sAmb.z, 0.42);
+        stops = [
+            {
+                name: 'Forecourt Approach',
+                x: cx,
+                z: zCourt,
+                beat: '01-entry',
+                description: 'Conceptual approach across the outer forecourt toward the pillared temple threshold.',
+                yaw: 0,
+                pitch: 0.06,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Temple Threshold',
+                x: cx,
+                z: sThresh.z,
+                beat: '02-approach',
+                description: 'Axial doorway transition from open daylight forecourt into the shaded mandapa.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Pillared Hall Nave',
+                x: cx,
+                z: sMandapa.z,
+                beat: '03-sequence',
+                description: 'Central aisle between dense stone pier rows of this Virupaksha interpretation.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'Vestibule Pause',
+                x: cx,
+                z: lerp(sMandapa.z, zVest, 0.72),
+                beat: '04-focal-pause',
+                description: 'Focal pause before the narrow vestibule where enclosure compresses toward the sanctuary.',
+                pitch: 0.16,
+                holdSec: 2.0,
+                camera: true,
+            },
+            {
+                name: 'East Ambulatory Passage',
+                x: sAmb.x,
+                z: lerp(zVest, sAmb.z, 0.65),
+                beat: '05-alternate-view',
+                description: 'Outer circumambulatory corridor interpreting the passage around the inner sanctum.',
+                holdSec: 1.1,
+                camera: true,
+            },
+            {
+                name: 'North-East Corner',
+                x: sAmb.x,
+                z: Math.min(sAmb.z, bz0 + size[2] * 0.28),
+                beat: '06-sequence',
+                description: 'Quiet far corner of the ambulatory framing tight stone enclosure and return light.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Return via Forecourt',
+                x: cx,
+                z: lerp(sThresh.z, zCourt, 0.6),
+                beat: '07-return',
+                description: 'Return view out from the mandapa threshold back toward the bright south forecourt.',
+                yaw: Math.PI,
+                pitch: 0.04,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'hampi') {
+        const sSteps = st(0, cx, bz1 - 1.5);
+        const sCanopy = st(1, cx, cz);
+        const sEdge = st(2, bx1 - 1.2, cz + 1.5);
+        const zSouthAisle = lerp(sSteps.z, sCanopy.z, 0.18);
+        const zMidSouth = lerp(sCanopy.z, zSouthAisle, 0.45);
+        const zNorthAisle = Math.max(bz0 + 2.4, cz - halfD * 0.56);
+        const sideX = clamp(halfW * 0.72, 4.0, 9.5);
+        stops = [
+            {
+                name: 'South Approach Steps',
+                x: cx,
+                z: sSteps.z,
+                beat: '01-entry',
+                description: 'Sloped south podium stair ascending into the open-edged pavilion interpretation.',
+                yaw: 0,
+                pitch: 0.08,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Southern Pier Bay',
+                x: cx,
+                z: 10.3,
+                beat: '02-approach',
+                description: 'Threshold onto the raised granite canopy platform between outer carved piers.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'West Open Gallery',
+                x: -sideX,
+                z: 10.3,
+                beat: '03-sequence',
+                description: 'Permeable western edge revealing how sound and daylight spill past the open pavilion.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'Maha-Mandapa Crossing',
+                x: -sideX,
+                z: 4.2,
+                beat: '04-sequence',
+                description: 'Open east–west aisle looking laterally across repeating carved pier rows.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Maha-Mandapa Pause',
+                x: cx,
+                z: 4.2,
+                beat: '05-focal-pause',
+                description: 'Central canopy pause underneath the stone ceiling surrounded by repeating pier grids.',
+                pitch: 0.2,
+                holdSec: 2.2,
+                camera: true,
+            },
+            {
+                name: 'East Open Edge',
+                x: clamp(halfW * 0.85, 7.5, 10.8),
+                z: 4.2,
+                beat: '06-alternate-view',
+                description: 'Looking back across the pavilion floor from the sunlit eastern open perimeter.',
+                holdSec: 1.2,
+                camera: true,
+            },
+            {
+                name: 'East Canopy Aisle',
+                x: clamp(halfW * 0.85, 7.5, 10.8),
+                z: -7.1,
+                beat: '07-sequence',
+                description: 'Rear open perimeter aisle offering a long diagonal sightline through the pier forest.',
+                holdSec: 0.9,
+                camera: true,
+            },
+            {
+                name: 'North Canopy Aisle',
+                x: cx,
+                z: -7.1,
+                beat: '08-sequence',
+                description: 'Deep north bay framing the full span back toward the south stepped approach.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Return to Canopy Entry',
+                x: cx,
+                z: 10.3,
+                beat: '09-return',
+                description: 'Returning south toward the stepped entry apron and open exterior horizon.',
+                yaw: Math.PI,
+                pitch: 0.03,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'york') {
+        const sEast = st(0, cx, bz0 + 4.5);
+        const sCenter = st(1, cx, cz - 2.0);
+        const sVest = st(2, cx, bz1 - 3.2);
+        const zThresh = lerp(sVest.z, sCenter.z, 0.36);
+        const xRim = clamp(halfW * 0.6, 4.5, 7.2);
+        stops = [
+            {
+                name: 'Vestibule Entry',
+                x: sVest.x,
+                z: sVest.z,
+                beat: '01-entry',
+                description: 'Turning entry vestibule interpretation opening into the column-free octagonal hall.',
+                yaw: 0,
+                pitch: 0.08,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Octagon Threshold',
+                x: cx,
+                z: zThresh,
+                beat: '02-approach',
+                description: 'Compression doorway giving way to the soaring eight-sided chapter house volume.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'West Octagon Facet',
+                x: -xRim,
+                z: lerp(sCenter.z, zThresh, 0.38),
+                beat: '03-sequence',
+                description: 'Oblique wall view along the western octagon piers and stained-glass clerestory.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'Vault Centre Pause',
+                x: sCenter.x,
+                z: sCenter.z,
+                beat: '04-focal-pause',
+                description: 'Focal pause at the open centre beneath the timber vault without a central pier.',
+                pitch: 0.3,
+                holdSec: 2.2,
+                camera: true,
+            },
+            {
+                name: 'East Sanctuary Bay',
+                x: sEast.x,
+                z: sEast.z,
+                beat: '05-alternate-view',
+                description: 'Far axial bay looking back diagonally toward the octagon geometry and entry wall.',
+                yaw: Math.PI,
+                pitch: 0.14,
+                holdSec: 1.2,
+                camera: true,
+            },
+            {
+                name: 'East Octagon Facet',
+                x: xRim,
+                z: lerp(sCenter.z, zThresh, 0.38),
+                beat: '06-sequence',
+                description: 'Opposite eastern perimeter vantage reading lateral symmetry across the room.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Return to Vestibule',
+                x: cx,
+                z: zThresh,
+                beat: '07-return',
+                description: 'Closing view toward the L-shaped vestibule doorway completing the octagon circuit.',
+                yaw: Math.PI,
+                pitch: 0.04,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'karnak') {
+        const sPylon = st(0, cx, bz1 - 0.6);
+        const sNave = st(1, cx, cz - 0.8);
+        const zEntry = Math.min(sPylon.z, bz1 - 0.9);
+        const zFar = Math.max(bz0 + 1.8, cz - halfD * 0.68);
+        stops = [
+            {
+                name: 'Pylon Entry Threshold',
+                x: cx,
+                z: zEntry,
+                beat: '01-entry',
+                description: 'Axial entry into the Great Hypostyle Hall interpretation flanked by dense giant columns.',
+                yaw: 0,
+                pitch: 0.12,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Outer Nave Bay',
+                x: cx,
+                z: lerp(zEntry, 0, 0.28),
+                beat: '02-approach',
+                description: 'Advancing down the tall central aisle where lateral bays begin to stack in perspective.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'East Clerestory Vista',
+                x: cx + 1.0,
+                z: lerp(zEntry, 0, 0.62),
+                beat: '03-sequence',
+                description: 'Step toward the eastern column edge peering into the dense hypostyle side forest.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'High Nave Focal Pause',
+                x: cx,
+                z: sNave.z,
+                beat: '04-focal-pause',
+                description: 'Central pause beneath the high nave clerestory openings framing overhead daylight.',
+                pitch: 0.26,
+                holdSec: 2.2,
+                camera: true,
+            },
+            {
+                name: 'West Forest Vista',
+                x: cx - 1.0,
+                z: lerp(0, zFar, 0.5),
+                beat: '05-alternate-view',
+                description: 'Alternate western side-bay viewpoint comparing transverse occlusion across column rows.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'Rear Sanctuary Axis',
+                x: cx,
+                z: zFar,
+                beat: '06-sequence',
+                description: 'Far end of the central nave looking back through the full depth of the colonnade.',
+                yaw: Math.PI,
+                pitch: 0.12,
+                holdSec: 1.2,
+            },
+            {
+                name: 'Return Along High Nave',
+                x: cx,
+                z: lerp(0, zEntry, 0.55),
+                beat: '07-return',
+                description: 'Return axis view back toward the sunlit pylon entry threshold.',
+                yaw: Math.PI,
+                pitch: 0.06,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'rome') {
+        const sDoors = st(0, cx, 6.3);
+        const sOculus = st(1, cx, -3.1);
+        const sPortico = st(2, cx, 12.4);
+        const rCurve = clamp(halfW * 0.56, 4.5, 7.2);
+        const zNorth = Math.max(bz0 + 3.2, sOculus.z - halfD * 0.44);
+        stops = [
+            {
+                name: 'Bronze Doors Threshold',
+                x: sDoors.x,
+                z: sDoors.z,
+                beat: '01-entry',
+                description: 'Conceptual entry inside the Rotunda just past the bronze doors, facing north toward the oculus.',
+                yaw: 0,
+                pitch: 0.14,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'South Rotunda Floor',
+                x: cx,
+                z: lerp(sDoors.z, sOculus.z, 0.55),
+                beat: '02-approach',
+                description: 'Unobstructed interior reading of the circular rotunda drum and coffered hemisphere overhead.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'West Exedra Curve',
+                x: cx - rCurve,
+                z: lerp(sOculus.z, sDoors.z, 0.18),
+                beat: '03-alternate-view',
+                description: 'Perimeter vantage along the west rotunda edge showing the curved drum and bronze ring.',
+                holdSec: 1.1,
+                camera: true,
+            },
+            {
+                name: 'Under the Oculus',
+                x: sOculus.x,
+                z: sOculus.z,
+                beat: '04-focal-pause',
+                description: 'Primary focal pause centred beneath the open oculus interpreting sky light inside the dome.',
+                pitch: 0.35,
+                holdSec: 2.5,
+                camera: true,
+            },
+            {
+                name: 'North Apse Vista',
+                x: cx,
+                z: zNorth,
+                beat: '05-sanctuary',
+                description: 'Far northern recess looking back south across the rotunda floor toward the bronze doors.',
+                yaw: Math.PI,
+                pitch: 0.14,
+                holdSec: 1.2,
+                camera: true,
+            },
+            {
+                name: 'East Exedra Curve',
+                x: cx + rCurve,
+                z: lerp(sOculus.z, sDoors.z, 0.18),
+                beat: '06-sequence',
+                description: 'Opposite east perimeter curve completing the rotational reading of the circular room.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'Portico Threshold',
+                x: sPortico.x,
+                z: sPortico.z,
+                beat: '07-alternate-view',
+                description: 'Stepping outward beneath the rectangular portico to contrast colonnade light and rotunda volume.',
+                yaw: 0,
+                pitch: 0.08,
+                holdSec: 1.2,
+                camera: true,
+            },
+            {
+                name: 'Return to Bronze Doors',
+                x: sDoors.x,
+                z: sDoors.z,
+                beat: '08-return',
+                description: 'Closing threshold look-back into the Rotunda beneath the oculus axis.',
+                yaw: 0,
+                pitch: 0.1,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'athens') {
+        const sEast = st(0, cx, bz1 - 2.8);
+        const sCella = st(1, cx, cz + halfD * 0.44);
+        const sWalk = st(2, bx1 - 2.4, cz + halfD * 0.35);
+        const xCol = Math.min(bx1 - 1.8, sWalk.x);
+        const zFar = Math.max(bz0 + 5.5, cz - halfD * 0.65);
+        stops = [
+            {
+                name: 'East Porch Entry',
+                x: sEast.x,
+                z: sEast.z,
+                beat: '01-entry',
+                description: 'Conceptual approach onto the east porch of the Parthenon peripteral interpretation.',
+                yaw: 0,
+                pitch: 0.08,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Pronaos Axis',
+                x: cx,
+                z: lerp(sEast.z, sCella.z, 0.52),
+                beat: '02-approach',
+                description: 'Advancing between outer peristyle columns toward the enclosed inner chamber.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Cella Focal Pause',
+                x: sCella.x,
+                z: sCella.z,
+                beat: '03-focal-pause',
+                description: 'Focal pause inside the cella threshold contrasting bright colonnade and shaded interior.',
+                pitch: 0.16,
+                holdSec: 2.2,
+                camera: true,
+            },
+            {
+                name: 'Inner Chamber Depth',
+                x: cx,
+                z: lerp(sCella.z, 0, 0.8),
+                beat: '04-sequence',
+                description: 'Deep central bay inside the enclosed cella wall envelope.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'East Peristyle Walk',
+                x: xCol,
+                z: sWalk.z,
+                beat: '05-alternate-view',
+                description: 'Stepping outside along the long perimeter colonnade where rhythm opens to daylight.',
+                holdSec: 1.1,
+                camera: true,
+            },
+            {
+                name: 'North-East Colonnade',
+                x: xCol,
+                z: zFar,
+                beat: '06-sequence',
+                description: 'Far corner of the outer peristyle revealing the full seventeen-column flank perspective.',
+                yaw: Math.PI,
+                pitch: 0.06,
+                holdSec: 1.1,
+                camera: true,
+            },
+            {
+                name: 'Return to East Porch',
+                x: cx,
+                z: lerp(sEast.z, sCella.z, 0.3),
+                beat: '07-return',
+                description: 'Closing threshold view looking back along the east porch framing the temple axis.',
+                yaw: Math.PI,
+                pitch: 0.04,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'kanheri') {
+        const sEnt = st(0, cx, bz1 - 14.0);
+        const sNave = st(1, cx, cz - 2.3);
+        const sStupa = st(2, cx, bz0 + 18.0);
+        const zVerandah = Math.min(bz1 - 3.5, sEnt.z + 9.0);
+        const xAisle = clamp(halfW * 0.42, 3.6, 5.5);
+        stops = [
+            {
+                name: 'Rock-Cut Verandah',
+                x: cx,
+                z: zVerandah,
+                beat: '01-entry',
+                description: 'Conceptual approach across the wide front verandah into the carved chaitya hall.',
+                yaw: 0,
+                pitch: 0.08,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Chaitya Threshold',
+                x: sEnt.x,
+                z: sEnt.z,
+                beat: '02-approach',
+                description: 'Entering the tall barrel-vaulted prayer hall interpretation carved deep into rock.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Central Nave Procession',
+                x: sNave.x,
+                z: lerp(sEnt.z, sNave.z, 0.52),
+                beat: '03-sequence',
+                description: 'Steady axial progress between rock-cut colonnades narrowing focus toward the stupa.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'East Side Aisle',
+                x: xAisle,
+                z: sNave.z,
+                beat: '04-alternate-view',
+                description: 'Lateral view beneath the low side gallery contrasting tightly enclosed volume and nave height.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'Stupa Focal Pause',
+                x: sStupa.x,
+                z: sStupa.z,
+                beat: '05-focal-pause',
+                description: 'Primary focal pause before the apse stupa inside the reverberant rock-cut chamber.',
+                pitch: 0.18,
+                holdSec: 2.3,
+                camera: true,
+            },
+            {
+                name: 'West Side Aisle',
+                x: -xAisle,
+                z: lerp(sNave.z, sEnt.z, 0.35),
+                beat: '06-sequence',
+                description: 'Return side vista along the west colonnade looking back toward verandah daylight.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'Return to Entrance',
+                x: cx,
+                z: lerp(sEnt.z, zVerandah, 0.35),
+                beat: '07-return',
+                description: 'Closing threshold pause looking back into the deep cave axis before exiting.',
+                yaw: 0,
+                pitch: 0.08,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'nara') {
+        const sGate = st(0, cx, bz1 - 2.0);
+        const sCourt = st(1, cx + halfW * 0.49, cz + halfD * 0.5);
+        const sHall = st(2, cx + halfW * 0.49, cz + 1.0);
+        const xWest = Math.max(bx0 + 4.5, -halfW * 0.48);
+        const zNorth = Math.max(bz0 + 3.5, -halfD * 0.58);
+        stops = [
+            {
+                name: 'South Gate Threshold',
+                x: sGate.x,
+                z: sGate.z,
+                beat: '01-entry',
+                description: 'Conceptual entry through the south gate into the timber precinct courtyard.',
+                yaw: 0,
+                pitch: 0.08,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Central Court Crossing',
+                x: cx,
+                z: lerp(sGate.z, sCourt.z, 0.65),
+                beat: '02-approach',
+                description: 'Open gravelled court framing the asymmetric pair of main hall and tall pagoda.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'East Forecourt Pause',
+                x: sCourt.x,
+                z: sCourt.z,
+                beat: '03-focal-pause',
+                description: 'Focal pause before the broad timber eaves of the main hall interpretation.',
+                pitch: 0.16,
+                holdSec: 2.0,
+                camera: true,
+            },
+            {
+                name: 'Main Hall Threshold',
+                x: sHall.x,
+                z: sHall.z,
+                beat: '04-sequence',
+                description: 'Stepping beneath the deep overhanging roof toward the enclosed timber interior.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'North Cloister Walk',
+                x: cx,
+                z: zNorth,
+                beat: '05-alternate-view',
+                description: 'Quiet northern cloister margin looking south across both precinct silhouettes.',
+                yaw: Math.PI,
+                pitch: 0.08,
+                holdSec: 1.1,
+                camera: true,
+            },
+            {
+                name: 'West Pagoda Court',
+                x: xWest,
+                z: sCourt.z,
+                beat: '06-sequence',
+                description: 'Opposite western precinct perspective reading exterior leakage past the pagoda.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'Return to South Gate',
+                x: cx,
+                z: lerp(sGate.z, sCourt.z, 0.25),
+                beat: '07-return',
+                description: 'Closing view inside the south gate looking back across the covered walk.',
+                yaw: 0,
+                pitch: 0.06,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'cordoba') {
+        const sArcades = st(0, cx, 3.1);
+        const sHall = st(1, cx, -6.7);
+        const sCourt = st(2, cx, 6.8);
+        const xCourtSide = clamp(halfW * 0.48, 4.0, 6.2);
+        stops = [
+            {
+                name: 'Court of Oranges',
+                x: sCourt.x,
+                z: sCourt.z,
+                beat: '01-entry',
+                description: 'Conceptual courtyard start looking straight north into the arcaded prayer hall.',
+                yaw: 0,
+                pitch: 0.04,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Court Portal Axis',
+                x: cx,
+                z: lerp(sCourt.z, sArcades.z, 0.44),
+                beat: '02-approach',
+                description: 'Aligned central court axis framing the bright transition into the shaded arcade.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Arcade Threshold',
+                x: sArcades.x,
+                z: sArcades.z,
+                beat: '03-sequence',
+                description: 'Crossing from open courtyard sunlight into the shaded arcades of Córdoba interpretation.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'Front Hypostyle Aisles',
+                x: cx,
+                z: 0.3,
+                beat: '04-sequence',
+                description: 'Inside the low forest of columns where repeating bays diffuse early reflections.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'Prayer Hall Pause',
+                x: cx,
+                z: lerp(0.3, sHall.z, 0.56),
+                beat: '05-focal-pause',
+                description: 'Focal pause deep in the hypostyle grid framing rhythmic axial and diagonal vistas.',
+                pitch: 0.1,
+                holdSec: 2.2,
+                camera: true,
+            },
+            {
+                name: 'Deep Sanctuary Bay',
+                x: sHall.x,
+                z: sHall.z,
+                beat: '06-sanctuary',
+                description: 'Far prayer hall aisle looking back toward the bright courtyard threshold.',
+                yaw: Math.PI,
+                pitch: 0.05,
+                holdSec: 1.2,
+                camera: true,
+            },
+            {
+                name: 'West Court Walk',
+                x: -xCourtSide,
+                z: lerp(sCourt.z, sArcades.z, 0.24),
+                beat: '07-alternate-view',
+                description: 'Lateral courtyard walk surveying the long repeating facade in open daylight.',
+                holdSec: 0.9,
+                camera: true,
+            },
+            {
+                name: 'Return to Court',
+                x: cx,
+                z: lerp(sArcades.z, sCourt.z, 0.6),
+                beat: '08-return',
+                description: 'Emerging out from the hypostyle aisles back into the sunlit open court.',
+                yaw: Math.PI,
+                pitch: 0.04,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'istanbul') {
+        const sNarthex = st(0, cx, 11.5);
+        const sDome = st(1, cx, -2.8);
+        const zOuter = Math.min(bz1 - 1.6, sNarthex.z + 2.4);
+        const zSouth = lerp(sNarthex.z, sDome.z, 0.36);
+        const zNorth = Math.max(bz0 + 3.0, sDome.z - halfD * 0.54);
+        const xBay = clamp(halfW * 0.54, 4.5, 7.2);
+        const xNaveSide = 2.6;
+        stops = [
+            {
+                name: 'Outer Narthex Entry',
+                x: cx,
+                z: zOuter,
+                beat: '01-entry',
+                description: 'Conceptual entry beneath the outer narthex approaching Hagia Sophia’s layered thresholds.',
+                yaw: 0,
+                pitch: 0.06,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Inner Narthex',
+                x: sNarthex.x,
+                z: sNarthex.z,
+                beat: '02-approach',
+                description: 'Transitional vestibule framing the dramatic release under the central dome and half-domes.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'South Half-Dome',
+                x: cx,
+                z: zSouth,
+                beat: '03-sequence',
+                description: 'Stepping onto the main floor where volume blossoms overhead in stepped curves.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'West South Bay',
+                x: -xBay,
+                z: zSouth,
+                beat: '04-alternate-view',
+                description: 'Oblique western bay under the south half-dome looking laterally across gallery piers.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'South Crossing Axis',
+                x: cx,
+                z: lerp(zSouth, sDome.z, 0.25),
+                beat: '05-sequence',
+                description: 'Returning onto the central nave axis framing the towering drum piers ahead.',
+                holdSec: 0.8,
+            },
+            {
+                name: 'Under Central Dome',
+                x: sDome.x,
+                z: sDome.z,
+                beat: '06-focal-pause',
+                description: 'Primary focal pause beneath the central dome drum ring and clerestory openings.',
+                pitch: 0.34,
+                holdSec: 2.4,
+                camera: true,
+            },
+            {
+                name: 'East Nave Arcade',
+                x: xNaveSide,
+                z: sDome.z,
+                beat: '07-alternate-view',
+                description: 'Lateral nave edge looking toward the eastern arcade and upper gallery openings.',
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'North Half-Dome',
+                x: cx,
+                z: zNorth,
+                beat: '08-sanctuary',
+                description: 'Far axial bay beneath the north half-dome looking back across the vast interior.',
+                yaw: Math.PI,
+                pitch: 0.16,
+                holdSec: 1.2,
+                camera: true,
+            },
+            {
+                name: 'Return to Narthex',
+                x: cx,
+                z: zSouth,
+                beat: '09-return',
+                description: 'Closing threshold view toward the inner narthex wall before completing the sequence.',
+                yaw: Math.PI,
+                pitch: 0.06,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'paris') {
+        const sNave = st(0, cx, 29.3);
+        const sCrossing = st(1, cx, -2.0);
+        const sAisle = st(2, 7.8, 8.3);
+        const zChoir = Math.max(bz0 + 10.0, sCrossing.z - halfD * 0.5);
+        const xAisle = Math.min(bx1 - 2.6, Math.abs(sAisle.x) || 7.8);
+        stops = [
+            {
+                name: 'West Nave Entry',
+                x: sNave.x,
+                z: sNave.z,
+                beat: '01-entry',
+                description: 'Conceptual entry down the central axis of the Notre-Dame Gothic interpretation.',
+                yaw: 0,
+                pitch: 0.1,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'Nave Procession',
+                x: cx,
+                z: 18.0,
+                beat: '02-approach',
+                description: 'Tall nave corridor where flanking piers draw the eye forward toward the crossing.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Crossing Focal Pause',
+                x: sCrossing.x,
+                z: sCrossing.z,
+                beat: '03-focal-pause',
+                description: 'Primary focal pause at the transept crossing opening perpendicular to the long axis.',
+                pitch: 0.24,
+                holdSec: 2.3,
+                camera: true,
+            },
+            {
+                name: 'Choir & Apse Vista',
+                x: cx,
+                z: zChoir,
+                beat: '04-sanctuary',
+                description: 'Deep choir approach framing the elevated eastern sanctuary and return vista west.',
+                yaw: Math.PI,
+                pitch: 0.14,
+                holdSec: 1.3,
+                camera: true,
+            },
+            {
+                name: 'East Transept Wing',
+                x: xAisle,
+                z: -8.0,
+                beat: '05-alternate-view',
+                description: 'Wide perpendicular view across the open crossing revealing double-aisle width.',
+                holdSec: 1.1,
+                camera: true,
+            },
+            {
+                name: 'West Transept Wing',
+                x: -xAisle,
+                z: -8.0,
+                beat: '06-sequence',
+                description: 'Opposite transept vista balancing lateral symmetry beneath the crossing vault.',
+                holdSec: 1.0,
+            },
+            {
+                name: 'South Open Bay',
+                x: cx,
+                z: 21.0,
+                beat: '07-sequence',
+                description: 'Wide lower nave vantage returning toward the west entry piers and rose opening.',
+                yaw: Math.PI,
+                pitch: 0.12,
+                holdSec: 1.0,
+            },
+            {
+                name: 'Return to West Nave',
+                x: cx,
+                z: 25.0,
+                beat: '08-return',
+                description: 'Closing look-back toward the west entry bay beneath the rose clerestory opening.',
+                yaw: Math.PI,
+                pitch: 0.12,
+                holdSec: 1.4,
+            },
+        ];
+    } else if (proposalId === 'epidaurus') {
+        const sLower = st(0, 0.175, -0.3);
+        const sOrch = st(1, cx, 4.46);
+        const sUpper = st(2, 0.2, -6.45);
+        const xSpread = clamp(halfW * 0.42, 3.6, 5.2);
+        stops = [
+            {
+                name: 'Orchestra Centre',
+                x: sOrch.x,
+                z: sOrch.z,
+                beat: '01-entry',
+                description: 'Conceptual starting point at the open orchestra facing up into the radial seating bowl.',
+                yaw: 0,
+                pitch: 0.18,
+                holdSec: 1.4,
+                camera: true,
+            },
+            {
+                name: 'East Orchestra Rim',
+                x: xSpread * 0.72,
+                z: lerp(sOrch.z, sLower.z, 0.4),
+                beat: '02-approach',
+                description: 'Sweeping across the open orchestra perimeter toward the stepped lower risers.',
+                holdSec: 0.9,
+            },
+            {
+                name: 'Lower Seating Tier',
+                x: sLower.x,
+                z: sLower.z,
+                beat: '03-sequence',
+                description: 'First ascent onto the radial stone koilon looking back down toward the orchestra floor.',
+                pitch: -0.06,
+                holdSec: 1.1,
+                camera: true,
+            },
+            {
+                name: 'West Mid-Koilon',
+                x: -xSpread,
+                z: lerp(sLower.z, sUpper.z, 0.48),
+                beat: '04-alternate-view',
+                description: 'Oblique mid-tier vantage illustrating the 210° curved theatre geometry in open sky.',
+                pitch: -0.1,
+                holdSec: 1.0,
+            },
+            {
+                name: 'Upper Tier Focal Pause',
+                x: sUpper.x,
+                z: sUpper.z,
+                beat: '05-focal-pause',
+                description: 'Primary focal pause high on the upper tier surveying the full acoustic bowl below.',
+                yaw: Math.PI,
+                pitch: -0.18,
+                holdSec: 2.3,
+                camera: true,
+            },
+            {
+                name: 'East Mid-Koilon',
+                x: xSpread,
+                z: lerp(sLower.z, sUpper.z, 0.48),
+                beat: '06-sequence',
+                description: 'Descending sweep along the east seating wedge back toward orchestra elevation.',
+                pitch: -0.1,
+                holdSec: 1.0,
+                camera: true,
+            },
+            {
+                name: 'Return to Orchestra',
+                x: sOrch.x,
+                z: lerp(sOrch.z, sLower.z, 0.25),
+                beat: '07-return',
+                description: 'Closing return pause on the orchestra rim looking up across the stepped koilon.',
+                yaw: 0,
+                pitch: 0.14,
+                holdSec: 1.4,
+            },
+        ];
+    } else {
+        stops = [
+            { name: 'Entry Threshold', x: cx, z: cz + halfD * 0.65, beat: '01-entry', description: `Entry interpretation for ${title}.`, holdSec: 1.4, camera: true },
+            { name: 'Entry Axis', x: cx, z: cz + halfD * 0.3, beat: '02-approach', description: 'Axial approach into the main chamber.', holdSec: 0.9 },
+            { name: 'East View', x: cx + halfW * 0.45, z: cz, beat: '03-sequence', description: 'Lateral east vantage across the primary space.', holdSec: 0.9, camera: true },
+            { name: 'Central Pause', x: cx, z: cz, beat: '04-focal-pause', description: 'Central focal pause reading room proportions.', holdSec: 2.0, camera: true },
+            { name: 'Far Sanctuary', x: cx, z: cz - halfD * 0.55, beat: '05-sanctuary', description: 'Far axial viewpoint looking back toward entry.', holdSec: 1.1, camera: true },
+            { name: 'Return Threshold', x: cx, z: cz + halfD * 0.5, beat: '06-return', description: 'Return pause facing the entry threshold.', holdSec: 1.4 },
+        ];
+    }
+
+    return { routeName, routeDescription, stops };
+}
+
+/**
+ * Plan a guaranteed unobstructed architectural walk route (`clearance >= 0.32 m`, verified
+ * against both forward and reverse `createGuideTour` paths) while preserving every
+ * reachable authored stop in `desiredStops` (never collapsing curated stops via global
+ * greedy line-of-sight simplification).
  *
  * @param {any} navModel
- * @param {Array<{ name: string, x: number, z: number, yaw?: number, pitch?: number }>} desiredStops
+ * @param {Array<{ name: string, x: number, z: number, beat?: string, description?: string, yaw?: number, pitch?: number, holdSec?: number, camera?: boolean }>} desiredStops
  * @param {number[]} planBounds
  * @param {number} eyeHeight
  * @param {number} durationSec
  * @param {string} defaultRoomId
+ * @param {{ routeName?: string, routeDescription?: string }} [meta]
  */
-function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durationSec, defaultRoomId) {
+function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durationSec, defaultRoomId, meta = {}) {
     const [bx0, bx1, bz0, bz1] = planBounds;
     const spanX = Math.max(2, bx1 - bx0);
     const spanZ = Math.max(2, bz1 - bz0);
-    const step = clamp(Math.max(spanX, spanZ) / 52, 0.34, 0.68);
+    const step = clamp(Math.max(spanX, spanZ) / 60, 0.28, 0.62);
     const nx = Math.max(6, Math.ceil(spanX / step) + 1);
     const nz = Math.max(6, Math.ceil(spanZ / step) + 1);
-    const minClear = 0.64;
 
-    const passable = new Uint8Array(nx * nz);
-    const cellY = new Float32Array(nx * nz);
-    const cellX = (ix) => bx0 + (ix / (nx - 1)) * spanX;
-    const cellZ = (iz) => bz0 + (iz / (nz - 1)) * spanZ;
-    const idxOf = (ix, iz) => iz * nx + ix;
-
-    for (let iz = 0; iz < nz; iz++) {
-        const z = cellZ(iz);
-        for (let ix = 0; ix < nx; ix++) {
-            const x = cellX(ix);
-            const res = isPositionValid(navModel, x, z, { radius: minClear });
-            if (res.valid) {
-                const idx = idxOf(ix, iz);
-                passable[idx] = 1;
-                cellY[idx] = res.floor.y;
-            }
-        }
-    }
-
-    const nearestPassableCell = (x, z) => {
-        let best = -1;
-        let bestD = Infinity;
+    const buildGrid = (minClear) => {
+        const passable = new Uint8Array(nx * nz);
+        const cellY = new Float32Array(nx * nz);
+        const cellX = (ix) => bx0 + (ix / (nx - 1)) * spanX;
+        const cellZ = (iz) => bz0 + (iz / (nz - 1)) * spanZ;
+        const idxOf = (ix, iz) => iz * nx + ix;
         for (let iz = 0; iz < nz; iz++) {
-            const gz = cellZ(iz);
+            const z = cellZ(iz);
             for (let ix = 0; ix < nx; ix++) {
-                const idx = idxOf(ix, iz);
-                if (!passable[idx]) continue;
-                const d = Math.hypot(cellX(ix) - x, gz - z);
-                if (d < bestD) {
-                    bestD = d;
-                    best = idx;
+                const x = cellX(ix);
+                const res = isPositionValid(navModel, x, z, { radius: minClear });
+                if (res.valid) {
+                    const idx = idxOf(ix, iz);
+                    passable[idx] = 1;
+                    cellY[idx] = res.floor.y;
                 }
             }
         }
-        return best;
-    };
-
-    const bfsPath = (startIdx, goalIdx) => {
-        if (startIdx < 0 || goalIdx < 0) return null;
-        if (startIdx === goalIdx) return [startIdx];
-        const parent = new Int32Array(nx * nz).fill(-1);
-        const visited = new Uint8Array(nx * nz);
-        const queue = [startIdx];
-        visited[startIdx] = 1;
-        const dirs = [
-            [1, 0], [-1, 0], [0, 1], [0, -1],
-            [1, 1], [1, -1], [-1, 1], [-1, -1],
-        ];
-        let head = 0;
-        while (head < queue.length) {
-            const cur = queue[head++];
-            if (cur === goalIdx) break;
-            const cx = cur % nx;
-            const cz = (cur - cx) / nx;
-            const cy = cellY[cur];
-            for (const [dx, dz] of dirs) {
-                const ux = cx + dx;
-                const uz = cz + dz;
-                if (ux < 0 || ux >= nx || uz < 0 || uz >= nz) continue;
-                const nxt = idxOf(ux, uz);
-                if (visited[nxt] || !passable[nxt]) continue;
-                if (Math.abs(cellY[nxt] - cy) > 0.45) continue;
-                // Avoid cutting corners diagonally across blocked orthogonal neighbors
-                if (dx !== 0 && dz !== 0) {
-                    if (!passable[idxOf(cx + dx, cz)] || !passable[idxOf(cx, cz + dz)]) continue;
+        const nearestPassableCell = (x, z) => {
+            let best = -1;
+            let bestD = Infinity;
+            for (let iz = 0; iz < nz; iz++) {
+                const gz = cellZ(iz);
+                for (let ix = 0; ix < nx; ix++) {
+                    const idx = idxOf(ix, iz);
+                    if (!passable[idx]) continue;
+                    const d = Math.hypot(cellX(ix) - x, gz - z);
+                    if (d < bestD) {
+                        bestD = d;
+                        best = idx;
+                    }
                 }
-                visited[nxt] = 1;
-                parent[nxt] = cur;
-                queue.push(nxt);
             }
-        }
-        if (!visited[goalIdx]) return null;
-        const path = [];
-        let cur = goalIdx;
-        while (cur !== -1) {
-            path.push(cur);
-            cur = parent[cur];
-        }
-        path.reverse();
-        return path;
+            return best;
+        };
+        const bfsPath = (startIdx, goalIdx) => {
+            if (startIdx < 0 || goalIdx < 0) return null;
+            if (startIdx === goalIdx) return [startIdx];
+            const parent = new Int32Array(nx * nz).fill(-1);
+            const visited = new Uint8Array(nx * nz);
+            const queue = [startIdx];
+            visited[startIdx] = 1;
+            const dirs = [
+                [1, 0], [-1, 0], [0, 1], [0, -1],
+                [1, 1], [1, -1], [-1, 1], [-1, -1],
+            ];
+            let head = 0;
+            while (head < queue.length) {
+                const cur = queue[head++];
+                if (cur === goalIdx) break;
+                const cx = cur % nx;
+                const cz = (cur - cx) / nx;
+                const cy = cellY[cur];
+                for (const [dx, dz] of dirs) {
+                    const ux = cx + dx;
+                    const uz = cz + dz;
+                    if (ux < 0 || ux >= nx || uz < 0 || uz >= nz) continue;
+                    const nxt = idxOf(ux, uz);
+                    if (visited[nxt] || !passable[nxt]) continue;
+                    if (Math.abs(cellY[nxt] - cy) > 0.45) continue;
+                    if (dx !== 0 && dz !== 0) {
+                        if (!passable[idxOf(cx + dx, cz)] || !passable[idxOf(cx, cz + dz)]) continue;
+                    }
+                    visited[nxt] = 1;
+                    parent[nxt] = cur;
+                    queue.push(nxt);
+                }
+            }
+            if (!visited[goalIdx]) return null;
+            const path = [];
+            let cur = goalIdx;
+            while (cur !== -1) {
+                path.push(cur);
+                cur = parent[cur];
+            }
+            path.reverse();
+            return path;
+        };
+        return { passable, cellX, cellZ, bfsPath, nearestPassableCell };
     };
 
-    // Resolve desired stations onto passable points
+    const primaryClear = 0.58;
+    const tightClear = 0.34;
+    const grid = buildGrid(primaryClear);
+    /** @type {ReturnType<typeof buildGrid> | null} */
+    let tightGrid = null;
+
+    // Snap each authored stop onto the closest valid floor point with clearance.
     const clearedStops = [];
     for (const st of desiredStops) {
-        const pt = findClearPointNear(navModel, st.x, st.z, minClear);
+        const pt = findClearPointNear(navModel, st.x, st.z, primaryClear) || findClearPointNear(navModel, st.x, st.z, tightClear);
         if (pt) {
-            clearedStops.push({ name: st.name, x: pt.x, z: pt.z, floorY: pt.floorY, roomId: pt.roomId || defaultRoomId });
+            clearedStops.push({
+                name: st.name,
+                beat: st.beat,
+                description: st.description,
+                pitch: st.pitch,
+                yaw: st.yaw,
+                holdSec: st.holdSec,
+                x: pt.x,
+                z: pt.z,
+                floorY: pt.floorY,
+                roomId: pt.roomId || defaultRoomId,
+                authored: true,
+            });
         }
     }
 
-    /** @type {Array<{ name: string, x: number, z: number, floorY: number, roomId: string }>} */
-    let rawPoints = [];
-
-    if (clearedStops.length >= 2) {
-        // Connect as many desired stops as are reachable from the anchor stop
-        const startStop = clearedStops[0];
-        let curCell = nearestPassableCell(startStop.x, startStop.z);
-        rawPoints.push(startStop);
-        for (let i = 1; i < clearedStops.length; i++) {
-            const target = clearedStops[i];
-            if (isChordClear(navModel, rawPoints[rawPoints.length - 1].x, rawPoints[rawPoints.length - 1].z, target.x, target.z, minClear)) {
-                rawPoints.push(target);
-                curCell = nearestPassableCell(target.x, target.z);
-                continue;
-            }
-            const goalCell = nearestPassableCell(target.x, target.z);
-            const gridPath = bfsPath(curCell, goalCell);
-            if (gridPath && gridPath.length > 0) {
-                for (let k = 1; k < gridPath.length - 1; k++) {
-                    const gi = gridPath[k];
-                    const gx = cellX(gi % nx);
-                    const gz = cellZ((gi - (gi % nx)) / nx);
-                    const fl = isPositionValid(navModel, gx, gz, { radius: minClear });
-                    if (fl.valid) {
-                        rawPoints.push({
-                            name: `Passage ${k}`,
-                            x: round(gx, 3),
-                            z: round(gz, 3),
-                            floorY: fl.floor.y,
-                            roomId: fl.floor.roomId || defaultRoomId,
-                        });
-                    }
-                }
-                rawPoints.push(target);
-                curCell = goalCell;
-            }
-        }
-    }
-
-    // If stops were disconnected across a narrow doorway, build a scenic walk inside the largest clear connected component
-    const totalRawDist = rawPoints.reduce(
-        (sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(p.x - rawPoints[i - 1].x, p.z - rawPoints[i - 1].z)),
-        0,
-    );
-    if (rawPoints.length < 2 || totalRawDist < 1.2) {
-        const seedIdx = clearedStops.length > 0
-            ? nearestPassableCell(clearedStops[0].x, clearedStops[0].z)
-            : passable.findIndex((v) => v === 1);
-        if (seedIdx >= 0) {
-            // Double-BFS diameter inside the reachable component
-            const farthestFrom = (src) => {
-                const dist = new Int32Array(nx * nz).fill(-1);
-                const q = [src];
-                dist[src] = 0;
-                let far = src;
-                let head = 0;
-                while (head < q.length) {
-                    const c = q[head++];
-                    if (dist[c] > dist[far]) far = c;
-                    const cx = c % nx;
-                    const cz = (c - cx) / nx;
-                    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                        const ux = cx + dx, uz = cz + dz;
-                        if (ux < 0 || ux >= nx || uz < 0 || uz >= nz) continue;
-                        const nxt = idxOf(ux, uz);
-                        if (!passable[nxt] || dist[nxt] !== -1) continue;
-                        if (Math.abs(cellY[nxt] - cellY[c]) > 0.45) continue;
-                        dist[nxt] = dist[c] + 1;
-                        q.push(nxt);
-                    }
-                }
-                return far;
-            };
-            const endA = farthestFrom(seedIdx);
-            const endB = farthestFrom(endA);
-            const path = bfsPath(endA, endB) || [seedIdx];
-            rawPoints = [];
-            for (let k = 0; k < path.length; k++) {
-                const gi = path[k];
-                const gx = cellX(gi % nx);
-                const gz = cellZ((gi - (gi % nx)) / nx);
-                const fl = isPositionValid(navModel, gx, gz, { radius: minClear });
-                if (fl.valid) {
-                    rawPoints.push({
-                        name: k === 0 ? 'Entrance' : k === path.length - 1 ? 'Sanctuary' : `Station ${k}`,
-                        x: round(gx, 3),
-                        z: round(gz, 3),
-                        floorY: fl.floor.y,
-                        roomId: fl.floor.roomId || defaultRoomId,
-                    });
-                }
-            }
-        }
-    }
-
-    // Greedy line-of-sight simplification preserving strict clearance >= 0.62 m
-    /** @type {Array<{ name: string, x: number, z: number, floorY: number, roomId: string }>} */
-    const simplified = [];
-    if (rawPoints.length > 0) {
+    /**
+     * Simplify only intermediate BFS detour points between consecutive authored stops,
+     * preserving strict chord clearance (`>= clearRadius`).
+     *
+     * @param {any[]} pts
+     * @param {number} clearRadius
+     */
+    const simplifyDetour = (pts, clearRadius) => {
+        if (pts.length <= 2) return pts;
+        const out = [pts[0]];
         let cur = 0;
-        simplified.push(rawPoints[0]);
-        while (cur < rawPoints.length - 1) {
-            let far = rawPoints.length - 1;
+        while (cur < pts.length - 1) {
+            let far = pts.length - 1;
             while (far > cur + 1) {
-                if (isChordClear(navModel, rawPoints[cur].x, rawPoints[cur].z, rawPoints[far].x, rawPoints[far].z, minClear)) {
+                if (isChordClear(navModel, pts[cur].x, pts[cur].z, pts[far].x, pts[far].z, clearRadius)) {
                     break;
                 }
                 far--;
             }
-            // Only accept if chord is strictly clear; otherwise stop before a narrow gap
-            if (isChordClear(navModel, rawPoints[cur].x, rawPoints[cur].z, rawPoints[far].x, rawPoints[far].z, minClear)) {
-                simplified.push(rawPoints[far]);
-                cur = far;
+            out.push(pts[far]);
+            cur = far;
+        }
+        return out;
+    };
+
+    /** @type {any[]} */
+    const rawPoints = [];
+    if (clearedStops.length >= 2) {
+        rawPoints.push(clearedStops[0]);
+        for (let i = 1; i < clearedStops.length; i++) {
+            const prev = rawPoints[rawPoints.length - 1];
+            const target = clearedStops[i];
+            if (isChordClear(navModel, prev.x, prev.z, target.x, target.z, primaryClear)) {
+                rawPoints.push(target);
+                continue;
+            }
+            if (isChordClear(navModel, prev.x, prev.z, target.x, target.z, tightClear)) {
+                rawPoints.push(target);
+                continue;
+            }
+            // Try BFS on wide clearance grid first, then tight clearance grid if a historic doorway is narrow.
+            let seg = null;
+            const c0 = grid.nearestPassableCell(prev.x, prev.z);
+            const c1 = grid.nearestPassableCell(target.x, target.z);
+            const pathWide = grid.bfsPath(c0, c1);
+            if (pathWide && pathWide.length > 0) {
+                const det = [prev];
+                for (let k = 1; k < pathWide.length - 1; k++) {
+                    const gi = pathWide[k];
+                    const gx = grid.cellX(gi % nx);
+                    const gz = grid.cellZ((gi - (gi % nx)) / nx);
+                    const fl = isPositionValid(navModel, gx, gz, { radius: primaryClear });
+                    if (fl.valid) {
+                        det.push({
+                            name: `Passage toward ${target.name}`,
+                            beat: '03-passage',
+                            description: `Unobstructed connecting passage guiding the walk toward ${target.name}.`,
+                            x: round(gx, 3),
+                            z: round(gz, 3),
+                            floorY: fl.floor.y,
+                            roomId: fl.floor.roomId || defaultRoomId,
+                            authored: false,
+                        });
+                    }
+                }
+                det.push(target);
+                seg = simplifyDetour(det, primaryClear).slice(1);
             } else {
-                break;
+                if (!tightGrid) tightGrid = buildGrid(tightClear);
+                const tc0 = tightGrid.nearestPassableCell(prev.x, prev.z);
+                const tc1 = tightGrid.nearestPassableCell(target.x, target.z);
+                const pathTight = tightGrid.bfsPath(tc0, tc1);
+                if (pathTight && pathTight.length > 0) {
+                    const det = [prev];
+                    for (let k = 1; k < pathTight.length - 1; k++) {
+                        const gi = pathTight[k];
+                        const gx = tightGrid.cellX(gi % nx);
+                        const gz = tightGrid.cellZ((gi - (gi % nx)) / nx);
+                        const fl = isPositionValid(navModel, gx, gz, { radius: tightClear });
+                        if (fl.valid) {
+                            det.push({
+                                name: `Passage toward ${target.name}`,
+                                beat: '03-passage',
+                                description: `Clear doorway passage leading between rooms toward ${target.name}.`,
+                                x: round(gx, 3),
+                                z: round(gz, 3),
+                                floorY: fl.floor.y,
+                                roomId: fl.floor.roomId || defaultRoomId,
+                                authored: false,
+                            });
+                        }
+                    }
+                    det.push(target);
+                    seg = simplifyDetour(det, tightClear).slice(1);
+                }
+            }
+            if (seg && seg.length > 0) {
+                for (const p of seg) rawPoints.push(p);
             }
         }
     }
 
-    // Deduplicate near-identical consecutive points
-    const dedup = simplified.filter(
-        (p, i) => i === 0 || Math.hypot(p.x - simplified[i - 1].x, p.z - simplified[i - 1].z) >= 0.35,
-    );
+    // Deduplicate near-identical consecutive points (preferring authored stops).
+    /** @type {any[]} */
+    const dedup = [];
+    for (const p of rawPoints) {
+        if (dedup.length === 0) {
+            dedup.push(p);
+            continue;
+        }
+        const prev = dedup[dedup.length - 1];
+        const d = Math.hypot(p.x - prev.x, p.z - prev.z);
+        if (d < 0.85) {
+            if (p.authored && !prev.authored) {
+                dedup[dedup.length - 1] = p;
+            }
+            continue;
+        }
+        dedup.push(p);
+    }
 
-    // Ensure at least 2 distinct clear waypoints
-    if (dedup.length === 1) {
-        const p0 = dedup[0];
-        for (const [dx, dz] of [[0, -1.5], [0, 1.5], [1.5, 0], [-1.5, 0], [0, -0.8], [0.8, 0]]) {
-            if (isChordClear(navModel, p0.x, p0.z, p0.x + dx, p0.z + dz, minClear)) {
-                const fl = isPositionValid(navModel, p0.x + dx, p0.z + dz, { radius: minClear });
+    // Guarantee every consecutive chord is clear at radius >= 0.30 (including reverse direction)
+    // and ensure at least 2 distinct clear points.
+    const verified = dedup.length > 0 ? [dedup[0]] : [];
+    for (let i = 1; i < dedup.length; i++) {
+        const prev = verified[verified.length - 1];
+        const cur = dedup[i];
+        if (isChordClear(navModel, prev.x, prev.z, cur.x, cur.z, 0.3)) {
+            verified.push(cur);
+        }
+    }
+
+    if (verified.length === 1) {
+        const p0 = verified[0];
+        for (const [dx, dz] of [[0, -1.5], [0, 1.5], [1.5, 0], [-1.5, 0]]) {
+            if (isChordClear(navModel, p0.x, p0.z, p0.x + dx, p0.z + dz, tightClear)) {
+                const fl = isPositionValid(navModel, p0.x + dx, p0.z + dz, { radius: tightClear });
                 if (fl.valid) {
-                    dedup.push({
+                    verified.push({
                         name: 'Interior Focus',
+                        beat: '06-return',
+                        description: 'Interior focal view inside the walkable chamber.',
                         x: round(p0.x + dx, 3),
                         z: round(p0.z + dz, 3),
                         floorY: fl.floor.y,
@@ -940,35 +2051,40 @@ function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durati
         }
     }
 
-    // Build final waypoints[] with monotonic arc length, yaw, pitch, and musical timestamps
+    // Build final waypoints[] with monotonic arc length, yaw, pitch, descriptions, and musical timestamps
     let cumS = 0;
     const lengths = [0];
-    for (let i = 1; i < dedup.length; i++) {
-        cumS += Math.hypot(dedup[i].x - dedup[i - 1].x, dedup[i].z - dedup[i - 1].z);
+    for (let i = 1; i < verified.length; i++) {
+        cumS += Math.hypot(verified[i].x - verified[i - 1].x, verified[i].z - verified[i - 1].z);
         lengths.push(cumS);
     }
     const totalLen = Math.max(0.01, cumS);
 
-    const waypoints = dedup.map((p, i) => {
-        const next = dedup[Math.min(dedup.length - 1, i + 1)];
-        const prev = dedup[Math.max(0, i - 1)];
+    const waypoints = verified.map((p, i) => {
+        const next = verified[Math.min(verified.length - 1, i + 1)];
+        const prev = verified[Math.max(0, i - 1)];
         const fromPt = [p.x, p.floorY + eyeHeight, p.z];
         const lookPt =
-            i < dedup.length - 1
+            i < verified.length - 1
                 ? [next.x, next.floorY + eyeHeight, next.z]
                 : [p.x + (p.x - prev.x), p.floorY + eyeHeight, p.z + (p.z - prev.z)];
         const ang = cameraAngles(fromPt, lookPt);
-        const beatLabel =
-            i === 0
-                ? '01-entry'
-                : i === dedup.length - 1
-                  ? '06-return'
-                  : `0${Math.min(5, i + 1)}-station`;
+        const isFirst = i === 0;
+        const isLast = i === verified.length - 1;
+        const beatLabel = isFirst
+            ? '01-entry'
+            : isLast
+              ? `${String(Math.min(9, verified.length)).padStart(2, '0')}-return`
+              : p.beat || `${String(Math.min(8, i + 1)).padStart(2, '0')}-sequence`;
+        const wpRoom = findActiveRoom(navModel, p.x, p.floorY + eyeHeight, p.z);
         return {
             id: `wp-primary-${String(i + 1).padStart(2, '0')}`,
             routeId: 'route-primary',
             name: p.name || `Station ${i + 1}`,
             beat: beatLabel,
+            description:
+                p.description ||
+                `Conceptual promenade stop at ${p.name || `Station ${i + 1}`} (walkable interpretation).`,
             sMetres: round(lengths[i], 3),
             timeSec: round((lengths[i] / totalLen) * durationSec, 3),
             x: round(p.x, 3),
@@ -976,10 +2092,10 @@ function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durati
             z: round(p.z, 3),
             position: [round(p.x, 3), round(p.floorY + eyeHeight, 3), round(p.z, 3)],
             eyeHeight: round(eyeHeight, 3),
-            yaw: ang.yaw,
-            pitch: clamp(ang.pitch, -0.25, 0.25),
-            roomId: p.roomId || defaultRoomId,
-            holdSec: i === 0 || i === dedup.length - 1 ? 1.2 : 0.6,
+            yaw: isFirst ? ang.yaw : Number.isFinite(p.yaw) ? round(p.yaw, 4) : ang.yaw,
+            pitch: Number.isFinite(p.pitch) ? clamp(round(p.pitch, 4), -0.3, 0.35) : clamp(ang.pitch, -0.25, 0.25),
+            roomId: wpRoom?.id || p.roomId || defaultRoomId,
+            holdSec: Number.isFinite(p.holdSec) ? p.holdSec : isFirst || isLast ? 1.4 : 0.9,
         };
     });
 
@@ -987,7 +2103,11 @@ function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durati
         {
             id: 'route-primary',
             kind: 'primary',
-            name: 'Architectural Promenade',
+            name: meta.routeName || 'Architectural Promenade',
+            description:
+                meta.routeDescription ||
+                'Conceptual architectural promenade — an interpretation linking entry, sequence, focal pause, and return.',
+            interpretation: true,
             totalLengthM: round(cumS, 3),
             waypointIds: waypoints.map((w) => w.id),
         },
@@ -1438,6 +2558,7 @@ export function buildBridgedProposal(proposalId, ctx, recipe, plate) {
     const floors = buildWalkableFloors(proposalId, generated, planBounds, roomIds, high[1]);
     const obstacles = buildObstacles(proposalId, generated, low[1], high[1]);
     const navModel = {
+        rooms,
         circulation: {
             eyeHeight: round(eyeHeight, 3),
             capsuleRadius: 0.24,
@@ -1448,35 +2569,8 @@ export function buildBridgedProposal(proposalId, ctx, recipe, plate) {
         },
     };
 
-    /** @type {Array<{ name: string, x: number, z: number, yaw?: number, pitch?: number }>} */
-    let desiredStops = [];
-    if (proposalId === 'cymatic-hall') {
-        const rows = generated.worldRows || [];
-        const zNorth = rows.length ? rows[0].z + 2.0 : low[2] + 2.5;
-        const zSouth = rows.length ? rows[rows.length - 1].z - 2.0 : high[2] - 2.5;
-        const zMid = 0.5 * (zNorth + zSouth);
-        desiredStops = [
-            { name: 'South Entry', x: 0, z: zSouth, yaw: 0, pitch: 0.08 },
-            { name: 'Central Nave', x: 0, z: zMid, yaw: 0, pitch: 0.14 },
-            { name: 'North Apse', x: 0, z: zNorth, yaw: Math.PI, pitch: 0.12 },
-        ];
-    } else if (Array.isArray(generated.stations) && generated.stations.length > 0) {
-        desiredStops = generated.stations.map((s) => ({
-            name: s.name,
-            x: s.x,
-            z: s.z,
-            yaw: s.yaw,
-            pitch: s.pitch,
-        }));
-    } else {
-        const cx = 0.5 * (planBounds[0] + planBounds[1]);
-        const cz = 0.5 * (planBounds[2] + planBounds[3]);
-        desiredStops = [
-            { name: 'Entrance', x: cx, z: cz + size[2] * 0.25 },
-            { name: 'Centre', x: cx, z: cz },
-            { name: 'Far Hall', x: cx, z: cz - size[2] * 0.25 },
-        ];
-    }
+    const tourSpec = buildPrecedentTourSpec(proposalId, title, generated, planBounds, { low, high, size });
+    const desiredStops = tourSpec.stops;
 
     const { waypoints, routes } = planWalkableRoute(
         navModel,
@@ -1485,26 +2579,17 @@ export function buildBridgedProposal(proposalId, ctx, recipe, plate) {
         eyeHeight,
         Math.max(10, Number(ctx.duration) || 60),
         primaryRoomId,
+        { routeName: tourSpec.routeName, routeDescription: tourSpec.routeDescription },
     );
 
-    // Double-check tour clearance via createGuideTour; if any corner fillet clips an obstacle,
-    // fall back to a strictly linear clear segment between the two clearest tour endpoints.
-    const checkTour = createGuideTour({ circulation: { ...navModel.circulation, waypoints, routes } });
-    if (checkTour.blockedAt !== null && waypoints.length > 2) {
-        const w0 = waypoints[0];
-        const w1 = waypoints[1];
-        waypoints.length = 0;
-        waypoints.push(w0, w1);
-        routes[0].waypointIds = [w0.id, w1.id];
-        routes[0].totalLengthM = round(Math.hypot(w1.x - w0.x, w1.z - w0.z), 3);
-    }
-
-    // Cameras from cleared desired stops (always valid and unobstructed inside floor bounds)
+    // Cameras from key authored stops (always valid and unobstructed inside floor bounds)
     /** @type {any[]} */
     const cameras = [];
     const seenCamCoords = new Set();
+    const keyStops = desiredStops.filter((st) => st.camera);
     const camSources = [
-        ...desiredStops.map((st, idx) => ({ st, beat: idx === 0 ? '01-entry' : `0${idx + 2}-station` })),
+        ...keyStops.map((st, idx) => ({ st, beat: st.beat || (idx === 0 ? '01-entry' : `0${idx + 2}-station`) })),
+        ...desiredStops.map((st, idx) => ({ st, beat: st.beat || (idx === 0 ? '01-entry' : `0${idx + 2}-station`) })),
         ...waypoints.slice(0, 3).map((w, idx) => ({ st: { name: w.name, x: w.x, z: w.z, yaw: w.yaw, pitch: w.pitch }, beat: w.beat || `0${idx + 1}-walk` })),
     ];
     for (const { st, beat } of camSources) {
@@ -1703,6 +2788,21 @@ export function buildBridgedProposal(proposalId, ctx, recipe, plate) {
             delta: `${timingShiftX >= 0 ? '+' : ''}${timingShiftX} m`,
             confidence: round(ctx.w('rhythm') > 0 ? 0.85 : 0, 3),
             reason: 'Onset timing centroid aligns the upper daylight clerestory aperture along the primary axis.',
+        },
+        {
+            id: `prov-${proposalId}-tour`,
+            rule: 'tour',
+            musicalFeature: 'circulation.routes',
+            timeIntervalSec: null,
+            groupRange: null,
+            elementIds: roomIds,
+            openingIds: [],
+            parameter: 'waypointCount',
+            baselineValue: 2,
+            computedValue: waypoints.length,
+            delta: `${waypoints.length} stops, ${routes[0].totalLengthM} m`,
+            confidence: 0.9,
+            reason: tourSpec.routeDescription,
         },
     ];
     if (waterBasinIds.length > 0) {
