@@ -367,10 +367,114 @@ function printTable(title, rows) {
     }
 }
 
+function assertNoV2Overlaps(model, label) {
+    const v2Rooms = new Set(
+        (model.provenance || [])
+            .filter((p) => p.parameter === 'perimeterRoom' || p.parameter === 'roomAddition' || p.parameter === 'excavatedRoom' || p.parameter === 'programAnnex')
+            .map((p) => p.id.replace(/^prov-/, '')),
+    );
+    const v2Els = (model.elements || []).filter((e) => v2Rooms.has(e.roomId) && e.id.startsWith(`el-${e.roomId}-`));
+    const all = (model.elements || []).filter((e) => e.kind !== 'earth-mass' && e.structuralRole !== 'site' && e.bounds?.low && e.bounds?.high);
+    const ov = (a, b) => {
+        const dx = Math.min(a.high[0], b.high[0]) - Math.max(a.low[0], b.low[0]);
+        const dy = Math.min(a.high[1], b.high[1]) - Math.max(a.low[1], b.low[1]);
+        const dz = Math.min(a.high[2], b.high[2]) - Math.max(a.low[2], b.low[2]);
+        return dx > 0.02 && dy > 0.02 && dz > 0.02 ? [dx, dy, dz] : null;
+    };
+    for (const a of v2Els) {
+        for (const b of all) {
+            if (a.id === b.id) continue;
+            // Ignore perpendicular butt joints within the exact same v2 room
+            if (a.roomId === b.roomId && a.kind === 'wall' && b.kind === 'wall') continue;
+            const hit = ov(a.bounds, b.bounds);
+            assert.equal(
+                hit,
+                null,
+                `${label}: 3D overlap ${a.id} x ${b.id} (${hit ? hit.map((v) => v.toFixed(2)).join('x') : ''})`,
+            );
+        }
+    }
+}
+
+function assertV2RoomsReachable(model, label) {
+    const v2RoomIds = new Set(
+        (model.provenance || [])
+            .filter((p) => p.parameter === 'perimeterRoom' || p.parameter === 'roomAddition' || p.parameter === 'excavatedRoom' || p.parameter === 'programAnnex')
+            .map((p) => p.id.replace(/^prov-/, '')),
+    );
+    const floorsById = new Map((model.circulation?.floors || []).map((f) => [f.id, f]));
+    const obstacles = model.circulation?.obstacles || [];
+    const blocksSegment = (ax, az, bx, bz, refY) => {
+        const steps = 20;
+        for (let k = 0; k <= steps; k++) {
+            const u = k / steps;
+            const x = ax + (bx - ax) * u;
+            const z = az + (bz - az) * u;
+            for (const o of obstacles) {
+                if (!o.bounds) continue;
+                if (o.yMax <= refY + 0.12 || o.yMin >= refY + 1.95) continue;
+                if (x > o.bounds.low[0] + 0.02 && x < o.bounds.high[0] - 0.02 && z > o.bounds.low[2] + 0.02 && z < o.bounds.high[2] - 0.02) {
+                    return o.id;
+                }
+            }
+        }
+        return null;
+    };
+    const floors = model.circulation?.floors || [];
+    for (const fl of floors) {
+        if (!v2RoomIds.has(fl.roomId)) continue;
+        // Must physically touch at least one connected floor (<= 0.05 m gap) AND allow walking across a shared doorway/opening!
+        let foundWalkableLink = false;
+        for (const pid of fl.connects || []) {
+            const pFl = floorsById.get(pid);
+            if (!pFl) continue;
+            const [ax0, ax1, az0, az1] = fl.bounds;
+            const [bx0, bx1, bz0, bz1] = pFl.bounds;
+            const gapX = Math.max(0, Math.max(ax0 - bx1, bx0 - ax1));
+            const gapZ = Math.max(0, Math.max(az0 - bz1, bz0 - az1));
+            if (gapX > 0.05 || gapZ > 0.05) continue;
+            const ovX0 = Math.max(ax0, bx0);
+            const ovX1 = Math.min(ax1, bx1);
+            const ovZ0 = Math.max(az0, bz0);
+            const ovZ1 = Math.min(az1, bz1);
+            const refY = fl.elevation ?? 0;
+            // Sample crossing points along shared edge/overlap
+            const samples = 9;
+            for (let s = 1; s < samples; s++) {
+                const u = s / samples;
+                let tx, tz, px, pz, cx, cz;
+                if (ovX1 - ovX0 > ovZ1 - ovZ0) {
+                    tx = ovX0 + (ovX1 - ovX0) * u;
+                    tz = 0.5 * (ovZ0 + ovZ1);
+                    px = tx;
+                    pz = pFl.bounds[2] < fl.bounds[2] ? Math.max(bz0 + 0.1, tz - 0.9) : Math.min(bz1 - 0.1, tz + 0.9);
+                    cx = tx;
+                    cz = fl.bounds[2] > pFl.bounds[2] ? Math.min(az1 - 0.1, tz + 0.9) : Math.max(az0 + 0.1, tz - 0.9);
+                } else {
+                    tz = ovZ0 + (ovZ1 - ovZ0) * u;
+                    tx = 0.5 * (ovX0 + ovX1);
+                    pz = tz;
+                    px = pFl.bounds[0] < fl.bounds[0] ? Math.max(bx0 + 0.1, tx - 0.9) : Math.min(bx1 - 0.1, tx + 0.9);
+                    cz = tz;
+                    cx = fl.bounds[0] > pFl.bounds[0] ? Math.min(ax1 - 0.1, tx + 0.9) : Math.max(ax0 + 0.1, tx - 0.9);
+                }
+                if (!blocksSegment(px, pz, cx, cz, refY)) {
+                    foundWalkableLink = true;
+                    break;
+                }
+            }
+            if (foundWalkableLink) break;
+        }
+        assert.equal(foundWalkableLink, true, `${label}: v2 room ${fl.roomId} has no physically walkable unblocked doorway from parent floor`);
+    }
+}
+
 function assertWalkable(model, label) {
     const v = validateBuildingModel(model);
     assert.equal(v.ok, true, `${label}: validateBuildingModel errors: ${JSON.stringify(v.errors)}`);
     assert.equal(v.stats.floorComponents, 1, `${label}: expected 1 connected floor component, got ${v.stats.floorComponents}`);
+    assertNoV2Overlaps(model, label);
+    assertV2RoomsReachable(model, label);
     for (const rt of model.circulation.routes || []) {
         const walker = createWalker(model, { routeId: rt.id });
         const tour = walker.getTour();
@@ -523,6 +627,21 @@ test('legacy / omitted generatorVersion preserves RC 14 flagship revisionId and 
     const tess = tessellateBuildingModel(rcModel);
     assert.equal(rev.revisionId, 'rev-e58ab19be234faad');
     assert.equal(tess.stats.totalTriangles, 15896);
+
+    // Explicit generatorVersion: 2 forwarding on returningCourtExampleRecipe
+    assert.equal(returningCourtExampleRecipe({ generatorVersion: 2 }).generatorVersion, 2);
+
+    // Explicit mutual-exclusion stress test: short paired-motif fixture (<= 3.5s + pairedActive) must have 0 overlaps
+    const shortPairedEvents = [];
+    for (let i = 0; i < 16; i++) {
+        const hz = [261.63, 329.63, 392.0, 523.25][i % 4];
+        shortPairedEvents.push({ hz, start: i * 0.18, end: i * 0.18 + 0.15, power: i === 8 ? 1.0 : 0.65 });
+    }
+    const shortPaired = analyzeEvents(shortPairedEvents, 3.0, { kind: 'Recording' });
+    for (const pid of NATIVE_PROPOSALS) {
+        const m = generateBuildingModel(shortPaired, recipeFor(pid, { generatorVersion: 2 }), null);
+        assertWalkable(m, `${pid} short-paired stress`);
+    }
 
     // Explicit generatorVersion: 1 matches omitted generatorVersion identically
     const rcV1 = generateBuildingModel(bwv, returningCourtExampleRecipe(), null);

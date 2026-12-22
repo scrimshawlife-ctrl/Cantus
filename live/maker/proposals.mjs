@@ -17,7 +17,7 @@ import {
 import {
     createPlateSampler,
     extractMusicalContext,
-    returningCourtExampleRecipe,
+    returningCourtExampleRecipe as baseReturningCourtExampleRecipe,
 } from './proposals/shared.mjs';
 import { buildReturningCourt } from './proposals/returning-court.mjs';
 import { buildBranchingHall } from './proposals/branching-hall.mjs';
@@ -35,7 +35,14 @@ export const PROPOSAL_IDS = Object.freeze([
     ...PRECEDENT_IDS,
 ]);
 
-export { returningCourtExampleRecipe };
+/** @param {any} [overrides] */
+export function returningCourtExampleRecipe(overrides = {}) {
+    const rec = /** @type {any} */ (baseReturningCourtExampleRecipe(overrides));
+    if (overrides.generatorVersion !== undefined) {
+        rec.generatorVersion = overrides.generatorVersion;
+    }
+    return rec;
+}
 
 // ============================================================================
 // PUBLIC GENERATOR ENTRYPOINT

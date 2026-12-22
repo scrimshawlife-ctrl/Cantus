@@ -52,6 +52,106 @@ export function buildReturningCourt(ctx, recipe, plate) {
     const v2RegDelta = isV2 ? round(mix(0, (ctx.meanRegister - 0.5) * 0.90, ctx.w('register')), 3) : 0;
     const baseParapetY = isSilent ? 2.6 : 4.2;
     const baseSoffitY = isSilent ? 2.4 : round(clamp(3.1 + v2RegDelta, 2.75, 3.65), 3);
+
+    // v2 music-responsive perimeter room flags (all false for v1 or neutral sourceInfluence=0)
+    const v2Info = (() => {
+        if (!isV2 || ctx.useNeutral) {
+            return {
+                ioiCV: 0,
+                onsetRate: 0,
+                eastPocket: false,
+                eastSkywell: false,
+                southAnnex: false,
+                westReading: false,
+                eastArcade: false,
+                breakEcho: false,
+                percBaffle: false,
+                thresholdNiche: false,
+                northBelvedere: false,
+            };
+        }
+        const on = ctx.onsets || [];
+        let ioiSum = 0;
+        const iois = [];
+        for (let i = 1; i < on.length; i++) {
+            const d = Math.max(1e-4, on[i].t - on[i - 1].t);
+            iois.push(d);
+            ioiSum += d;
+        }
+        const meanIoi = iois.length ? ioiSum / iois.length : 0;
+        const sdIoi = iois.length ? Math.sqrt(iois.reduce((s, d) => s + (d - meanIoi) ** 2, 0) / iois.length) : 0;
+        const ioiCV = round(meanIoi > 1e-4 ? sdIoi / meanIoi : 0, 3);
+        const onsetRate = round(on.length / Math.max(0.1, ctx.duration), 2);
+        return {
+            ioiCV,
+            onsetRate,
+            eastPocket: ctx.w('phrasing') > 0 && (ioiCV >= 0.25 || ctx.meanSilence >= 0.25 || ctx.codaActive),
+            eastSkywell: ctx.w('timbre') > 0 && (ctx.meanSilence >= 0.40 || ctx.silenceCuts.length >= 4),
+            southAnnex: ctx.w('motifs') > 0 && (onsetRate >= 3.0 || ctx.sections.length >= 5),
+            westReading: ctx.w('topology') > 0 && ctx.duration >= 45,
+            eastArcade: ctx.w('motifs') > 0 && ctx.pairedActive,
+            breakEcho: ctx.w('motifs') > 0 && ctx.breakActive,
+            percBaffle: ctx.w('timbre') > 0 && ctx.isUnpitched,
+            thresholdNiche: ctx.w('topology') > 0 && ctx.duration <= 3.5 && !isSilent,
+            northBelvedere: ctx.w('register') > 0 && ctx.meanSpread >= 0.65,
+        };
+    })();
+
+    /** Split a solid bearing wall cleanly around active v2 doorway openings (exact single box when none active). */
+    function addWallWithOpenings({ id, roomId, axis, fixed, start, end, y0 = 0, h, t = 0.45, openings = [] }) {
+        const active = openings
+            .filter((o) => o && o.a > start + 0.05 && o.b < end - 0.05 && o.b > o.a)
+            .sort((x, y) => x.a - y.a);
+        if (!active.length) {
+            const mid = 0.5 * (start + end);
+            const span = end - start;
+            return mb.addBox({
+                id, roomId, kind: 'wall', material: 'limestone_ashlar',
+                cx: axis === 'x' ? mid : fixed, y0, cz: axis === 'x' ? fixed : mid,
+                dx: axis === 'x' ? span : t, dy: h, dz: axis === 'x' ? t : span,
+                structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+            });
+        }
+        let cur = start;
+        let firstId = null;
+        let segIdx = 1;
+        for (const op of active) {
+            if (op.a > cur + 0.01) {
+                const span = op.a - cur;
+                const mid = cur + span * 0.5;
+                const sid = mb.addBox({
+                    id: `${id}-s${segIdx++}`, roomId, kind: 'wall', material: 'limestone_ashlar',
+                    cx: axis === 'x' ? mid : fixed, y0, cz: axis === 'x' ? fixed : mid,
+                    dx: axis === 'x' ? span : t, dy: h, dz: axis === 'x' ? t : span,
+                    structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+                });
+                if (!firstId) firstId = sid;
+            }
+            if (y0 + h > op.headY + 0.05) {
+                const span = op.b - op.a;
+                const mid = op.a + span * 0.5;
+                mb.addBox({
+                    id: `${id}-lintel-${segIdx}`, roomId, kind: 'beam', material: 'limestone_ashlar',
+                    cx: axis === 'x' ? mid : fixed, y0: op.headY, cz: axis === 'x' ? fixed : mid,
+                    dx: axis === 'x' ? span : t, dy: y0 + h - op.headY, dz: axis === 'x' ? t : span,
+                    structuralRole: 'primary-bearing', acousticRole: 'wall', collision: false,
+                });
+            }
+            cur = op.b;
+        }
+        if (end > cur + 0.01) {
+            const span = end - cur;
+            const mid = cur + span * 0.5;
+            const sid = mb.addBox({
+                id: `${id}-s${segIdx++}`, roomId, kind: 'wall', material: 'limestone_ashlar',
+                cx: axis === 'x' ? mid : fixed, y0, cz: axis === 'x' ? fixed : mid,
+                dx: axis === 'x' ? span : t, dy: h, dz: axis === 'x' ? t : span,
+                structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+            });
+            if (!firstId) firstId = sid;
+        }
+        return firstId;
+    }
     const northSplitActive = ctx.splitActive;
     const northBrightCeilingY = northSplitActive
         ? round(clamp(3.8 + 1.0 * Math.max(0.6, ctx.meanSpread), 3.8, 4.8), 2)
@@ -455,13 +555,18 @@ export function buildReturningCourt(ctx, recipe, plate) {
         connectsRooms: [rmForecourt, rmEntry],
     });
     // Main South outer wall East of light cut (-7.55..+18.00)
-    const elWallSouthMain = mb.addBox({
+    const elWallSouthMain = addWallWithOpenings({
         id: 'el-wall-s-outer-main',
         roomId: rmEntry,
-        kind: 'wall',
-        material: 'limestone_ashlar',
-        cx: 5.225, y0: 0, cz: 14.775, dx: 25.55, dy: baseParapetY, dz: 0.45,
-        structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+        axis: 'x',
+        fixed: 14.775,
+        start: -7.55,
+        end: 18.0,
+        h: baseParapetY,
+        openings: [
+            ...(v2Info.thresholdNiche ? [{ a: -0.95, b: 1.25, headY: 2.6 }] : []),
+            ...(v2Info.southAnnex ? [{ a: 6.7, b: 9.3, headY: 2.6 }] : []),
+        ],
     });
 
     // Bronze threshold J-01 (visible from both Entry and Return Room)
@@ -525,21 +630,28 @@ export function buildReturningCourt(ctx, recipe, plate) {
     });
 
     // East outer wall (X = 17.55..18.00) with projecting Quiet Side Pocket (Z = -1.50..+3.00)
-    mb.addBox({
+    addWallWithOpenings({
         id: 'el-wall-e-outer-s',
         roomId: rmEast,
-        kind: 'wall',
-        material: 'limestone_ashlar',
-        cx: 17.775, y0: 0, cz: 9.0, dx: 0.45, dy: baseParapetY, dz: 12.0,
-        structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+        axis: 'z',
+        fixed: 17.775,
+        start: 3.0,
+        end: 15.0,
+        h: baseParapetY,
+        openings: v2Info.eastArcade ? [{ a: 6.8, b: 9.2, headY: 2.6 }] : [],
     });
-    mb.addBox({
+    addWallWithOpenings({
         id: 'el-wall-e-outer-n',
         roomId: rmEast,
-        kind: 'wall',
-        material: 'limestone_ashlar',
-        cx: 17.775, y0: 0, cz: -8.25, dx: 0.45, dy: baseParapetY, dz: 13.5,
-        structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+        axis: 'z',
+        fixed: 17.775,
+        start: -15.0,
+        end: -1.5,
+        h: baseParapetY,
+        openings: [
+            ...(v2Info.eastSkywell ? [{ a: -9.45, b: -7.05, headY: 2.6 }] : []),
+            ...(v2Info.percBaffle ? [{ a: -4.15, b: -2.35, headY: 2.6 }] : []),
+        ],
     });
     // Quiet side pocket enclosure (X = 17.55..20.20, Z = -1.50..+3.00)
     mb.addBox({
@@ -585,13 +697,15 @@ export function buildReturningCourt(ctx, recipe, plate) {
 
     // North outer wall (widens to Z = -16.50 when northSplitActive)
     if (northSplitActive) {
-        mb.addBox({
+        addWallWithOpenings({
             id: 'el-wall-n-outer-e',
             roomId: rmNorthBright,
-            kind: 'wall',
-            material: 'limestone_ashlar',
-            cx: 13.5, y0: 0, cz: -14.775, dx: 9.0, dy: baseParapetY, dz: 0.45,
-            structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+            axis: 'x',
+            fixed: -14.775,
+            start: 9.0,
+            end: 18.0,
+            h: baseParapetY,
+            openings: v2Info.northBelvedere ? [{ a: 13.0, b: 15.4, headY: 2.6 }] : [],
         });
         mb.addBox({
             id: 'el-wall-n-outer-w',
@@ -700,34 +814,40 @@ export function buildReturningCourt(ctx, recipe, plate) {
             reason: 'Sustained voice/register split divides the North wing around a solid core into a bright 4.4 m court gallery and a shaded 2.55 m north passage.',
         });
     } else {
-        mb.addBox({
+        addWallWithOpenings({
             id: 'el-wall-n-outer-unified',
             roomId: rmNorthBright,
-            kind: 'wall',
-            material: 'limestone_ashlar',
-            cx: 0, y0: 0, cz: -14.775, dx: 36.0, dy: baseParapetY, dz: 0.45,
-            structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+            axis: 'x',
+            fixed: -14.775,
+            start: -18.0,
+            end: 18.0,
+            h: baseParapetY,
+            openings: v2Info.northBelvedere ? [{ a: 13.0, b: 15.4, headY: 2.6 }] : [],
         });
     }
 
     // West outer wall (X = -18.00..-17.55) with West pause recess at break bay when active
     const westLanternTopY = lanternWing === 'west' ? lanternHeight + 0.6 : baseParapetY;
-    const elWallWestLantern = mb.addBox({
+    const elWallWestLantern = addWallWithOpenings({
         id: 'el-wall-w-outer-n',
         roomId: rmLantern,
-        kind: 'wall',
-        material: 'limestone_ashlar',
-        cx: -17.775, y0: 0, cz: -6.5, dx: 0.45, dy: westLanternTopY, dz: 17.0,
-        structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+        axis: 'z',
+        fixed: -17.775,
+        start: -15.0,
+        end: 2.0,
+        h: westLanternTopY,
+        openings: v2Info.westReading ? [{ a: -3.7, b: -1.3, headY: 2.6 }] : [],
     });
     // West outer wall South section (around pause recess Z = 6.15..8.85)
-    mb.addBox({
+    addWallWithOpenings({
         id: 'el-wall-w-outer-mid',
         roomId: rmWestBreak,
-        kind: 'wall',
-        material: 'limestone_ashlar',
-        cx: -17.775, y0: 0, cz: 4.075, dx: 0.45, dy: baseParapetY, dz: 4.15,
-        structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true,
+        axis: 'z',
+        fixed: -17.775,
+        start: 2.0,
+        end: 6.15,
+        h: baseParapetY,
+        openings: v2Info.breakEcho ? [{ a: 2.6, b: 4.6, headY: 2.6 }] : [],
     });
     if (breakActive) {
         // Beat 05: West pause recess (X = -18.50..-17.55, Z = 6.15..8.85) + built-in stone bench
@@ -1647,7 +1767,7 @@ export function buildReturningCourt(ctx, recipe, plate) {
     const flEast = mb.addFloor({
         id: 'fl-east',
         roomId: rmEast,
-        x0: 12.45, x1: 19.75, z0: -14.55, z1: 14.55,
+        x0: 12.45, x1: v2Info.eastPocket ? 17.55 : 19.75, z0: -14.55, z1: 14.55,
         elevationFn: { kind: 'flat', y: 0 },
         connects: [flEntrySouth, 'fl-north-bright', ...(northSplitActive ? ['fl-north-dark'] : [])],
         clearHeight: baseSoffitY,
@@ -1808,37 +1928,45 @@ export function buildReturningCourt(ctx, recipe, plate) {
 
     // v2 Music-Responsive Perimeter Rooms, Sky Wells & Register Provenance (v1 untouched)
     if (isV2 && !ctx.useNeutral) {
-        const on = ctx.onsets || [];
-        let ioiSum = 0;
-        const iois = [];
-        for (let i = 1; i < on.length; i++) {
-            const d = Math.max(1e-4, on[i].t - on[i - 1].t);
-            iois.push(d);
-            ioiSum += d;
-        }
-        const meanIoi = iois.length ? ioiSum / iois.length : 0;
-        const sdIoi = iois.length ? Math.sqrt(iois.reduce((s, d) => s + (d - meanIoi) ** 2, 0) / iois.length) : 0;
-        const ioiCV = round(meanIoi > 1e-4 ? sdIoi / meanIoi : 0, 3);
-        const onsetRate = round(on.length / Math.max(0.1, ctx.duration), 2);
-
-        const addV2Room = ({ roomId, name, kind, x0, x1, z0, z1, h, parentCellId, parentFloorId, rule, feature, reason, openSky = false }) => {
+        const addV2Room = ({ roomId, name, kind, x0, x1, z0, z1, fx0 = x0, fx1 = x1, fz0 = z0, fz1 = z1, sx0 = x0, sx1 = x1, sz0 = z0, sz1 = z1, h, side, parentCellId, parentFloorId, rule, feature, reason, openSky = false }) => {
             const cx = 0.5 * (x0 + x1);
             const cz = 0.5 * (z0 + z1);
             const dx = Math.abs(x1 - x0);
             const dz = Math.abs(z1 - z0);
+            const scx = 0.5 * (sx0 + sx1);
+            const scz = 0.5 * (sz0 + sz1);
+            const sdx = Math.max(0.1, Math.abs(sx1 - sx0));
+            const sdz = Math.max(0.1, Math.abs(sz1 - sz0));
             const rm = mb.addRoom({ id: roomId, name, kind, polygonXZ: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], floorY: 0, ceilingY: openSky ? null : h });
-            const elSlab = mb.addBox({ id: `el-${roomId}-slab`, roomId: rm, kind: 'slab', material: openSky ? 'court_gravel' : 'limestone_honed', cx, y0: -0.04, cz, dx, dy: 0.04, dz, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
+            const elSlab = mb.addBox({ id: `el-${roomId}-slab`, roomId: rm, kind: 'slab', material: openSky ? 'court_gravel' : 'limestone_honed', cx: scx, y0: -0.04, cz: scz, dx: sdx, dy: 0.04, dz: sdz, structuralRole: 'primary-bearing', acousticRole: 'floor', collision: false });
             if (!openSky) {
+                // Non-overlapping roof + 3 exterior walls (doorway face stays cleanly open!)
                 mb.addBox({ id: `el-${roomId}-roof`, roomId: rm, kind: 'roof', material: 'timber_soffit', cx, y0: h, cz, dx, dy: 0.40, dz, structuralRole: 'primary-bearing', acousticRole: 'roof', collision: false });
-                mb.addBox({ id: `el-${roomId}-wall`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: Math.abs(x0) > Math.abs(x1) ? x0 + 0.225 : x1 - 0.225, y0: 0, cz, dx: 0.45, dy: h, dz, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                if (side === 'east') {
+                    mb.addBox({ id: `el-${roomId}-wall-end`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x1 - 0.225, y0: 0, cz, dx: 0.45, dy: h, dz, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-n`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: cx - 0.225, y0: 0, cz: z0 + 0.225, dx: dx - 0.45, dy: h, dz: 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-s`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: cx - 0.225, y0: 0, cz: z1 - 0.225, dx: dx - 0.45, dy: h, dz: 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                } else if (side === 'west') {
+                    mb.addBox({ id: `el-${roomId}-wall-end`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x0 + 0.225, y0: 0, cz, dx: 0.45, dy: h, dz, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-n`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: cx + 0.225, y0: 0, cz: z0 + 0.225, dx: dx - 0.45, dy: h, dz: 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-s`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: cx + 0.225, y0: 0, cz: z1 - 0.225, dx: dx - 0.45, dy: h, dz: 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                } else if (side === 'south') {
+                    mb.addBox({ id: `el-${roomId}-wall-end`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx, y0: 0, cz: z1 - 0.225, dx, dy: h, dz: 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-w`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x0 + 0.225, y0: 0, cz: cz - 0.225, dx: 0.45, dy: h, dz: dz - 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-e`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x1 - 0.225, y0: 0, cz: cz - 0.225, dx: 0.45, dy: h, dz: dz - 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                } else if (side === 'north') {
+                    mb.addBox({ id: `el-${roomId}-wall-end`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx, y0: 0, cz: z0 + 0.225, dx, dy: h, dz: 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-w`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x0 + 0.225, y0: 0, cz: cz + 0.225, dx: 0.45, dy: h, dz: dz - 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                    mb.addBox({ id: `el-${roomId}-wall-e`, roomId: rm, kind: 'wall', material: 'limestone_ashlar', cx: x1 - 0.225, y0: 0, cz: cz + 0.225, dx: 0.45, dy: h, dz: dz - 0.45, structuralRole: 'primary-bearing', acousticRole: 'wall', collision: true });
+                }
             } else {
                 mb.addOpening({ id: `op-${roomId}-sky`, hostElementId: elSlab, kind: 'sky-cut', center: [cx, h * 0.5, cz], width: dx, height: dz, sillY: 0, revealDepth: 0.45, normal: [0, 1, 0], glazed: false, connectsRooms: [rm, 'exterior'] });
             }
-            const fl = mb.addFloor({ id: `fl-${roomId}`, roomId: rm, x0, x1, z0, z1, elevationFn: { kind: 'flat', y: 0 }, connects: [parentFloorId], clearHeight: openSky ? 8.0 : h, exterior: openSky });
+            const fl = mb.addFloor({ id: `fl-${roomId}`, roomId: rm, x0: fx0, x1: fx1, z0: fz0, z1: fz1, elevationFn: { kind: 'flat', y: 0 }, connects: [parentFloorId], clearHeight: openSky ? 8.0 : h, exterior: openSky });
             const parentFl = mb.floors.find((f) => f.id === parentFloorId);
             if (parentFl && !parentFl.connects.includes(fl)) parentFl.connects.push(fl);
             mb.addCell({ id: `cell-${roomId}`, roomId: rm, name, volumeM3: round(dx * dz * h, 1), openSkyAreaM2: openSky ? round(dx * dz, 1) : 0, exterior: openSky, boundsXZ: [x0, x1, z0, z1], floorY: 0, ceilingY: openSky ? 10 : h });
-            mb.addPortal({ id: `pt-${roomId}`, cellA: parentCellId, cellB: `cell-${roomId}`, areaM2: round(Math.min(dx, dz) * Math.min(h, 3.0), 2), transmission: openSky ? 0.85 : 1.0 });
+            mb.addPortal({ id: `pt-${roomId}`, cellA: parentCellId, cellB: `cell-${roomId}`, areaM2: round(Math.min(dx, dz) * Math.min(h, 2.6), 2), transmission: openSky ? 0.85 : 1.0 });
             mb.addProvenance({
                 id: `prov-${roomId}`,
                 rule,
@@ -1855,32 +1983,51 @@ export function buildReturningCourt(ctx, recipe, plate) {
             return rm;
         };
 
-        if (ctx.w('phrasing') > 0 && (ioiCV >= 0.25 || ctx.meanSilence >= 0.25 || ctx.codaActive)) {
-            addV2Room({ roomId: 'rm-east-pocket', name: 'East Quiet Listening Pocket', kind: 'interior', x0: 17.55, x1: 19.75, z0: -1.5, z1: 3.0, h: 2.55, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'phrasing', feature: 'trace.onsets', reason: `Expressive phrasing, breathing silence, or sustained coda promotes the East quiet pocket into a dedicated listening room.` });
+        if (v2Info.eastPocket) {
+            // Promote the ALREADY-BUILT East quiet side pocket (no duplicate roof/wall/bench!) into a dedicated semantic room
+            const rmPocket = mb.addRoom({ id: 'rm-east-pocket', name: 'East Quiet Listening Pocket', kind: 'interior', polygonXZ: [[17.55, -1.275], [19.75, -1.275], [19.75, 2.775], [17.55, 2.775]], floorY: 0, ceilingY: 2.55 });
+            const flPocket = mb.addFloor({ id: 'fl-east-pocket', roomId: rmPocket, x0: 17.55, x1: 19.1, z0: -1.25, z1: 2.75, elevationFn: { kind: 'flat', y: 0 }, connects: [flEast], clearHeight: 2.55 });
+            const parentFl = mb.floors.find((f) => f.id === flEast);
+            if (parentFl && !parentFl.connects.includes(flPocket)) parentFl.connects.push(flPocket);
+            mb.addCell({ id: 'cell-east-pocket', roomId: rmPocket, name: 'East Quiet Listening Pocket', volumeM3: round(2.2 * 4.05 * 2.55, 1), openSkyAreaM2: 0, exterior: false, boundsXZ: [17.55, 19.75, -1.275, 2.775], floorY: 0, ceilingY: 2.55 });
+            mb.addPortal({ id: 'pt-east-pocket', cellA: 'cell-east', cellB: 'cell-east-pocket', areaM2: round(4.05 * 2.55, 2), transmission: 1.0 });
+            mb.addProvenance({
+                id: 'prov-rm-east-pocket',
+                rule: 'phrasing',
+                offSwitch: 'phrasing',
+                musicalFeature: 'trace.onsets',
+                elementIds: ['el-pocket-e-roof', 'el-pocket-e-bench'],
+                parameter: 'perimeterRoom',
+                baselineValue: false,
+                computedValue: true,
+                delta: '2.2x4.1x2.6m',
+                confidence: 0.85,
+                reason: `Expressive phrasing, breathing silence, or sustained coda promotes the existing East quiet pocket into a dedicated listening room.`,
+            });
         }
-        if (ctx.w('timbre') > 0 && (ctx.meanSilence >= 0.40 || ctx.silenceCuts.length >= 4)) {
-            addV2Room({ roomId: 'rm-east-skywell', name: 'North-East Silence Sky Well', kind: 'open-court', x0: 18.0, x1: 21.8, z0: -11.0, z1: -5.5, h: 4.2, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'timbre', feature: 'cues.silenceCuts', openSky: true, reason: `High silence ratio (${round(ctx.meanSilence, 2)}) or breath cuts (${ctx.silenceCuts.length}) carve an open-sky courtyard off the East gallery.` });
+        if (v2Info.eastSkywell) {
+            addV2Room({ roomId: 'rm-east-skywell', name: 'North-East Silence Sky Well', kind: 'open-court', x0: 18.0, x1: 21.8, z0: -11.0, z1: -5.5, fx0: 17.55, side: 'east', h: 4.2, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'timbre', feature: 'cues.silenceCuts', openSky: true, reason: `High silence ratio (${round(ctx.meanSilence, 2)}) or breath cuts (${ctx.silenceCuts.length}) carve an open-sky courtyard off the East gallery.` });
         }
-        if (ctx.w('motifs') > 0 && (onsetRate >= 3.0 || ctx.sections.length >= 5)) {
-            addV2Room({ roomId: 'rm-south-annex', name: 'South Multi-Section Annex Gallery', kind: 'interior', x0: 2.0, x1: 14.0, z0: 15.0, z1: 18.4, h: round(baseSoffitY, 2), parentCellId: 'cell-entry-south', parentFloorId: flEntrySouth, rule: 'motifs', feature: 'sections[]', reason: `Multi-section form (${ctx.sections.length} sections) or active onset rate (${onsetRate}/s) adds an outer South annex clear of the entry ramp.` });
+        if (v2Info.southAnnex) {
+            addV2Room({ roomId: 'rm-south-annex', name: 'South Multi-Section Annex Gallery', kind: 'interior', x0: 2.0, x1: 14.0, z0: 15.0, z1: 18.4, fz0: 14.55, side: 'south', h: round(baseSoffitY, 2), parentCellId: 'cell-entry-south', parentFloorId: flEntrySouth, rule: 'motifs', feature: 'sections[]', reason: `Multi-section form (${ctx.sections.length} sections) or active onset rate (${v2Info.onsetRate}/s) adds an outer South annex clear of the entry ramp.` });
         }
-        if (ctx.w('topology') > 0 && ctx.duration >= 45) {
-            addV2Room({ roomId: 'rm-west-reading', name: 'West Long-Form Reading Chamber', kind: 'interior', x0: -21.6, x1: -18.0, z0: -5.5, z1: 0.5, h: round(baseSoffitY, 2), parentCellId: 'cell-lantern', parentFloorId: flWestLantern, rule: 'topology', feature: 'source.duration', reason: `Extended duration (${round(ctx.duration, 1)} s >= 45 s) adds a quiet reading chamber off the West lantern wing.` });
+        if (v2Info.westReading) {
+            addV2Room({ roomId: 'rm-west-reading', name: 'West Long-Form Reading Chamber', kind: 'interior', x0: -21.6, x1: -18.0, z0: -5.5, z1: 0.5, fx1: -17.55, side: 'west', h: round(baseSoffitY, 2), parentCellId: 'cell-lantern', parentFloorId: flWestLantern, rule: 'topology', feature: 'source.duration', reason: `Extended duration (${round(ctx.duration, 1)} s >= 45 s) adds a quiet reading chamber off the West lantern wing.` });
         }
-        if (ctx.w('motifs') > 0 && ctx.pairedActive) {
-            addV2Room({ roomId: 'rm-east-arcade', name: 'East Paired-Motif Arcade', kind: 'covered-exterior', x0: 18.0, x1: 21.0, z0: 4.5, z1: 11.5, h: round(baseSoffitY, 2), parentCellId: 'cell-east', parentFloorId: flEast, rule: 'motifs', feature: 'cues.pairedMotifs', reason: `Periodic paired motifs extend the East flank with a shaded colonnade arcade.` });
+        if (v2Info.eastArcade) {
+            addV2Room({ roomId: 'rm-east-arcade', name: 'East Paired-Motif Arcade', kind: 'covered-exterior', x0: 18.0, x1: 21.0, z0: 4.5, z1: 11.5, fx0: 17.55, side: 'east', h: round(baseSoffitY, 2), parentCellId: 'cell-east', parentFloorId: flEast, rule: 'motifs', feature: 'cues.pairedMotifs', reason: `Periodic paired motifs extend the East flank with a shaded colonnade arcade.` });
         }
-        if (ctx.w('motifs') > 0 && ctx.breakActive) {
-            addV2Room({ roomId: 'rm-break-echo', name: 'West Recurrence-Break Echo Chamber', kind: 'interior', x0: -21.4, x1: -18.0, z0: 1.5, z1: 5.5, h: 2.9, parentCellId: 'cell-west-break', parentFloorId: flWestBreak, rule: 'motifs', feature: 'cues.recurrenceBreak', reason: `Recurrence break opens a reflective echo chamber flanking the sealed West bay.` });
+        if (v2Info.breakEcho) {
+            addV2Room({ roomId: 'rm-break-echo', name: 'West Recurrence-Break Echo Chamber', kind: 'interior', x0: -21.4, x1: -18.0, z0: 1.5, z1: 5.5, fx1: -17.55, side: 'west', h: 2.9, parentCellId: 'cell-west-break', parentFloorId: flWestBreak, rule: 'motifs', feature: 'cues.recurrenceBreak', reason: `Recurrence break opens a reflective echo chamber flanking the sealed West bay.` });
         }
-        if (ctx.w('timbre') > 0 && ctx.isUnpitched) {
-            addV2Room({ roomId: 'rm-percussion-baffle', name: 'Percussive Transient Baffle Room', kind: 'covered-exterior', x0: 18.0, x1: 21.6, z0: -4.5, z1: -2.0, h: 3.1, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'timbre', feature: 'source.classification', reason: `Unpitched percussive transients add a baffled side alcove for diffuse reflection.` });
+        if (v2Info.percBaffle) {
+            addV2Room({ roomId: 'rm-percussion-baffle', name: 'Percussive Transient Baffle Room', kind: 'covered-exterior', x0: 18.0, x1: 21.6, z0: -4.5, z1: -2.0, fx0: 17.55, side: 'east', h: 3.1, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'timbre', feature: 'source.classification', reason: `Unpitched percussive transients add a baffled side alcove for diffuse reflection.` });
         }
-        if (ctx.w('topology') > 0 && ctx.duration <= 3.5 && !isSilent) {
-            addV2Room({ roomId: 'rm-entry-threshold-niche', name: 'Compact Entry Threshold Niche', kind: 'covered-exterior', x0: -1.5, x1: 1.8, z0: 15.0, z1: 17.4, h: 2.9, parentCellId: 'cell-entry-south', parentFloorId: flEntrySouth, rule: 'topology', feature: 'source.duration', reason: `Very short duration (${round(ctx.duration, 2)} s) frames the South facade with an intimate threshold niche clear of the entry ramp.` });
+        if (v2Info.thresholdNiche) {
+            addV2Room({ roomId: 'rm-entry-threshold-niche', name: 'Compact Entry Threshold Niche', kind: 'covered-exterior', x0: -1.5, x1: 1.75, z0: 15.0, z1: 17.4, fz0: 14.55, side: 'south', h: 2.9, parentCellId: 'cell-entry-south', parentFloorId: flEntrySouth, rule: 'topology', feature: 'source.duration', reason: `Very short duration (${round(ctx.duration, 2)} s) frames the South facade with an intimate threshold niche clear of the entry ramp.` });
         }
-        if (ctx.w('register') > 0 && ctx.meanSpread >= 0.65) {
-            addV2Room({ roomId: 'rm-north-high-belvedere', name: 'North Wide-Register Clerestory Room', kind: 'interior', x0: 10.0, x1: 16.0, z0: -18.2, z1: -15.0, h: 4.1, parentCellId: 'cell-north-bright', parentFloorId: flNorthBright, rule: 'register', feature: 'groups[].registerSpread', reason: `Wide register span (${round(ctx.meanSpread, 2)}) lifts a tall clerestory chamber off the North-East wing.` });
+        if (v2Info.northBelvedere) {
+            addV2Room({ roomId: 'rm-north-high-belvedere', name: 'North Wide-Register Clerestory Room', kind: 'interior', x0: 11.2, x1: 17.2, z0: -18.2, z1: -15.0, fz1: -14.55, sz1: northSplitActive ? -16.05 : -15.0, side: 'north', h: 4.1, parentCellId: 'cell-east', parentFloorId: flEast, rule: 'register', feature: 'groups[].registerSpread', reason: `Wide register span (${round(ctx.meanSpread, 2)}) lifts a tall clerestory chamber off the North-East wing.` });
         }
         mb.addProvenance({
             id: 'prov-v2-register-soffit',
