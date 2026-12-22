@@ -452,19 +452,28 @@ export class WorldView {
             const fail = (info) => queueMicrotask(() => this._failRenderer(renderer, info.message));
             renderer.onDeviceLost = fail;
             renderer.onError = fail;
-            renderer.toneMapping = T.AgXToneMapping;
-            renderer.toneMappingExposure = LIGHTING_PRESETS[this.lightingMode].exposure;
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = native ? T.PCFShadowMap : T.BasicShadowMap;
-            this.sunLight.shadow.needsUpdate = true;
-            this._rebuildCsmRig();
             if (!native) {
                 const gl = renderer.getContext();
                 const debug = gl.getExtension('WEBGL_debug_renderer_info');
                 const device = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : '';
                 this._software = /swiftshader|llvmpipe|software/i.test(device);
                 this._appleCPU = /apple software renderer/i.test(device);
-                if (this._appleCPU) this.sunVolume.visible = false;
+            } else {
+                this._software = false;
+                this._appleCPU = false;
+            }
+            renderer.toneMapping = this._software ? T.ACESFilmicToneMapping : T.AgXToneMapping;
+            renderer.toneMappingExposure = LIGHTING_PRESETS[this.lightingMode].exposure;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = this._appleCPU ? T.BasicShadowMap : T.PCFShadowMap;
+            this.sunLight.shadow.needsUpdate = true;
+            this._rebuildCsmRig();
+            if (!native) {
+                if (this._appleCPU) {
+                    this.sunVolume.visible = false;
+                    this.environmentGroup.visible = false;
+                    this.horizonGround.visible = true;
+                }
                 if (this._software) {
                     this.materials.setAnisotropy(1);
                     for (const material of this.materials.getAll().values()) {
@@ -472,6 +481,8 @@ export class WorldView {
                         material.roughness = material.userData.baseRoughness;
                         material.needsUpdate = true;
                     }
+                    this._disableEnvironmentShadowCast();
+                    this._rebuildFoliage();
                     this._bindHybridLightmaps();
                     this._applyLightingPreset();
                 }
@@ -591,7 +602,7 @@ export class WorldView {
             const enhanced = this._enhancedWebGPU && !this._constrainedWebGPU;
             this._pipeline ??= lightPipeline(renderer, this.scene, this.camera, {
                 ssgi: enhanced && Boolean(preset.ssgi),
-                godrays: enhanced && Boolean(preset.godrays) && ['morning', 'golden', 'chiaroscuro'].includes(this.lightingMode) && !this._appleCPU,
+                godrays: enhanced && Boolean(preset.godrays) && ['morning', 'golden', 'chiaroscuro'].includes(this.lightingMode) && this._canUseGodrays(),
                 ssr: enhanced && !this.clayMode,
                 bloom: enhanced && !this.clayMode,
                 contactShadows: enhanced && !this.clayMode && this.lightingMode !== 'overcast',
@@ -1061,8 +1072,15 @@ export class WorldView {
             this.bounds.low[1] - 0.04,
             this.bounds.center[2],
         );
-        this._environment?.setEnvironment(this.environmentId, this.model, this._activeLightingPreset());
-        this.horizonGround.visible = false;
+        if (this._appleCPU) {
+            this.environmentGroup.visible = false;
+            this.horizonGround.visible = true;
+        } else {
+            this._environment?.setEnvironment(this.environmentId, this.model, this._activeLightingPreset());
+            this._disableEnvironmentShadowCast();
+            this.environmentGroup.visible = true;
+            this.horizonGround.visible = false;
+        }
 
         // Rebuild bounded world-space indirect bounce probes & twilight architectural wash fixtures
         this._buildBounceProbes();
@@ -1117,10 +1135,29 @@ export class WorldView {
         this.foliageGroup.clear();
     }
 
+    _disableEnvironmentShadowCast() {
+        if (!this._software || !this.environmentGroup) return;
+        this.environmentGroup.traverse((obj) => {
+            if (obj.isMesh || obj.isInstancedMesh) {
+                obj.castShadow = false;
+            }
+        });
+    }
+
+    _canUseGodrays() {
+        return Boolean(
+            this.sunLight?.castShadow &&
+            !this._csmRig?.active &&
+            !this.sunLight.shadow?.shadowNode &&
+            this.sunLight.shadow?.map?.depthTexture &&
+            !this._appleCPU,
+        );
+    }
+
     _rebuildFoliage() {
         this._disposeFoliage();
         const canopies = Array.isArray(this.tess?.treeCanopies) ? this.tess.treeCanopies : [];
-        const hasCanopies = canopies.length > 0 && Boolean(this.canvas) && !this._appleCPU;
+        const hasCanopies = canopies.length > 0 && Boolean(this.canvas) && !this._appleCPU && !this._software;
         if (hasCanopies) {
             this._instancedFoliage = createInstancedFoliage(canopies, {
                 quality: this.quality,
@@ -1579,7 +1616,7 @@ export class WorldView {
 
     _resolveShadowMapSize(quality) {
         if (this._appleCPU) return 256;
-        if (this._software) return 512;
+        if (this._software) return 1024;
         const target = QUALITY_PRESETS[quality]?.shadowMapSize ?? 2048;
         const maxTex = this.renderer?.capabilities?.maxTextureSize;
         if (Number.isFinite(maxTex) && maxTex > 0) {
@@ -1681,7 +1718,7 @@ export class WorldView {
         this.scene.fog = new T.FogExp2(preset.fogColor, preset.fogDensity);
 
         if (this.renderer) {
-            this.renderer.toneMapping = T.AgXToneMapping;
+            this.renderer.toneMapping = this._software ? T.ACESFilmicToneMapping : T.AgXToneMapping;
             this.renderer.toneMappingExposure = preset.exposure;
         }
     }
@@ -1781,8 +1818,15 @@ export class WorldView {
         this.environmentId = typeof envId === 'string' && envId.trim() ? envId.trim() : DEFAULT_ENVIRONMENT_ID;
         const preset = this._activeLightingPreset();
         if (this.model) {
-            this._environment.setEnvironment(this.environmentId, this.model, preset);
-            this.horizonGround.visible = false;
+            if (this._appleCPU) {
+                this.environmentGroup.visible = false;
+                this.horizonGround.visible = true;
+            } else {
+                this._environment.setEnvironment(this.environmentId, this.model, preset);
+                this._disableEnvironmentShadowCast();
+                this.environmentGroup.visible = true;
+                this.horizonGround.visible = false;
+            }
         }
         this._environment.setLighting(preset, this._sunInfo.direction);
         this._disposeIdleRefine();

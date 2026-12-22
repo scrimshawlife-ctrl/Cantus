@@ -29,8 +29,6 @@ import {
     mix,
     smoothstep,
     uv,
-    screenCoordinate,
-    interleavedGradientNoise,
     getViewPosition,
     getScreenPosition,
     isBackgroundDepth,
@@ -102,7 +100,7 @@ function createContactShadowNode(depthNode, normalNode, camera, sunDirView) {
                 const rayOrigin = viewPos.add(viewNormal.mul(float(0.015))).toConst();
                 const maxDist = float(0.45);
                 const thickness = float(0.085);
-                const jitter = interleavedGradientNoise(screenCoordinate).mul(0.5).add(0.5).toConst();
+                const jitter = float(0.5).toConst();
                 const hit = float(0.0).toVar();
 
                 Loop({ start: int(0), end: int(8), type: 'int', condition: '<' }, ({ i }) => {
@@ -166,7 +164,8 @@ export function lightPipeline(renderer, scene, camera, studio = false) {
     const isStudio = Boolean(options.studio);
     const clayMode = Boolean(options.clayMode);
     const useSSGI = Boolean(options.ssgi || isStudio);
-    const useGodrays = Boolean(options.godrays && options.light && !isStudio);
+    const hasCustomShadowNode = Boolean(options.light?.shadow?.shadowNode);
+    const useGodrays = Boolean(options.godrays && options.light && !isStudio && !hasCustomShadowNode);
     const useSSR = Boolean(options.ssr !== false && !clayMode && !isStudio);
     const useBloom = Boolean(options.bloom !== false && !clayMode);
     const useContactShadows = Boolean(options.contactShadows !== false && !clayMode && !isStudio);
@@ -314,6 +313,21 @@ export function lightPipeline(renderer, scene, camera, studio = false) {
             rays.raymarchSteps.value = options.quality === 'high' ? 48 : 32;
             rays.density.value = 0.42;
             rays.maxDensity.value = 0.28;
+            // Guard against null shadow.map.depthTexture (e.g. before first shadow pass).
+            const origRaysSetup = rays.setup.bind(rays);
+            rays.setup = (builder) => {
+                if (!options.light?.shadow?.map?.depthTexture) {
+                    rays._material.fragmentNode = vec4(0, 0, 0, 1);
+                    rays._material.needsUpdate = true;
+                    return rays._textureNode;
+                }
+                return origRaysSetup(builder);
+            };
+            const origRaysUpdateBefore = rays.updateBefore.bind(rays);
+            rays.updateBefore = (frame) => {
+                if (!options.light?.shadow?.map?.depthTexture) return;
+                return origRaysUpdateBefore(frame);
+            };
             color = color.add(rays.rgb.mul(shaftTint).mul(0.55));
         }
 
