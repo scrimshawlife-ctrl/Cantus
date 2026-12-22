@@ -151,12 +151,12 @@ jobs:
             import { writeFileSync } from 'node:fs';
             import { join } from 'node:path';
             import { PROPOSAL_IDS, generateBuildingModel } from './live/maker/proposals.mjs';
-            import { tessellateModel } from './live/maker/craft.mjs';
+            import { tessellateBuildingModel } from './live/maker/craft.mjs';
             import { buildModelIFC } from './live/maker/exchange/ifc.mjs';
             const out = process.env.RUNNER_TEMP + '/cantus-ifc';
             for (const id of PROPOSAL_IDS) {
               const model = generateBuildingModel(null, { proposalId: id });
-              const tess = tessellateModel(model);
+              const tess = tessellateBuildingModel(model);
               writeFileSync(join(out, id + '.ifc'), buildModelIFC(model, tess));
             }
           "

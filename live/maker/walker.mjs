@@ -1190,6 +1190,8 @@ export function createGuideTour(model, options = {}) {
     const wallClearance = Number.isFinite(options.wallClearance)
         ? options.wallClearance
         : WALKER_DEFAULTS.wallClearance;
+    // Buffer for <= 0.15 m chord sagitta around curved/corner obstacles so interpolated points stay >= wallClearance.
+    const sampleClearance = wallClearance + 0.006;
     const filletRadius = Number.isFinite(options.filletRadius)
         ? options.filletRadius
         : WALKER_DEFAULTS.filletRadius;
@@ -1231,7 +1233,7 @@ export function createGuideTour(model, options = {}) {
         const pt = waypointXYZ(wp) || [0, eyeHeight, 0];
         const fl = sampleWalkableFloor(ctx, pt[0], pt[2]);
         const floorY = fl ? fl.y : pt[1] - eyeHeight;
-        const [cx, cz] = enforceWallClearance(ctx, pt[0], pt[2], floorY, wallClearance);
+        const [cx, cz] = enforceWallClearance(ctx, pt[0], pt[2], floorY, sampleClearance);
         const flAfter = sampleWalkableFloor(ctx, cx, cz, floorY, WALKER_DEFAULTS.maxStepDelta) || fl;
         const fy = flAfter ? flAfter.y : floorY;
         return {
@@ -1263,7 +1265,7 @@ export function createGuideTour(model, options = {}) {
         const prevY = cleaned.length > 0 ? cleaned[cleaned.length - 1].floorY : p.floorY;
         const fl = sampleWalkableFloor(ctx, p.x, p.z, prevY, WALKER_DEFAULTS.maxStepDelta);
         const fy = fl ? fl.y : prevY;
-        const [cx, cz] = enforceWallClearance(ctx, p.x, p.z, fy, wallClearance);
+        const [cx, cz] = enforceWallClearance(ctx, p.x, p.z, fy, sampleClearance);
         const fl2 = sampleWalkableFloor(ctx, cx, cz, fy, WALKER_DEFAULTS.maxStepDelta) || fl;
         cleaned.push({
             ...p,
@@ -1300,7 +1302,7 @@ export function createGuideTour(model, options = {}) {
             const prevS = rawSamples[rawSamples.length - 1];
             const fl0 = sampleWalkableFloor(ctx, sx, sz, prevS.floorY, WALKER_DEFAULTS.maxStepDelta);
             const fy0 = fl0 ? fl0.y : prev.floorY + (curr.floorY - prev.floorY) * t;
-            [sx, sz] = enforceWallClearance(ctx, sx, sz, fy0, wallClearance);
+            [sx, sz] = enforceWallClearance(ctx, sx, sz, fy0, sampleClearance);
             const fl1 = sampleWalkableFloor(ctx, sx, sz, fy0, WALKER_DEFAULTS.maxStepDelta) || fl0;
             rawSamples.push({
                 x: sx,
@@ -1320,7 +1322,7 @@ export function createGuideTour(model, options = {}) {
             const p2 = rawSamples[i + 1];
             let mx = p1.x * 0.5 + (p0.x + p2.x) * 0.25;
             let mz = p1.z * 0.5 + (p0.z + p2.z) * 0.25;
-            [mx, mz] = enforceWallClearance(ctx, mx, mz, p1.floorY, wallClearance);
+            [mx, mz] = enforceWallClearance(ctx, mx, mz, p1.floorY, sampleClearance);
             const fl = sampleWalkableFloor(ctx, mx, mz, p1.floorY, WALKER_DEFAULTS.maxStepDelta);
             if (fl) {
                 p1.x = mx;

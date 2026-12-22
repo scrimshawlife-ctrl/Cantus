@@ -1871,7 +1871,7 @@ function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durati
         return { passable, cellX, cellZ, bfsPath, nearestPassableCell };
     };
 
-    const primaryClear = 0.58;
+    const primaryClear = 0.62;
     const tightClear = 0.34;
     const grid = buildGrid(primaryClear);
     /** @type {ReturnType<typeof buildGrid> | null} */
@@ -1934,11 +1934,7 @@ function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durati
                 rawPoints.push(target);
                 continue;
             }
-            if (isChordClear(navModel, prev.x, prev.z, target.x, target.z, tightClear)) {
-                rawPoints.push(target);
-                continue;
-            }
-            // Try BFS on wide clearance grid first, then tight clearance grid if a historic doorway is narrow.
+            // Try BFS on wide clearance grid first, then tight clearance fallback if a historic doorway is narrow.
             let seg = null;
             const c0 = grid.nearestPassableCell(prev.x, prev.z);
             const c1 = grid.nearestPassableCell(target.x, target.z);
@@ -1965,6 +1961,8 @@ function planWalkableRoute(navModel, desiredStops, planBounds, eyeHeight, durati
                 }
                 det.push(target);
                 seg = simplifyDetour(det, primaryClear).slice(1);
+            } else if (isChordClear(navModel, prev.x, prev.z, target.x, target.z, tightClear)) {
+                seg = [target];
             } else {
                 if (!tightGrid) tightGrid = buildGrid(tightClear);
                 const tc0 = tightGrid.nearestPassableCell(prev.x, prev.z);
