@@ -118,7 +118,7 @@ async function waitForWorldRendered(page, label = 'world') {
         if (!c || !ctx || !c.width || !c.height) return false;
         const row = ctx.getImageData(0, c.height >> 1, c.width, 1);
         return new Set(new Uint32Array(row.data.buffer)).size > 4;
-    }, { timeout: 60000 }).catch((err) => {
+    }, undefined, { timeout: 60000 }).catch((err) => {
         throw Error(`Timed out waiting for rendered pixels (${label}): ${err.message}`);
     });
 }
@@ -418,6 +418,7 @@ async function runPhaseSpawnQA(browser) {
                     kind: r.kind,
                     floorY: r.floorY,
                     ceilingY: r.ceilingY,
+                    clearVolumeM3: r.clearVolumeM3,
                     polygonXZ: r.polygonXZ,
                     polygon: r.polygon,
                     bounds: r.bounds,
