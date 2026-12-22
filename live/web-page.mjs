@@ -515,7 +515,7 @@ export function landingPage({ version, commit, mac, page }) {
     return `${head({
         title: 'Cantus: Turn a score into a hall you can walk through',
         description:
-            'Cantus reads a score, MIDI, ABC or audio recording locally and compiles a certified hall you can walk, hear and export offline.',
+            'Cantus reads a score, MIDI, ABC or audio recording locally and builds a conceptual hall you can walk, hear and export offline.',
         path: '/',
         image: '/assets/cathedral.jpg',
     })}
@@ -565,7 +565,7 @@ export function landingPage({ version, commit, mac, page }) {
             </div>
             <ol class="steps">
                 <li><h3>Bring music</h3><p>Open a PDF or image scan, MusicXML, MXL, MIDI, ABC or audio recording.</p></li>
-                <li><h3>Read and shape</h3><p>Local OMR, Spiral Array harmony and Adaptive Grammar compile certified rooms.</p></li>
+                <li><h3>Read and shape</h3><p>Local OMR, Spiral Array harmony and Adaptive Grammar generate conceptual rooms.</p></li>
                 <li><h3>Walk and export</h3><p>Audition binaural acoustics, render WebGPU stills and export GLB, DXF, SVG, IFC 4.3 or 3MF study models.</p></li>
             </ol>
         </div>
