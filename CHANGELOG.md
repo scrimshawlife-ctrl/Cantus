@@ -1,5 +1,14 @@
 # Cantus release notes
 
+## Correction · 21 December 2026 (`2026-12-21`)
+
+This dated correction addresses overclaims in the RC 13 and RC 14 release notes below and in the RC 14 public copy at commit `4128653`. The historical RC 13 and RC 14 sections remain unedited as records of what was written at the time.
+
+- **"Certified" public copy (`live/web-page.mjs`):** The hosted landing page metadata and step text stated that Cantus "compiles a certified hall" and "compile certified rooms." Cantus generates conceptual architectural and acoustic studies — not certified, engineered, or code-compliant buildings. Those phrases have been removed from `live/web-page.mjs`.
+- **3D-print watertightness (`live/maker/exchange/study-model.mjs`):** RC 13 and RC 14 described 3D-print outputs broadly as "watertight" (and `docs/validation/Capability-Matrix.md` marked `cymatic-hall` and the 12 unified precedents as `Verified` watertight). At `4128653`, `study-model.mjs` forwards raw display triangles for `sol.shape === 'mesh'` (line 1437) and clamps minimum wall measurements with `Math.max(minWallMm, ...)` (lines 1200, 1505–1515), while the RC 14 unit tests (`live/tests/cymatics-and-3dprint.test.mjs`, `live/tests/pr4c-openbim-pilot-aria.test.mjs`) checked positive signed volume, zero NaNs, and zero degenerate triangles — not closed-manifold edge pairing or failing thin-wall checks.
+- **Unlinked "Verified" claims (`docs/validation/Capability-Matrix.md`):** The RC 14 matrix marked every `cantus/architecture/2` row `**Verified**` across browser walkthrough, WebGPU rendering, cymatics, acoustics, 3D printing, and CAD without linking to tests covering each claim. The matrix has been rebuilt to link every claim to existing repository tests/commands and to mark uncovered items honestly as `Unit-tested`, `Not verified`, or `Conceptual`. It also updates the classic Python `unittest` count from `22/22` to `23` tests passing at `4128653`.
+- **Canonical flagship revision ID (`live/reproduce-study.mjs`):** `node live/reproduce-study.mjs` at `4128653` outputs `revisionId: "rev-e58ab19be234faad"` (`15,896` triangles), not RC 11's `rev-6bf21455c605083a` (`11,796` triangles), which had changed prior to RC 14.
+
 ## 2.0.0-rc.14 · 21 December 2026
 
 ### Monumental Reference Models, Selectable Environments, Novel Materiality & Dramatic Lighting
