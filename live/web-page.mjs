@@ -147,6 +147,11 @@ header.top {
     text-transform: uppercase;
 }
 .brand svg { width: 32px; height: 32px; color: var(--gold); flex-shrink: 0; }
+.top nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
 .top nav a {
     display: inline-flex;
     align-items: center;
@@ -160,9 +165,19 @@ header.top {
     padding: var(--space-xs) var(--space-md);
     border-radius: var(--radius-pill);
     border: 1px solid var(--line);
-    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+    transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
 }
 .top nav a:hover { background: var(--paper-wash); border-color: var(--paper-line); }
+.top nav a.nav-link {
+    border-color: transparent;
+    padding: var(--space-xs) var(--space-sm);
+    color: var(--muted);
+}
+.top nav a.nav-link:hover {
+    background: transparent;
+    border-color: transparent;
+    color: var(--gold);
+}
 
 .hero-band {
     border-bottom: 1px solid var(--line);
@@ -524,7 +539,7 @@ export function landingPage({ version, commit, mac, page }) {
 <div class="wrap">
     <header class="top">
         <a class="brand" href="/" aria-current="page">${mark}Cantus</a>
-        <nav aria-label="Site"><a href="#download">Download</a></nav>
+        <nav aria-label="Site"><a class="nav-link" href="/live/">Library</a><a href="#download">Download</a></nav>
     </header>
 </div>
 <main id="main">
@@ -548,11 +563,14 @@ export function landingPage({ version, commit, mac, page }) {
     <section class="section-showcase" aria-labelledby="library">
         <div class="wrap">
             <div class="section-head">
-                <h2 id="library">Seventeen halls and eight sound studies</h2>
+                <div>
+                    <h2 id="library">Five generative halls and twelve historical precedents</h2>
+                    <p class="intro">Eight classic sound studies sit alongside them inside the same offline document.</p>
+                </div>
                 <a class="quiet" href="/live/">Explore buildings</a>
             </div>
             <figure class="shot">
-                <img src="assets/cathedral.jpg" width="1440" height="900" decoding="async" alt="A ribbed nave lit by a rose window in the Cathedral of Harmonics study">
+                <img src="assets/cathedral.jpg" width="1440" height="900" decoding="async" alt="The Returning Court courtyard gallery inside Cantus Live, showing limestone masonry, timber soffits, and daylight across the open court">
             </figure>
         </div>
     </section>

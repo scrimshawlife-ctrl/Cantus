@@ -1003,6 +1003,7 @@ function createWorldController() {
     const root = $('world-experience');
     const worldCanvas = $('world-canvas');
     const shellHost = $('world-shell');
+    let worldLoading = null;
     let worldView = null;
     let shell = null;
     let acoustics = createSpatialAudioController();
@@ -1276,6 +1277,16 @@ function createWorldController() {
     }
 
     function ensureMounted() {
+        if (!worldLoading && root && typeof document !== 'undefined') {
+            worldLoading = document.createElement('div');
+            worldLoading.className = 'cx-world-loading';
+            worldLoading.setAttribute('data-cx-world-loading', 'true');
+            worldLoading.setAttribute('role', 'status');
+            worldLoading.setAttribute('aria-live', 'polite');
+            worldLoading.hidden = true;
+            worldLoading.innerHTML = '<span>Preparing 3D hall…</span>';
+            root.insertBefore(worldLoading, shellHost);
+        }
         if (!worldView) {
             worldView = createWorldView(worldCanvas, {
                 quality: 'default',
@@ -1657,9 +1668,11 @@ function createWorldController() {
                 provenance: rev.provenance,
             });
         }
+        const wasHidden = root.hidden;
         pushRevisionHistory(revision);
         const prevEntry = revisionHistory.length >= 2 ? revisionHistory[revisionHistory.length - 2] : null;
         root.hidden = false;
+        if (worldLoading) worldLoading.hidden = false;
         keys.clear();
         document.querySelector('main').inert = true;
         recording = rawAudio;
@@ -1711,6 +1724,7 @@ function createWorldController() {
             previousRevisionId: prevEntry?.revisionId ?? null,
         });
         transport.load(revision.model, analysis, rawAudio, currentDrive);
+        if (wasHidden) shell.dispatch({ type: 'CLOSE_DRAWER' });
         shell.dispatch({ type: 'ENTER_EXPERIENCE', workspace: 'explore' });
         applyGhostCompareMode(shell.state.ghostCompare?.mode || 'none');
         if (shell.state.cymatics) {
@@ -1724,6 +1738,16 @@ function createWorldController() {
         syncPoseToShell(appliedPose);
         worldView.start();
         worldView.renderFrame();
+        if (worldLoading) {
+            const hideLoading = () => {
+                if (worldLoading) worldLoading.hidden = true;
+            };
+            if (worldView.ready && typeof worldView.ready.then === 'function') {
+                worldView.ready.then(hideLoading, hideLoading);
+            } else {
+                hideLoading();
+            }
+        }
         clearInterval(syncTimer);
         syncTimer = setInterval(syncTick, 250);
         return revision;
@@ -2093,6 +2117,20 @@ async function init() {
             view3d.profile = null;
             view3d.lastReflection = '';
             refresh();
+        },
+        openWorld() {
+            studio?.deactivate();
+            if (worldCtrl.revision) {
+                return worldCtrl.openRevision(
+                    worldCtrl.revision,
+                    worldCtrl.tess,
+                    undefined,
+                    undefined,
+                    undefined,
+                    { preservePoseOnSameProposal: true },
+                );
+            }
+            return worldCtrl.openExample('returning-court');
         },
     });
     listen();

@@ -156,7 +156,7 @@ export function renderHudHTML(state, stops = []) {
 
     const modeButtons = EXPERIENCE_MODES.map(
         (m) =>
-            `<button type="button" class="cx-mode-btn" data-cx="mode:${m.id}" aria-pressed="${state.visitMode === m.id}">${escapeHtml(m.label)}</button>`,
+            `<button type="button" class="cx-mode-btn" data-cx="mode:${m.id}" aria-pressed="${state.visitMode === m.id}" title="${escapeHtml(m.description)}">${escapeHtml(m.label)}</button>`,
     ).join('');
 
     const clap = state.acoustics?.clapMetrics;
@@ -185,7 +185,7 @@ export function renderHudHTML(state, stops = []) {
     return `<div class="cx-hud" data-quiet-view="${state.quietView ? 'true' : 'false'}">
   <div class="cx-hud-top" role="region" aria-label="Architecture controls" ${state.quietView ? 'hidden' : ''}>
     <div class="cx-hud-meta">
-      <button type="button" data-cx="explore-buildings" class="cx-btn-ghost cx-home">Library</button>
+      <button type="button" data-cx="explore-buildings" class="cx-btn-ghost cx-home" title="Browse the 12 historical precedents library">Library</button>
       <span class="cx-source-title" data-cx-field="source-title">${escapeHtml(state.sourceTitle)}</span>
       <span class="cx-sep" aria-hidden="true">·</span>
       <span class="cx-room-name" data-cx-field="room-name" title="${escapeHtml(state.currentRoomName)}">${escapeHtml(state.currentRoomName)}</span>
@@ -197,13 +197,13 @@ export function renderHudHTML(state, stops = []) {
         <select class="cx-proposal-select" data-cx-select="proposal" aria-label="Architectural proposal">${proposalOptions}</select>
       </label>
       <div class="cx-mode-group" role="group" aria-label="Walk mode">${modeButtons}</div>
+      <button type="button" class="cx-btn-ghost cx-btn-subtle" data-cx="tour:toggle" aria-pressed="${Boolean(state.walkthrough?.active)}" title="Guided walkthrough and controls (?)">Tour</button>
       <button type="button" class="cx-btn-ghost" data-cx="toggle-quiet" aria-pressed="${state.quietView}" title="Quiet View (H)">Quiet</button>
     </div>
   </div>
   ${topBanner}
   <nav class="cx-hud-bottom" aria-label="Spatial navigation and tools" ${state.quietView ? 'hidden' : ''}>
     <div class="cx-score cx-group-listen-bar" role="group" aria-label="Listen transport">
-      <span class="cx-group-label" aria-hidden="true">Listen</span>
       <button type="button" class="cx-btn-primary" data-cx="audio-toggle" title="Play or pause the selected source">${state.playback.playing ? 'Pause' : state.playback.source === 'test-impulse' ? 'Test sound' : state.playback.source === 'silence' ? 'Silent' : 'Play'}</button>
       <select data-cx-stop aria-label="Jump to a bay or listening position">${stops.map((stop,i) => `<option value="${i}">${escapeHtml(stop.name)}</option>`).join('')}</select>
       <div class="cx-seek-row">
@@ -211,7 +211,7 @@ export function renderHudHTML(state, stops = []) {
         <span class="cx-time-readout">${formatTimeSec(state.playback.timeSec)} / ${formatTimeSec(state.playback.durationSec)}</span>
       </div>
       <div class="cx-score-extras">
-        <button type="button" class="cx-btn-ghost" data-cx="here" title="Seek the score to your nearest position on the route">Sync here</button>
+        <button type="button" class="cx-btn-ghost cx-btn-subtle" data-cx="here" title="Seek the score to your nearest position on the route">Sync here</button>
         <button type="button" class="cx-btn-ghost" data-cx="clap-here" title="Clap Here (C) · Measure local EDT, T30 & C80">Clap Here</button>
       </div>
       <span class="cx-clap-readout" data-cx-clap-readout role="status" ${clap ? '' : 'hidden'}>${escapeHtml(clapSummary)}</span>
@@ -219,7 +219,7 @@ export function renderHudHTML(state, stops = []) {
     <div class="cx-drawer-triggers cx-groups-row">
       <div class="cx-group" role="group" aria-label="Walk">
         <span class="cx-group-label" aria-hidden="true">Walk</span>
-        <details class="cx-move-menu"><summary>Move</summary><div class="cx-nav-actions">
+        <details class="cx-move-menu"><summary title="Return to entrance, undo move, or pin camera">Move</summary><div class="cx-nav-actions">
           <button type="button" class="cx-btn-ghost" data-cx="return-entrance">Return to entrance</button>
           <button type="button" class="cx-btn-ghost" data-cx="undo-move" ${state.poseHistory.length ? '' : 'disabled'}>Undo move</button>
           <button type="button" class="cx-btn-ghost" data-cx="pin-camera" aria-pressed="${Boolean(state.pinnedCamera)}">Pin camera</button>
@@ -227,30 +227,30 @@ export function renderHudHTML(state, stops = []) {
       </div>
       <div class="cx-group" role="group" aria-label="Listen">
         <span class="cx-group-label" aria-hidden="true">Listen</span>
-        <button type="button" class="cx-btn-ghost" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}">Score</button>
-        <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}">Sound</button>
+        <button type="button" class="cx-btn-ghost cx-btn-subtle" data-cx="drawer:sections" aria-expanded="${state.activeDrawer === 'sections'}" title="Jump across or edit musical sections">Score</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:acoustics" aria-expanded="${state.activeDrawer === 'acoustics'}" title="Room acoustics, audition source, and tuning">Sound</button>
       </div>
       <div class="cx-group" role="group" aria-label="Look">
         <span class="cx-group-label" aria-hidden="true">Look</span>
         <button type="button" class="cx-btn-ghost" data-cx="drawer:inspect" aria-expanded="${state.activeDrawer === 'inspect'}" title="See why this part looks the way it does">Why here</button>
-        <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}">Light</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:view" aria-expanded="${state.activeDrawer === 'view'}" title="Lighting moods, materials, environment, and quality">Light</button>
       </div>
       <div class="cx-group" role="group" aria-label="Make">
         <span class="cx-group-label" aria-hidden="true">Make</span>
-        <button type="button" class="cx-btn-ghost" data-cx="create">Create</button>
-        <button type="button" class="cx-btn-ghost" data-cx="drawer:cymatics" aria-expanded="${state.activeDrawer === 'cymatics'}">Cymatics</button>
-        <button type="button" class="cx-btn-ghost" data-cx="drawer:print3d" aria-expanded="${state.activeDrawer === 'print3d'}">3D Print</button>
-        <details class="cx-export-menu"><summary>Export</summary><div class="cx-nav-actions">
+        <button type="button" class="cx-btn-ghost" data-cx="create" title="Open a score, MIDI, ABC, or audio recording">Create</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:cymatics" aria-expanded="${state.activeDrawer === 'cymatics'}" title="Standing-wave Chladni and Bessel patterns">Cymatics</button>
+        <button type="button" class="cx-btn-ghost" data-cx="drawer:print3d" aria-expanded="${state.activeDrawer === 'print3d'}" title="Watertight 3MF/STL study models and plaques">3D Print</button>
+        <details class="cx-export-menu"><summary title="Configure optional IFC 4.3 and study-model exports">Export</summary><div class="cx-nav-actions">
           <label class="cx-check-row"><input type="checkbox" data-cx-export="includeIfc" ${state.exportOpts?.includeIfc ? 'checked' : ''} /><span>Include IFC 4.3 (.ifc)</span></label>
           <label class="cx-check-row"><input type="checkbox" data-cx-export="includeStudyModel" ${state.exportOpts?.includeStudyModel ? 'checked' : ''} /><span>Include Study Model (1:100 / 1:200)</span></label>
           <label class="cx-tech-row"><span>Scale</span><select data-cx-export="studyModelScale" ${state.exportOpts?.includeStudyModel ? '' : 'disabled'}><option value="100" ${state.exportOpts?.studyModelScale === 200 ? '' : 'selected'}>1:100</option><option value="200" ${state.exportOpts?.studyModelScale === 200 ? 'selected' : ''}>1:200</option></select></label>
         </div></details>
-        <details class="cx-autosave-menu"><summary data-cx="autosave-menu">Autosave</summary><div class="cx-nav-actions cx-autosave-panel">
+        <details class="cx-autosave-menu"><summary data-cx="autosave-menu" title="Opt-in local autosave and session recovery">Autosave</summary><div class="cx-nav-actions cx-autosave-panel">
           <label class="cx-check-row"><input type="checkbox" data-cx-autosave-toggle="true" ${as.enabled ? 'checked' : ''} ${as.available ? '' : 'disabled'} /><span>Local autosave (opt-in)</span></label>
           <p class="cx-panel-note" data-cx-autosave-status>${escapeHtml(asStatusText)}</p>
           <button type="button" class="cx-btn-ghost" data-cx="autosave:delete" ${as.available && (as.hasSaved || as.enabled) ? '' : 'disabled'}>Delete saved data</button>
         </div></details>
-        <button type="button" class="cx-btn-ghost" data-cx="save-project">Save ZIP</button>
+        <button type="button" class="cx-btn-ghost cx-btn-subtle" data-cx="save-project" title="Download project ZIP with GLB, SVG, DXF, and Design.json">Save ZIP</button>
       </div>
     </div>
   </nav>
@@ -258,7 +258,7 @@ export function renderHudHTML(state, stops = []) {
 </div>`;
 }
 
-export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state) {
+export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state, opts = {}) {
     const waterMode = recipe?.rules?.water ?? 'auto';
     const waterOptions = WATER_MODES.map(
         (m) => `<option value="${m}" ${waterMode === m ? 'selected' : ''}>${m[0].toUpperCase() + m.slice(1)}</option>`,
@@ -335,14 +335,19 @@ export function renderInspectorPanelHTML(explanation, deltaResult, recipe, state
   </div>
 </div>`;
 
+    const roomFallbackNote = opts?.isRoomFallback && explanation
+        ? `<p class="cx-panel-note" data-cx-room-fallback>Showing your current room — switch to Inspect mode and click any wall, pier, or opening to inspect an element.</p>`
+        : '';
+
     return `<aside class="cx-drawer cx-inspector" aria-label="Inspect and Understand">
   <div class="cx-drawer-head">
     <h2>Inspect &amp; Understand</h2>
     <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
   </div>
+  ${roomFallbackNote}
+  ${body}
   ${compareStrip}
   <figure class="cx-register"><figcaption>Voices in section · Concept study</figcaption>${strataPlate}</figure>
-  ${body}
   ${overridesList}
   <details class="cx-technical" ${state?.technicalExpanded ? 'open' : ''}>
     <summary>Technical &amp; Plate Controls</summary>
@@ -520,35 +525,6 @@ export function renderAcousticsDrawerHTML(state) {
   </div>
   <p class="cx-panel-note" data-cx-backend>Select a source and press Play. Score imports shape the hall. The Bach reference is a separate audition.</p>
   <fieldset><legend>Audition Source (manual start only)</legend><div class="cx-chip-row">${sourceBtns}</div></fieldset>
-  <fieldset><legend>Spatial Output</legend>
-    <div class="cx-chip-row">${spatialBtns}</div>
-    <p class="cx-panel-note">Stereo is the default. Headphones (Binaural) encodes early taps and room returns into 1st-Order Ambisonics (W, Y, Z, X) rotated with your view via Woodworth ITD and Brown-Duda ILD.</p>
-  </fieldset>
-  <fieldset><legend>Acoustic Target</legend>
-    <p class="cx-panel-note">Tunes 4 non-structural acoustic finishes (timber slats, screens, court gravel, ±15% lantern height) while preserving footprints and clearances.</p>
-    <div class="cx-chip-row">${presetBtns}</div>
-    <label class="cx-tech-row"><span>Custom T30 (${customT30.toFixed(2)} s)</span><input type="range" min="${CUSTOM_T30_BOUNDS.min}" max="${CUSTOM_T30_BOUNDS.max}" step="${CUSTOM_T30_BOUNDS.step}" value="${customT30.toFixed(2)}" data-cx-acoustic-t30="true" aria-label="Custom target T30 in seconds" /></label>
-    <div class="cx-chip-row">
-      <button type="button" class="cx-btn-secondary" data-cx="acoustic-target:custom" aria-pressed="${ac.targetPreset === 'custom'}">Apply Custom T30</button>
-      <button type="button" class="cx-btn-ghost" data-cx="acoustic-target:reset" ${ac.targetPreset ? '' : 'disabled'}>Reset Tuning</button>
-    </div>
-    ${tuningSummary}
-  </fieldset>
-  <fieldset><legend>Level-Matched Comparison</legend>
-    <p class="cx-panel-note">Dry and room levels track average power within ±12 dB. Short sounds can differ.</p>
-    <div class="cx-chip-row">
-      <button type="button" class="cx-chip" data-cx="dry-wet:dry" aria-pressed="${ac.dryWet === 'dry'}">Dry (Level-Matched)</button>
-      <button type="button" class="cx-chip" data-cx="dry-wet:room" aria-pressed="${ac.dryWet === 'room'}">Room (Level-Matched)</button>
-    </div>
-    <div class="cx-chip-row">
-      <button type="button" class="cx-chip" data-cx="pose-slot:A" aria-pressed="${ac.poseSlot === 'A'}">Pose A${ac.poseA ? ` (${escapeHtml(ac.poseA.roomName)})` : ''}</button>
-      <button type="button" class="cx-chip" data-cx="pose-slot:B" aria-pressed="${ac.poseSlot === 'B'}">Pose B${ac.poseB ? ` (${escapeHtml(ac.poseB.roomName)})` : ''}</button>
-      <button type="button" class="cx-btn-ghost" data-cx="capture-pose">Store current pose</button>
-    </div>
-    <div class="cx-chip-row">
-      <button type="button" class="cx-chip" data-cx="toggle-return-cut" aria-pressed="${ac.returnCutSealed}">${ac.returnCutSealed ? 'Open Return Cut' : 'Seal Return Cut'}</button>
-    </div>
-  </fieldset>
   <dl class="cx-metrics-grid">
     <div><dt>Acoustic Cell</dt><dd>${escapeHtml(cellLabel)}</dd></div>
     <div><dt>EDT</dt><dd>${fmt(edt, ' s')}</dd></div>
@@ -557,6 +533,44 @@ export function renderAcousticsDrawerHTML(state) {
     <div><dt>Early Arrival</dt><dd>${fmt(earlyMs, ' ms')}</dd></div>
     <div><dt>Direct Visibility</dt><dd>${m.directVisible === true ? 'Clear' : m.directVisible === false ? 'Occluded' : '—'}</dd></div>
   </dl>
+  <details class="cx-disclosure" ${spatialMode === 'binaural' ? 'open' : ''}>
+    <summary>Spatial Output (Headphones / Binaural)</summary>
+    <div class="cx-tech-grid">
+      <div class="cx-chip-row">${spatialBtns}</div>
+      <p class="cx-panel-note">Stereo is the default. Headphones (Binaural) encodes early taps and room returns into 1st-Order Ambisonics (W, Y, Z, X) rotated with your view via Woodworth ITD and Brown-Duda ILD.</p>
+    </div>
+  </details>
+  <details class="cx-disclosure" ${ac.targetPreset || ac.tuningResult ? 'open' : ''}>
+    <summary>Acoustic Target (Advanced Tuning)</summary>
+    <div class="cx-tech-grid">
+      <p class="cx-panel-note">Tunes 4 non-structural acoustic finishes (timber slats, screens, court gravel, ±15% lantern height) while preserving footprints and clearances.</p>
+      <div class="cx-chip-row">${presetBtns}</div>
+      <label class="cx-tech-row"><span>Custom T30 (${customT30.toFixed(2)} s)</span><input type="range" min="${CUSTOM_T30_BOUNDS.min}" max="${CUSTOM_T30_BOUNDS.max}" step="${CUSTOM_T30_BOUNDS.step}" value="${customT30.toFixed(2)}" data-cx-acoustic-t30="true" aria-label="Custom target T30 in seconds" /></label>
+      <div class="cx-chip-row">
+        <button type="button" class="cx-btn-secondary" data-cx="acoustic-target:custom" aria-pressed="${ac.targetPreset === 'custom'}">Apply Custom T30</button>
+        <button type="button" class="cx-btn-ghost" data-cx="acoustic-target:reset" ${ac.targetPreset ? '' : 'disabled'}>Reset Tuning</button>
+      </div>
+      ${tuningSummary}
+    </div>
+  </details>
+  <details class="cx-disclosure" ${ac.dryWet === 'dry' || ac.returnCutSealed || ac.poseA || ac.poseB ? 'open' : ''}>
+    <summary>Level-Matched Comparison (A/B)</summary>
+    <div class="cx-tech-grid">
+      <p class="cx-panel-note">Dry and room levels track average power within ±12 dB. Short sounds can differ.</p>
+      <div class="cx-chip-row">
+        <button type="button" class="cx-chip" data-cx="dry-wet:dry" aria-pressed="${ac.dryWet === 'dry'}">Dry (Level-Matched)</button>
+        <button type="button" class="cx-chip" data-cx="dry-wet:room" aria-pressed="${ac.dryWet === 'room'}">Room (Level-Matched)</button>
+      </div>
+      <div class="cx-chip-row">
+        <button type="button" class="cx-chip" data-cx="pose-slot:A" aria-pressed="${ac.poseSlot === 'A'}">Pose A${ac.poseA ? ` (${escapeHtml(ac.poseA.roomName)})` : ''}</button>
+        <button type="button" class="cx-chip" data-cx="pose-slot:B" aria-pressed="${ac.poseSlot === 'B'}">Pose B${ac.poseB ? ` (${escapeHtml(ac.poseB.roomName)})` : ''}</button>
+        <button type="button" class="cx-btn-ghost" data-cx="capture-pose">Store current pose</button>
+      </div>
+      <div class="cx-chip-row">
+        <button type="button" class="cx-chip" data-cx="toggle-return-cut" aria-pressed="${ac.returnCutSealed}">${ac.returnCutSealed ? 'Open Return Cut' : 'Seal Return Cut'}</button>
+      </div>
+    </div>
+  </details>
   <p class="cx-disclaimer">${escapeHtml(ACOUSTIC_DISCLAIMER)}</p>
 </aside>`;
 }
@@ -578,11 +592,11 @@ export function renderSectionEditorHTML(analysis, selectedSectionId, options = {
     <span>${formatIntervalSec([current.start, current.end])} · ${escapeHtml(current.role)}</span>
   </div>
   <div class="cx-chip-row">
-    <button type="button" class="cx-chip" data-cx="section-op:split" ${current.locked ? 'disabled' : ''}>Split</button>
-    <button type="button" class="cx-chip" data-cx="section-op:join" ${canJoinNext ? '' : 'disabled'}>Join next</button>
-    <button type="button" class="cx-chip" data-cx="section-op:rename" ${current.locked ? 'disabled' : ''}>Rename</button>
-    <button type="button" class="cx-chip" data-cx="section-op:lock" aria-pressed="${Boolean(current.locked)}">${current.locked ? 'Unlock' : 'Lock'}</button>
-    <button type="button" class="cx-chip" data-cx="section-op:reject" aria-pressed="${Boolean(current.rejected)}" ${current.locked ? 'disabled' : ''}>${current.rejected ? 'Restore' : 'Reject'}</button>
+    <button type="button" class="cx-chip" data-cx="section-op:split" title="Split this section at the playhead (or midpoint)" ${current.locked ? 'disabled' : ''}>Split</button>
+    <button type="button" class="cx-chip" data-cx="section-op:join" title="Merge this section with the following section" ${canJoinNext ? '' : 'disabled'}>Join next</button>
+    <button type="button" class="cx-chip" data-cx="section-op:rename" title="Rename this musical section" ${current.locked ? 'disabled' : ''}>Rename</button>
+    <button type="button" class="cx-chip" data-cx="section-op:lock" title="Lock or unlock this section against editing" aria-pressed="${Boolean(current.locked)}">${current.locked ? 'Unlock' : 'Lock'}</button>
+    <button type="button" class="cx-chip" data-cx="section-op:reject" title="Exclude or restore this section in the building" aria-pressed="${Boolean(current.rejected)}" ${current.locked ? 'disabled' : ''}>${current.rejected ? 'Restore' : 'Reject'}</button>
   </div>
 </div>`
         : '<p class="cx-empty-note">No musical sections detected for this input.</p>';
@@ -592,6 +606,7 @@ export function renderSectionEditorHTML(analysis, selectedSectionId, options = {
     <h2>Time &amp; Sections</h2>
     <button type="button" class="cx-btn-ghost" data-cx="close-drawer">Close</button>
   </div>
+  <p class="cx-panel-note">Click a bar on the ruler to jump, or adjust musical section boundaries to reshape the hall.</p>
   ${rulerSvg}
   ${current ? `<label class="cx-section-jump">Jump to a section
     <select data-cx-section>${sections.map(s =>

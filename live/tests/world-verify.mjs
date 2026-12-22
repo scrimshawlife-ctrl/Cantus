@@ -188,13 +188,16 @@ async function runPhaseProduction(browser) {
         // 1. Walk through the building
         const beforeWalk = await sampleCanvasSignature(page);
         await page.locator('#world-canvas').click({ position: { x: 720, y: 450 } });
+        const waitFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         await page.keyboard.down('KeyW');
-        await page.waitForTimeout(700);
+        await waitFrames();
+        await page.waitForTimeout(350);
         await page.keyboard.up('KeyW');
         await page.keyboard.down('ArrowRight');
-        await page.waitForTimeout(450);
+        await waitFrames();
+        await page.waitForTimeout(300);
         await page.keyboard.up('ArrowRight');
-        await page.waitForTimeout(250);
+        await waitFrames();
         const afterWalk = await sampleCanvasSignature(page);
         if (!afterWalk.nonBlank || afterWalk.hash === beforeWalk.hash) {
             fail('walk-movement', `Canvas did not change after KeyW + ArrowRight (${beforeWalk.hash} -> ${afterWalk.hash})`);

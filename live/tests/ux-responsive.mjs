@@ -483,6 +483,138 @@ try {
             await context.close();
         }
     }
+
+    // =========================================================================
+    // 7. Walkthrough, Story Card, Popovers, Unified Nav & Polish (1440x900)
+    // =========================================================================
+    {
+        const { context, page, errors, network } = await createPage({ viewport: { width: 1440, height: 900 } });
+        try {
+            await page.goto(qaUrl + '#example');
+            await page.evaluate(async () => { await __cantusQA.worldView.ready; });
+
+            // 7a. Hint pill visible on desktop without overlapping HUD or minimap
+            const hint = page.locator('[data-cx-hint-pill]');
+            await hint.waitFor({ state: 'visible' });
+            const hintCheck = await page.evaluate(() => {
+                const hit = (a, b) => {
+                    if (!a || !b) return false;
+                    const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+                    return Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left) > 1 && Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top) > 1;
+                };
+                const h = document.querySelector('[data-cx-hint-pill]');
+                return {
+                    top: hit(h, document.querySelector('.cx-hud-top')),
+                    bottom: hit(h, document.querySelector('.cx-hud-bottom')),
+                    map: hit(h, document.querySelector('.cx-minimap-dock')),
+                };
+            });
+            if (hintCheck.top || hintCheck.bottom || hintCheck.map) fail('hint-pill-overlap', JSON.stringify(hintCheck));
+
+            // 7b. Summary button heights match adjacent HUD buttons (±1px)
+            const heights = await page.evaluate(() => {
+                const h = (sel) => document.querySelector(sel)?.getBoundingClientRect().height || 0;
+                return {
+                    move: h('.cx-move-menu summary'),
+                    export: h('.cx-export-menu summary'),
+                    autosave: h('.cx-autosave-menu summary'),
+                    saveZip: h('[data-cx="save-project"]'),
+                };
+            });
+            if (Math.abs(heights.move - heights.saveZip) > 1 || Math.abs(heights.export - heights.saveZip) > 1 || Math.abs(heights.autosave - heights.saveZip) > 1) {
+                fail('summary-heights', JSON.stringify(heights));
+            }
+
+            // 7c. Single-active popovers & Row 1 clearance
+            await page.locator('.cx-move-menu summary').click();
+            await page.waitForTimeout(80);
+            await page.locator('.cx-export-menu summary').click();
+            await page.waitForTimeout(80);
+            const popState = await page.evaluate(() => {
+                const moveOpen = document.querySelector('.cx-move-menu')?.hasAttribute('open');
+                const expOpen = document.querySelector('.cx-export-menu')?.hasAttribute('open');
+                const panel = document.querySelector('.cx-export-menu[open] > .cx-nav-actions');
+                const bar = document.querySelector('.cx-hud-bottom');
+                const pr = panel?.getBoundingClientRect();
+                const br = bar?.getBoundingClientRect();
+                return { moveOpen, expOpen, clearsBar: pr && br ? pr.bottom <= br.top + 1 : false, panelBottom: pr?.bottom, barTop: br?.top };
+            });
+            if (popState.moveOpen || !popState.expOpen) fail('single-active-popover', JSON.stringify(popState));
+            if (!popState.clearsBar) fail('popover-overlap-row1', JSON.stringify(popState));
+            await page.keyboard.press('Escape');
+
+            // 7d. Walkthrough 4-step tour + axe + Follow the Piece story card
+            await page.locator('[data-cx="tour:start"]').click();
+            await page.locator('[data-cx-tour-card]').waitFor({ state: 'visible' });
+            const tourAxe = await checkLayoutAndAxe(page, 'tour-card');
+            if (tourAxe.axeViolations.length) fail('tour-card-axe', JSON.stringify(tourAxe.axeViolations));
+            await page.locator('[data-cx="tour:step:next"]').click();
+            await page.locator('[data-cx="tour:step:next"]').click();
+            await page.locator('[data-cx="tour:step:next"]').click();
+            const stepAttr = await page.locator('[data-cx-tour-card]').getAttribute('data-step');
+            if (stepAttr !== '3') fail('tour-step-4', `Expected data-step="3", got "${stepAttr}"`);
+            await page.locator('[data-cx="tour:step:prev"]').click();
+            await page.locator('[data-cx="tour:step:prev"]').click();
+            await page.locator('[data-cx="tour:step:prev"]').click();
+            await page.locator('[data-cx="tour:play-follow"]').click();
+            await page.locator('[data-cx-story-card]').waitFor({ state: 'visible' });
+            const storyTextBefore = (await page.locator('[data-cx-story-text]').textContent())?.trim() || '';
+            const storyAxe = await checkLayoutAndAxe(page, 'story-card');
+            if (storyAxe.axeViolations.length) fail('story-card-axe', JSON.stringify(storyAxe.axeViolations));
+            if (storyTextBefore.length < 12) fail('story-card-text', `Too short: "${storyTextBefore}"`);
+            await page.locator('[data-cx="tour:next-stop"]').click();
+            await page.waitForTimeout(150);
+            const kickerAfter = (await page.locator('[data-cx-story-kicker]').textContent())?.trim() || '';
+            if (!/^Stop 2 \/ /.test(kickerAfter)) fail('story-next-stop', `Expected Stop 2, got "${kickerAfter}"`);
+            // Pause audio/follow cleanly
+            await page.locator('[data-cx="mode:free-walk"]').click();
+
+            // 7e. Auto-populated "Why here" & single-line Close button in Light drawer
+            await page.locator('[data-cx="drawer:inspect"]').click();
+            await page.locator('.cx-inspector').waitFor({ state: 'visible' });
+            const hasExplain = await page.locator('.cx-inspector .cx-explain-card').isVisible();
+            if (!hasExplain) fail('why-here-autopopulate', 'Expected room explanation card above the fold when opening Why here');
+            const orderOk = await page.evaluate(() => {
+                const card = document.querySelector('.cx-inspector .cx-explain-card');
+                const ghost = document.querySelector('.cx-inspector .cx-compare-strip');
+                return Boolean(card && ghost && card.getBoundingClientRect().top < ghost.getBoundingClientRect().top);
+            });
+            if (!orderOk) fail('why-here-order', 'Explanation card should render above Ghost Trace Overlay');
+            await page.locator('[data-cx="drawer:view"]').click();
+            await page.locator('.cx-view-panel').waitFor({ state: 'visible' });
+            const closeBtnH = await page.locator('.cx-view-panel .cx-drawer-head button').evaluate((el) => el.getBoundingClientRect().height);
+            if (closeBtnH > 42) fail('light-close-wrap', `Light drawer Close button wrapped (${closeBtnH}px)`);
+
+            // 7f. Unified navigation: World (with 3D Print open) -> Library (Atlas) -> Walk button -> back to World (drawer reset)
+            await page.locator('[data-cx="drawer:print3d"]').click();
+            await page.locator('.cx-print3d-panel').waitFor({ state: 'visible' });
+            await page.locator('.cx-home[data-cx="explore-buildings"]').click();
+            await page.locator('#aName').waitFor({ state: 'visible' });
+            const walkBtn = page.locator('#studio [data-do="walkthrough"]');
+            await walkBtn.waitFor({ state: 'visible' });
+            const atlasAxe = await checkLayoutAndAxe(page, 'atlas-with-walk');
+            if (atlasAxe.axeViolations.length) fail('atlas-walk-axe', JSON.stringify(atlasAxe.axeViolations));
+            await walkBtn.click();
+            await page.locator('#world-experience:not([hidden])').waitFor({ state: 'visible' });
+            const stalePrint = await page.locator('.cx-print3d-panel').isVisible().catch(() => false);
+            if (stalePrint) fail('stale-drawer-reset', '3D Print drawer remained open after Library -> Walk');
+
+            // 7g. Create sidebar CTA
+            await page.locator('[data-cx="create"]').click();
+            await page.locator('#cm[open]').waitFor({ state: 'visible' });
+            await page.locator('#cm .cm-aside-walk').waitFor({ state: 'visible' });
+            const createAxe = await checkLayoutAndAxe(page, 'create-aside-walk');
+            if (createAxe.axeViolations.length) fail('create-walk-axe', JSON.stringify(createAxe.axeViolations));
+            await page.locator('#cm .cm-aside-walk').click();
+            await page.locator('#world-experience:not([hidden])').waitFor({ state: 'visible' });
+
+            if (errors.length) fail('rc16-ux-errors', JSON.stringify(errors));
+            if (network.length) fail('rc16-ux-network', JSON.stringify(network));
+            pass('rc16-walkthrough-and-unified-nav', `heights=${JSON.stringify(heights)} closeBtnH=${Math.round(closeBtnH)}px`);
+        } finally {
+            await context.close();
+        }
+    }
 } finally {
     await browser.close();
 }

@@ -91,6 +91,13 @@ import {
     deleteAutosave,
     createAutosaveState,
 } from './experience/autosave.mjs';
+import {
+    WALKTHROUGH_STEPS,
+    buildStopStory,
+    renderControlHintPillHTML,
+    renderWalkthroughCardHTML,
+    renderStoryCardHTML,
+} from './experience/walkthrough.mjs';
 import { formatRoomNarration, createAriaNarrator } from './experience/aria-narrator.mjs';
 
 export {
@@ -160,6 +167,11 @@ export {
     renderSectionEditorHTML,
     renderCymaticsDrawerHTML,
     renderPrint3dDrawerHTML,
+    WALKTHROUGH_STEPS,
+    buildStopStory,
+    renderControlHintPillHTML,
+    renderWalkthroughCardHTML,
+    renderStoryCardHTML,
     formatRoomNarration,
     createAriaNarrator,
 };
@@ -180,6 +192,8 @@ export class ExperienceShell {
         this.stops = [];
         this.hasRecording = false;
         this.lastDrawer = null;
+        this._nearestStopIdx = 0;
+        this._entranceOrigin = null;
         const reducedMotion =
             typeof window !== 'undefined' &&
             typeof window.matchMedia === 'function' &&
@@ -294,13 +308,19 @@ export class ExperienceShell {
             }
         };
         this._boundKeyDown = (e) => this._onKeyDown(e);
+        this._boundToggle = (e) => this._onMenuToggle(e);
+        this._boundDocClick = (e) => this._onDocumentClick(e);
         if (this.container) {
             this.container.addEventListener('click', this._boundClick);
             this.container.addEventListener('change', this._boundChange);
             this.container.addEventListener('input', this._boundInput);
+            this.container.addEventListener('toggle', this._boundToggle, true);
         }
         if (typeof window !== 'undefined') {
             window.addEventListener('keydown', this._boundKeyDown);
+        }
+        if (typeof document !== 'undefined') {
+            document.addEventListener('click', this._boundDocClick);
         }
     }
 
@@ -309,11 +329,57 @@ export class ExperienceShell {
             this.container.removeEventListener('click', this._boundClick);
             this.container.removeEventListener('change', this._boundChange);
             this.container.removeEventListener('input', this._boundInput);
+            this.container.removeEventListener('toggle', this._boundToggle, true);
         }
         if (typeof window !== 'undefined') {
             window.removeEventListener('keydown', this._boundKeyDown);
         }
+        if (typeof document !== 'undefined') {
+            document.removeEventListener('click', this._boundDocClick);
+        }
         this.narrator?.destroy();
+    }
+
+    _hudMenus() {
+        if (!this.container) return [];
+        return Array.from(
+            this.container.querySelectorAll('details.cx-move-menu, details.cx-export-menu, details.cx-autosave-menu'),
+        );
+    }
+
+    _closeHudMenus(except = null) {
+        for (const menu of this._hudMenus()) {
+            if (menu !== except && menu.open) menu.removeAttribute('open');
+        }
+    }
+
+    _onMenuToggle(e) {
+        const target = e.target;
+        if (!target || typeof target.matches !== 'function') return;
+        if (!target.matches('details.cx-move-menu, details.cx-export-menu, details.cx-autosave-menu')) return;
+        if (!target.open) return;
+        this._closeHudMenus(target);
+        if (this.state.activeDrawer) {
+            const cls = target.classList.contains('cx-move-menu')
+                ? '.cx-move-menu'
+                : target.classList.contains('cx-export-menu')
+                  ? '.cx-export-menu'
+                  : '.cx-autosave-menu';
+            this.dispatch({ type: 'CLOSE_DRAWER' });
+            const reopened = this.container?.querySelector(`details${cls}`);
+            if (reopened) reopened.setAttribute('open', '');
+        }
+    }
+
+    _onDocumentClick(e) {
+        if (!this.container) return;
+        const target = e.target;
+        const openMenus = this._hudMenus().filter((m) => m.open);
+        if (!openMenus.length) return;
+        const insideOpenMenu = openMenus.some((m) => target && m.contains(target));
+        if (!insideOpenMenu) {
+            this._closeHudMenus();
+        }
     }
 
     sync({ model, ghostModel, analysis, recipe, plate, sourceTitle, revisionId, provenance, project, hasPreviousRevision, previousRevisionId }) {
@@ -322,6 +388,8 @@ export class ExperienceShell {
         this.analysis = analysis ?? this.analysis;
         this.recipe = recipe ?? this.recipe;
         this.plate = plate ?? this.plate;
+        this._entranceOrigin = null;
+        this._nearestStopIdx = 0;
         this.dispatch({
             type: 'SYNC_PROJECT',
             model: this.model,
@@ -379,8 +447,21 @@ export class ExperienceShell {
         // scrolled drawer. Only the plan, room and numerical fields change.
         if (action.type === 'SET_POSE') {
             const p = old.pose, q = this.state.pose;
+            if (!this._entranceOrigin && Number.isFinite(q?.x) && Number.isFinite(q?.z)) {
+                this._entranceOrigin = { x: q.x, z: q.z };
+            } else if (
+                this._entranceOrigin &&
+                !this.state.walkthrough?.hintDismissed &&
+                Math.hypot(q.x - this._entranceOrigin.x, q.z - this._entranceOrigin.z) > 0.35
+            ) {
+                this.state = reduceExperienceState(this.state, { type: 'TOUR_DISMISS_HINT' }, { model: this.model });
+                this.container.querySelector('[data-cx-hint-pill]')?.remove();
+            }
             const room = this.container.querySelector('[data-cx-field="room-name"]');
             if (room && room.textContent !== this.state.currentRoomName) room.title = room.textContent = this.state.currentRoomName;
+            if (old.currentRoomId !== this.state.currentRoomId && this.state.visitMode === 'follow-piece') {
+                this._syncStoryCardInPlace();
+            }
             const svgs = this.container.querySelector('.cx-minimap-svgs');
             if (svgs && [p.x-q.x,p.y-q.y,p.z-q.z,p.yaw-q.yaw].some(d => Math.abs(d) > 0.00001)) {
                 svgs.innerHTML = renderMiniPlanSVG(this.model, q, {
@@ -560,13 +641,48 @@ export class ExperienceShell {
         this.render();
     }
 
+    _currentStory() {
+        if (!this.model) return null;
+        return buildStopStory({
+            model: this.model,
+            analysis: this.analysis,
+            recipe: this.recipe,
+            stops: this.stops,
+            stopIndex: this._nearestStopIdx,
+            roomId: this.state.currentRoomId,
+            roomName: this.state.currentRoomName,
+            metrics: this.state.acoustics?.metrics,
+            lighting: this.state.view?.lighting,
+        });
+    }
+
+    _syncStoryCardInPlace() {
+        const card = this.container?.querySelector('[data-cx-story-card]');
+        if (!card) return;
+        const story = this._currentStory();
+        if (!story) return;
+        const kicker = card.querySelector('[data-cx-story-kicker]');
+        if (kicker && kicker.textContent !== story.kicker) kicker.textContent = story.kicker;
+        const text = card.querySelector('[data-cx-story-text]');
+        if (text && text.textContent !== story.narrative) text.textContent = story.narrative;
+        const prevBtn = /** @type {HTMLButtonElement | null} */ (card.querySelector('[data-cx="tour:prev-stop"]'));
+        if (prevBtn) prevBtn.disabled = !story.hasPrev;
+        const nextBtn = /** @type {HTMLButtonElement | null} */ (card.querySelector('[data-cx="tour:next-stop"]'));
+        if (nextBtn) nextBtn.disabled = !story.hasNext;
+    }
+
     updateClock(p, nearest) {
         if (!this.container || this.state.quietView) return;
+        const prevStop = this._nearestStopIdx;
+        if (Number.isFinite(nearest) && nearest >= 0) this._nearestStopIdx = nearest;
         for (const slider of this.container.querySelectorAll('[data-cx-seek]')) {
             if (!slider.matches(':active')) slider.value = p.timeSec;
         }
         const select = this.container.querySelector('[data-cx-stop]');
         if (select && select !== document.activeElement && select.selectedIndex !== nearest) select.selectedIndex = nearest;
+        if (prevStop !== this._nearestStopIdx && this.state.visitMode === 'follow-piece') {
+            this._syncStoryCardInPlace();
+        }
         for (const clock of this.container.querySelectorAll('.cx-time-readout')) {
             const label = formatTimeSec(p.timeSec) + ' / ' + formatTimeSec(p.durationSec);
             if (clock.textContent !== label) clock.textContent = label;
@@ -618,9 +734,17 @@ export class ExperienceShell {
 
     render() {
         if (!this.container) return;
-        const explanation = this.state.selectedEntity
+        let explanation = this.state.selectedEntity
             ? explainEntity(this.model, this.analysis, this.recipe, this.state.selectedEntity)
             : null;
+        let isRoomFallback = false;
+        if (!explanation && this.state.activeDrawer === 'inspect' && this.model) {
+            const fallbackRoomId = this.state.currentRoomId || this.model.rooms?.[0]?.id || null;
+            if (fallbackRoomId) {
+                explanation = explainEntity(this.model, this.analysis, this.recipe, { kind: 'room', id: fallbackRoomId });
+                isRoomFallback = Boolean(explanation);
+            }
+        }
         let drawerHtml = '';
         if (!this.state.quietView) {
             if (this.state.activeDrawer === 'inspect') {
@@ -629,6 +753,7 @@ export class ExperienceShell {
                     this.state.ruleComparison.delta,
                     this.recipe,
                     this.state,
+                    { isRoomFallback },
                 );
             } else if (this.state.activeDrawer === 'view') {
                 drawerHtml = renderViewLightingPanelHTML(this.state);
@@ -671,7 +796,12 @@ export class ExperienceShell {
             : null;
         const prior = this.container.querySelector('.cx-drawer');
         const scroll = prior?.scrollTop ?? 0;
-        this.container.innerHTML = `${renderNewcomerEntryHTML(this.state)}${renderHudHTML(this.state, this.stops)}${mapHtml}${drawerHtml}${renderStillCaptureOverlayHTML(this.state.stillCapture)}`;
+        const story =
+            !this.state.quietView && !this.state.entryVisible && this.state.visitMode === 'follow-piece'
+                ? this._currentStory()
+                : null;
+        const guideHtml = `${renderControlHintPillHTML(this.state)}${renderWalkthroughCardHTML(this.state, this.stops)}${renderStoryCardHTML(this.state, story)}`;
+        this.container.innerHTML = `${renderNewcomerEntryHTML(this.state)}${renderHudHTML(this.state, this.stops)}${guideHtml}${mapHtml}${drawerHtml}${renderStillCaptureOverlayHTML(this.state.stillCapture)}`;
         const drawer = this.container.querySelector('.cx-drawer');
         if (drawer && prior?.className === drawer.className) drawer.scrollTop = scroll;
         const device = this.container.querySelector('[data-cx-renderer]');
@@ -770,8 +900,47 @@ export class ExperienceShell {
         if (!btn) return;
         const cmd = btn.dataset.cx;
 
-        if (cmd === 'create') this.callbacks.onOpenMaker?.();
-        else if (cmd === 'save-project') {
+        if (cmd === 'create') {
+            this.dispatch({ type: 'TOUR_CLOSE' });
+            this.callbacks.onOpenMaker?.();
+        } else if (cmd === 'tour:toggle') {
+            this.dispatch({ type: this.state.walkthrough?.active ? 'TOUR_CLOSE' : 'TOUR_START' });
+        } else if (cmd === 'tour:start') {
+            this.dispatch({ type: 'TOUR_START', step: 0 });
+        } else if (cmd === 'tour:close') {
+            this.dispatch({ type: 'TOUR_CLOSE' });
+        } else if (cmd === 'tour:dismiss-hint') {
+            this.dispatch({ type: 'TOUR_DISMISS_HINT' });
+        } else if (cmd === 'tour:hide-story') {
+            this.dispatch({ type: 'TOUR_TOGGLE_STORY', hidden: true });
+        } else if (cmd === 'tour:step:prev') {
+            this.dispatch({ type: 'TOUR_STEP', step: (this.state.walkthrough?.step || 0) - 1 });
+        } else if (cmd === 'tour:step:next') {
+            const cur = this.state.walkthrough?.step || 0;
+            if (cur >= WALKTHROUGH_STEPS.length - 1) this.dispatch({ type: 'TOUR_CLOSE' });
+            else this.dispatch({ type: 'TOUR_STEP', step: cur + 1 });
+        } else if (cmd === 'tour:play-follow') {
+            this.dispatch({ type: 'TOUR_CLOSE' });
+            this.dispatch({ type: 'SET_VISIT_MODE', mode: 'follow-piece' });
+            this.callbacks.onVisitModeChange?.('follow-piece');
+            if (!this.state.playback.playing && this.state.playback.source !== 'silence') {
+                this.dispatch({ type: 'SET_PLAYBACK', patch: { playing: true } });
+                this.callbacks.onAcousticsChange?.({ cmd: 'audio-toggle', acoustics: this.state.acoustics });
+            }
+        } else if (cmd === 'tour:prev-stop' || cmd === 'tour:next-stop') {
+            const count = this.stops.length;
+            if (count > 0) {
+                const delta = cmd === 'tour:next-stop' ? 1 : -1;
+                const nextIdx = Math.max(0, Math.min(count - 1, this._nearestStopIdx + delta));
+                this._nearestStopIdx = nextIdx;
+                const target = this.stops[nextIdx];
+                if (target) this.callbacks.onSeek?.(target.progress);
+                this._syncStoryCardInPlace();
+            }
+        } else if (cmd === 'tour:open-why') {
+            this.dispatch({ type: 'TOUR_CLOSE' });
+            this.dispatch({ type: 'SET_DRAWER', drawer: 'inspect', toggle: false });
+        } else if (cmd === 'save-project') {
             try { this.callbacks.onSaveProject?.(this.state.exportOpts); }
             catch (error) { this.dispatch({type:'REPORT_SAFE_ERROR', error}); }
         } else if (cmd === 'studio-still') {

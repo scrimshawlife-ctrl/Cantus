@@ -61,6 +61,13 @@ export function createExperienceState(initial = {}) {
         highlightedFamily: null,
         activeDrawer: initial.activeDrawer ?? null,
         technicalExpanded: false,
+        walkthrough: {
+            active: false,
+            step: 0,
+            hintDismissed: false,
+            storyHidden: false,
+            ...(initial.walkthrough || {}),
+        },
         playback: {
             playing: false, // NEVER autoplay
             autoplay: false,
@@ -174,6 +181,10 @@ export function reduceExperienceState(state, action, context = {}) {
                 ...state,
                 visitMode: action.mode,
                 activeDrawer: action.mode === 'inspect' ? 'inspect' : state.activeDrawer,
+                walkthrough:
+                    action.mode === 'follow-piece'
+                        ? { ...state.walkthrough, hintDismissed: true, storyHidden: false }
+                        : state.walkthrough,
             };
         }
         case 'TOGGLE_QUIET_VIEW': {
@@ -184,14 +195,69 @@ export function reduceExperienceState(state, action, context = {}) {
                 activeDrawer: nextQuiet ? null : state.activeDrawer,
             };
         }
-        case 'SET_DRAWER':
+        case 'SET_DRAWER': {
+            const nextDrawer =
+                action.toggle && state.activeDrawer === action.drawer
+                    ? null
+                    : (action.drawer ?? null);
             return {
                 ...state,
                 quietView: false,
-                activeDrawer:
-                    action.toggle && state.activeDrawer === action.drawer
-                        ? null
-                        : (action.drawer ?? null),
+                activeDrawer: nextDrawer,
+                walkthrough:
+                    nextDrawer !== null
+                        ? { ...state.walkthrough, active: false, hintDismissed: true }
+                        : state.walkthrough,
+            };
+        }
+        case 'TOUR_START':
+            return {
+                ...state,
+                quietView: false,
+                activeDrawer: null,
+                walkthrough: {
+                    ...state.walkthrough,
+                    active: true,
+                    step: clamp(Math.round(Number(action.step ?? 0) || 0), 0, 3),
+                    hintDismissed: true,
+                },
+            };
+        case 'TOUR_STEP':
+            return {
+                ...state,
+                walkthrough: {
+                    ...state.walkthrough,
+                    active: true,
+                    step: clamp(Math.round(Number(action.step ?? 0) || 0), 0, 3),
+                },
+            };
+        case 'TOUR_CLOSE':
+            return {
+                ...state,
+                walkthrough: {
+                    ...state.walkthrough,
+                    active: false,
+                    hintDismissed: true,
+                },
+            };
+        case 'TOUR_DISMISS_HINT':
+            return {
+                ...state,
+                walkthrough: {
+                    ...state.walkthrough,
+                    hintDismissed: true,
+                },
+            };
+        case 'TOUR_TOGGLE_STORY':
+            return {
+                ...state,
+                walkthrough: {
+                    ...state.walkthrough,
+                    storyHidden:
+                        action.hidden !== undefined
+                            ? Boolean(action.hidden)
+                            : !state.walkthrough?.storyHidden,
+                },
             };
         case 'CLOSE_DRAWER':
             return { ...state, activeDrawer: null };
@@ -584,6 +650,12 @@ export function handleKeyCommand(state, key, opts = {}) {
     if (key === 'b' || key === 'B') {
         return { state, command: { type: 'audition-bay' }, handled: true };
     }
+    if (key === '?') {
+        const next = reduceExperienceState(state, {
+            type: state.walkthrough?.active ? 'TOUR_CLOSE' : 'TOUR_START',
+        });
+        return { state: next, command: { type: 'tour-toggle', active: next.walkthrough.active }, handled: true };
+    }
     if (key === 'Escape') {
         if (state.stillCapture?.active) {
             const next = reduceExperienceState(state, { type: 'CLEAR_STILL_CAPTURE' });
@@ -592,6 +664,10 @@ export function handleKeyCommand(state, key, opts = {}) {
         if (state.quietView) {
             const next = reduceExperienceState(state, { type: 'TOGGLE_QUIET_VIEW', value: false });
             return { state: next, command: { type: 'quiet-view', enabled: false }, handled: true };
+        }
+        if (state.walkthrough?.active) {
+            const next = reduceExperienceState(state, { type: 'TOUR_CLOSE' });
+            return { state: next, command: { type: 'tour-close' }, handled: true };
         }
         if (state.activeDrawer) {
             const next = reduceExperienceState(state, { type: 'CLOSE_DRAWER' });

@@ -41,7 +41,7 @@ const grid =
 export const shell = `<div class="aTop">
 <button class="aWord" data-do="collection" aria-label="Cantus architecture library"><svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 35V22Q3 9 20 3Q37 9 37 22V35M8 35V22Q8 12 20 8Q32 12 32 22V35M13 35V22Q13 16 20 13Q27 16 27 22V35M18 35V22L20 18L22 22V35" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>Cantus</button>
 <div class="aNav" role="group" aria-label="Architectural tools">${btn('create', 'Create')}${btn('collection', grid + ' Library')}${btn('building', 'Building')}${btn('physics', 'Acoustics')}${btn('design', 'Design')}${btn('archive', 'Save')}</div>
-<div class="aTools">${btn('classic', 'Eight studies ↗', 'aGlass')}${btn('hide', 'Hide', 'aGlass')}</div></div>
+<div class="aTools">${btn('walkthrough', 'Walk', 'aGlass')}${btn('classic', 'Eight studies ↗', 'aGlass')}${btn('hide', 'Hide', 'aGlass')}</div></div>
 <div class="aLens" role="group" aria-label="Camera">${btn('view-walk', 'Walk')}${btn('view-orbit', 'Orbit')}${btn('view-section', 'Cutaway')}</div>
 <div class="aTitle"><div class="aKicker" id="aType"></div><h1 id="aName"></h1><div class="aPlace"><span id="aPlace"></span><span id="aMode"></span></div>
 <div class="aTransport"><button data-do="previous" aria-label="Previous building">‹</button><button data-do="toggle" id="aPlay" aria-label="Play">▶</button><button data-do="next" aria-label="Next building">›</button>
@@ -55,7 +55,9 @@ export const shell = `<div class="aTop">
 function collectionPanel(c) {
     return (
         `<div class="aPlans">${places.map((q) => `<button data-do="choose-${q.id}" aria-current="${q.id === c.id}"><canvas width="300" height="163" data-plan="${q.id}" aria-hidden="true"></canvas><strong>${q.type}</strong><span>${q.site}</span></button>`).join('')}</div>` +
-        blurb('Select a plan to enter it. All 12 models are idealized interpretations in metres.')
+        blurb(
+            'Select a plan to enter it. All 12 historical precedents are idealized interpretations in metres; open Walk or Create for the 5 music-driven proposals.',
+        )
     );
 }
 

@@ -765,6 +765,8 @@ export class Studio {
                     c.id + ext + '.json',
                 );
         switch (a) {
+            case 'walkthrough':
+                return host.openWorld?.();
             case 'classic':
                 return this.deactivate();
             case 'hide':

@@ -132,6 +132,7 @@ function html() {
         ${slider('bays', 'Bays', 4, 12, 1)}
         <p id="cm-rule"></p>
         <button data-cm="reset">Reset settings</button>
+        <button type="button" data-cm="walk-aside" class="cm-primary cm-aside-walk">Walk this building →</button>
     </aside>
     <section class="cm-main">
         <div class="cm-nav"><div role="group" aria-label="Inspect design"><button data-cm="model">3D model</button><button data-cm="plate">Plate</button><button data-cm="sheet">Blueprint</button></div><div id="cm-camera"><button data-cm="clip">Cutaway</button><button data-cm="home">Fit</button></div><button data-cm="zoom">Enlarge</button></div>
@@ -611,7 +612,7 @@ export class Maker {
         }
         if (!this.ready) throw Error('Resolve the input or plate settings before exporting.');
         if (['plate', 'model', 'sheet'].includes(key)) return this.page(key);
-        if (key === 'walk') {
+        if (key === 'walk' || key === 'walk-aside') {
             if (!this.onEnterWorld) return;
             let rev = this.v2Revision;
             let tess = this.v2Tess;
