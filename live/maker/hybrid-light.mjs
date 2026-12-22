@@ -1454,7 +1454,8 @@ export function tintGlazing(materials, palette, inventory) {
 
 export function sunShadowProfile(quality, slope = 0.45) {
     const q = quality === 'high' || quality === 'low' ? quality : 'default';
-    const radius = q === 'high' ? 4.4 : q === 'low' ? 2.6 : 3.5;
+    // Keep PCF Vogel-disk radius tight so 5 IGN-rotated taps overlap without halftone stippling.
+    const radius = q === 'high' ? 1.35 : q === 'low' ? 0.8 : 1.05;
     const s = clamp(finite(slope, 0.45), 0, 1);
     return {
         radius,

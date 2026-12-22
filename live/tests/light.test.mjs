@@ -197,7 +197,8 @@ test('world-view.mjs: clay/overcast/quality/still/highlight modes and sky-sun ag
         assert.equal(view.sunLight.shadow.mapSize.x, 2048, 'default shadow map must be 2048px');
         assert.ok(view.sunLight.shadow.bias < -0.0004 && view.sunLight.shadow.bias > -0.0008);
         assert.ok(view.sunLight.shadow.normalBias >= 0.034 && view.sunLight.shadow.normalBias <= 0.07);
-        assert.equal(view.sunLight.shadow.radius, 3.5);
+        // Three.js 0.187 PCFShadowFilter rotates 5 Vogel-disk taps per pixel by IGN; radius 3.5 produced halftone stippling.
+        assert.equal(view.sunLight.shadow.radius, 1.05);
         assert.equal(view.getMetrics().bakedGi, true);
         assert.ok(view.getMetrics().lightmapCharts > 0);
         for (const mesh of view._buildingMeshes) {
