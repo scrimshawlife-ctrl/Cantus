@@ -719,25 +719,35 @@ export function writeWavefrontOBJ(parts, meta = {}) {
         const safeName = String(part.name || 'part').replace(/[^A-Za-z0-9._-]+/g, '_');
         lines.push(`o ${safeName}`);
 
-        /** @type {Map<string, number>} */
-        const vertMap = new Map();
+        /** @type {Map<number, Map<number, number>>} */
+        const vertBuckets = new Map();
         /** @type {string[]} */
         const faces = [];
         const tris = part.tris;
+        const BIAS = 8388608; // 2^23
+        const STRIDE = 16777216; // 2^24
 
         /** @param {number} x @param {number} y @param {number} z */
         const addVert = (x, y, z) => {
-            const rx = (x + offsetX).toFixed(4);
-            const ry = y.toFixed(4);
-            const rz = z.toFixed(4);
-            const key = `${rx},${ry},${rz}`;
-            const existing = vertMap.get(key);
-            if (existing !== undefined) return existing;
-            const idx = globalVertOffset + vertMap.size + 1; // 1-indexed
-            vertMap.set(key, idx);
-            lines.push(`v ${rx} ${ry} ${rz}`);
-            return idx;
+            const xOff = x + offsetX;
+            const ix = Math.round(xOff * 10000);
+            const iy = Math.round(y * 10000);
+            const iz = Math.round(z * 10000);
+            const xy = (ix + BIAS) * STRIDE + (iy + BIAS);
+            let bucket = vertBuckets.get(xy);
+            if (bucket) {
+                const existing = bucket.get(iz);
+                if (existing !== undefined) return existing;
+            } else {
+                bucket = new Map();
+                vertBuckets.set(xy, bucket);
+            }
+            const nextId = globalVertOffset + (++partVertCount);
+            bucket.set(iz, nextId);
+            lines.push(`v ${xOff.toFixed(4)} ${y.toFixed(4)} ${z.toFixed(4)}`);
+            return nextId;
         };
+        let partVertCount = 0;
 
         for (let i = 0; i + 8 < tris.length; i += 9) {
             const v1 = addVert(tris[i], tris[i + 1], tris[i + 2]);
@@ -748,7 +758,7 @@ export function writeWavefrontOBJ(parts, meta = {}) {
             }
         }
         for (let i = 0; i < faces.length; i++) lines.push(faces[i]);
-        globalVertOffset += vertMap.size;
+        globalVertOffset += partVertCount;
     }
 
     return `${lines.join('\n')}\n`;
@@ -762,23 +772,32 @@ export function writeWavefrontOBJ(parts, meta = {}) {
  * @param {number} offsetX
  */
 function build3MFObjectXml(id, name, tris, offsetX = 0) {
-    /** @type {Map<string, number>} */
-    const vertMap = new Map();
+    /** @type {Map<number, Map<number, number>>} */
+    const vertBuckets = new Map();
     /** @type {string[]} */
     const verts = [];
     /** @type {string[]} */
     const faces = [];
+    const BIAS = 8388608;
+    const STRIDE = 16777216;
 
     const addVert = (x, y, z) => {
-        const rx = Number((x + offsetX).toFixed(4));
-        const ry = Number(y.toFixed(4));
-        const rz = Number(z.toFixed(4));
-        const key = `${rx},${ry},${rz}`;
-        const existing = vertMap.get(key);
-        if (existing !== undefined) return existing;
+        const xOff = x + offsetX;
+        const ix = Math.round(xOff * 10000);
+        const iy = Math.round(y * 10000);
+        const iz = Math.round(z * 10000);
+        const xy = (ix + BIAS) * STRIDE + (iy + BIAS);
+        let bucket = vertBuckets.get(xy);
+        if (bucket) {
+            const existing = bucket.get(iz);
+            if (existing !== undefined) return existing;
+        } else {
+            bucket = new Map();
+            vertBuckets.set(xy, bucket);
+        }
         const idx = verts.length;
-        vertMap.set(key, idx);
-        verts.push(`<vertex x="${rx}" y="${ry}" z="${rz}"/>`);
+        bucket.set(iz, idx);
+        verts.push(`<vertex x="${Number(xOff.toFixed(4))}" y="${Number(y.toFixed(4))}" z="${Number(z.toFixed(4))}"/>`);
         return idx;
     };
 
@@ -852,7 +871,7 @@ function build3MFArchiveFromParts(parts, meta) {
             '_rels/.rels': strToU8(rels),
             '3D/3dmodel.model': strToU8(modelXml),
         },
-        { level: 6 },
+        { level: 1 },
     );
 }
 
@@ -1358,8 +1377,480 @@ function computeTriBounds(tris) {
     return { minX, maxX, minY, maxY, minZ, maxZ };
 }
 
+const DEFAULT_MAX_VOXELS = 150_000;
+const THIN_MAX_VOXELS = 2_600_000;
+
+/**
+ * Exact squared Euclidean distance from point P to triangle ABC (Ericson §5.1.5).
+ * @param {number} px @param {number} py @param {number} pz
+ * @param {number} ax @param {number} ay @param {number} az
+ * @param {number} bx @param {number} by @param {number} bz
+ * @param {number} cx @param {number} cy @param {number} cz
+ */
+function distSqPointToTri(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz) {
+    const abx = bx - ax, aby = by - ay, abz = bz - az;
+    const acx = cx - ax, acy = cy - ay, acz = cz - az;
+    const apx = px - ax, apy = py - ay, apz = pz - az;
+    const d1 = abx * apx + aby * apy + abz * apz;
+    const d2 = acx * apx + acy * apy + acz * apz;
+    if (d1 <= 0 && d2 <= 0) return apx * apx + apy * apy + apz * apz;
+
+    const bpx = px - bx, bpy = py - by, bpz = pz - bz;
+    const d3 = abx * bpx + aby * bpy + abz * bpz;
+    const d4 = acx * bpx + acy * bpy + acz * bpz;
+    if (d3 >= 0 && d4 <= d3) return bpx * bpx + bpy * bpy + bpz * bpz;
+
+    const vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+        const v = d1 / (d1 - d3);
+        const dx = px - (ax + v * abx), dy = py - (ay + v * aby), dz = pz - (az + v * abz);
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    const cpx = px - cx, cpy = py - cy, cpz = pz - cz;
+    const d5 = abx * cpx + aby * cpy + abz * cpz;
+    const d6 = acx * cpx + acy * cpy + acz * cpz;
+    if (d6 >= 0 && d5 <= d6) return cpx * cpx + cpy * cpy + cpz * cpz;
+
+    const vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+        const w = d2 / (d2 - d6);
+        const dx = px - (ax + w * acx), dy = py - (ay + w * acy), dz = pz - (az + w * acz);
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    const va = d3 * d6 - d5 * d4;
+    if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+        const w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        const dx = px - (bx + w * (cx - bx)), dy = py - (by + w * (cy - by)), dz = pz - (bz + w * (cz - bz));
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    const denom = 1 / (va + vb + vc);
+    const v = vb * denom;
+    const w = vc * denom;
+    const dx = px - (ax + abx * v + acx * w);
+    const dy = py - (ay + aby * v + acy * w);
+    const dz = pz - (az + abz * v + acz * w);
+    return dx * dx + dy * dy + dz * dz;
+}
+
+/**
+ * Creates a cubic 3D binary occupancy grid with guaranteed 1-voxel air padding on all 6 sides.
+ * @param {number} minX @param {number} maxX
+ * @param {number} minY @param {number} maxY
+ * @param {number} minZ @param {number} maxZ
+ * @param {number} h Cubic voxel edge length (mm)
+ */
+function createVoxelGrid(minX, maxX, minY, maxY, minZ, maxZ, h) {
+    const ox = minX - h;
+    const oy = minY - h;
+    const oz = minZ - h;
+    const nx = Math.max(4, Math.ceil((maxX - minX) / h) + 3);
+    const ny = Math.max(4, Math.ceil((maxY - minY) / h) + 3);
+    const nz = Math.max(4, Math.ceil((maxZ - minZ) / h) + 3);
+    return {
+        ox, oy, oz, h, nx, ny, nz,
+        strideZ: nx * ny,
+        data: new Uint8Array(nx * ny * nz),
+    };
+}
+
+/** @param {ReturnType<typeof createVoxelGrid>} g @param {number} vMin @param {number} vMax @param {number} o @param {number} n */
+function voxelIndexRange(g, vMin, vMax, o, n) {
+    const i0 = Math.max(1, Math.floor((vMin - o) / g.h));
+    const i1 = Math.min(n - 2, Math.floor((vMax - o) / g.h));
+    return [i0, i1];
+}
+
+/** @param {ReturnType<typeof createVoxelGrid>} g */
+function rasterizeSolidPrim(g, prim) {
+    const { ox, oy, oz, h, nx, ny, nz, strideZ, data } = g;
+    const halfH = h * 0.5;
+    if (prim.kind === 'box') {
+        const { cx, cy, z0, dx, dy, dz, rotZ = 0 } = prim;
+        const hx = Math.max(0.05, dx * 0.5);
+        const hy = Math.max(0.05, dy * 0.5);
+        const z1 = z0 + Math.max(0.05, dz);
+        const effHx = Math.max(hx, halfH * 1.001);
+        const effHy = Math.max(hy, halfH * 1.001);
+        const effZ0 = z1 - z0 < h ? (z0 + z1) * 0.5 - halfH * 1.001 : z0;
+        const effZ1 = z1 - z0 < h ? (z0 + z1) * 0.5 + halfH * 1.001 : z1;
+        const cos = Math.cos(rotZ);
+        const sin = Math.sin(rotZ);
+        const aabbHx = Math.abs(cos) * effHx + Math.abs(sin) * effHy;
+        const aabbHy = Math.abs(sin) * effHx + Math.abs(cos) * effHy;
+        const [ix0, ix1] = voxelIndexRange(g, cx - aabbHx, cx + aabbHx, ox, nx);
+        const [iy0, iy1] = voxelIndexRange(g, cy - aabbHy, cy + aabbHy, oy, ny);
+        const [iz0, iz1] = voxelIndexRange(g, effZ0, effZ1, oz, nz);
+        if (Math.abs(rotZ) < 1e-6) {
+            for (let iz = iz0; iz <= iz1; iz++) {
+                const pz = oz + (iz + 0.5) * h;
+                if (pz < effZ0 || pz > effZ1) continue;
+                const zOff = iz * strideZ;
+                for (let iy = iy0; iy <= iy1; iy++) {
+                    const py = oy + (iy + 0.5) * h;
+                    if (Math.abs(py - cy) > effHy) continue;
+                    const yOff = zOff + iy * nx;
+                    for (let ix = ix0; ix <= ix1; ix++) {
+                        const px = ox + (ix + 0.5) * h;
+                        if (Math.abs(px - cx) <= effHx) data[yOff + ix] = 1;
+                    }
+                }
+            }
+        } else {
+            for (let iz = iz0; iz <= iz1; iz++) {
+                const pz = oz + (iz + 0.5) * h;
+                if (pz < effZ0 || pz > effZ1) continue;
+                const zOff = iz * strideZ;
+                for (let iy = iy0; iy <= iy1; iy++) {
+                    const dyw = oy + (iy + 0.5) * h - cy;
+                    const yOff = zOff + iy * nx;
+                    for (let ix = ix0; ix <= ix1; ix++) {
+                        const dxw = ox + (ix + 0.5) * h - cx;
+                        const lx = dxw * cos + dyw * sin;
+                        const ly = -dxw * sin + dyw * cos;
+                        if (Math.abs(lx) <= effHx && Math.abs(ly) <= effHy) data[yOff + ix] = 1;
+                    }
+                }
+            }
+        }
+    } else if (prim.kind === 'prism') {
+        const { ptsXY, z0, z1 } = prim;
+        if (ptsXY.length < 3) return;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const p of ptsXY) {
+            if (p[0] < minX) minX = p[0];
+            if (p[0] > maxX) maxX = p[0];
+            if (p[1] < minY) minY = p[1];
+            if (p[1] > maxY) maxY = p[1];
+        }
+        const effZ0 = z1 - z0 < h ? (z0 + z1) * 0.5 - halfH * 1.001 : z0;
+        const effZ1 = z1 - z0 < h ? (z0 + z1) * 0.5 + halfH * 1.001 : z1;
+        const [ix0, ix1] = voxelIndexRange(g, minX, maxX, ox, nx);
+        const [iy0, iy1] = voxelIndexRange(g, minY, maxY, oy, ny);
+        const [iz0, iz1] = voxelIndexRange(g, effZ0, effZ1, oz, nz);
+        for (let iy = iy0; iy <= iy1; iy++) {
+            const py = oy + (iy + 0.5) * h;
+            for (let ix = ix0; ix <= ix1; ix++) {
+                const px = ox + (ix + 0.5) * h;
+                let inside = false;
+                for (let i = 0, j = ptsXY.length - 1; i < ptsXY.length; j = i++) {
+                    const xi = ptsXY[i][0], yi = ptsXY[i][1];
+                    const xj = ptsXY[j][0], yj = ptsXY[j][1];
+                    if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+                }
+                if (!inside) continue;
+                for (let iz = iz0; iz <= iz1; iz++) {
+                    const pz = oz + (iz + 0.5) * h;
+                    if (pz >= effZ0 && pz <= effZ1) data[iz * strideZ + iy * nx + ix] = 1;
+                }
+            }
+        }
+    } else if (prim.kind === 'frustum') {
+        const { cx, cy, z0, z1, rBot, rTop } = prim;
+        const rMax = Math.max(rBot, rTop, halfH * 1.001);
+        const [ix0, ix1] = voxelIndexRange(g, cx - rMax, cx + rMax, ox, nx);
+        const [iy0, iy1] = voxelIndexRange(g, cy - rMax, cy + rMax, oy, ny);
+        const [iz0, iz1] = voxelIndexRange(g, z0, z1, oz, nz);
+        const invDz = 1 / Math.max(1e-6, z1 - z0);
+        for (let iz = iz0; iz <= iz1; iz++) {
+            const pz = oz + (iz + 0.5) * h;
+            if (pz < z0 || pz > z1) continue;
+            const t = (pz - z0) * invDz;
+            const r = Math.max(halfH * 0.55, rBot + (rTop - rBot) * t);
+            const r2 = r * r;
+            const zOff = iz * strideZ;
+            for (let iy = iy0; iy <= iy1; iy++) {
+                const dy = oy + (iy + 0.5) * h - cy;
+                const dy2 = dy * dy;
+                if (dy2 > r2) continue;
+                const yOff = zOff + iy * nx;
+                for (let ix = ix0; ix <= ix1; ix++) {
+                    const dx = ox + (ix + 0.5) * h - cx;
+                    if (dx * dx + dy2 <= r2) data[yOff + ix] = 1;
+                }
+            }
+        }
+    } else if (prim.kind === 'collar') {
+        const { cx, cy, z0, z1, rInner, rOuter } = prim;
+        const rIn2 = rInner * rInner;
+        const rOut2 = rOuter * rOuter;
+        const [ix0, ix1] = voxelIndexRange(g, cx - rOuter, cx + rOuter, ox, nx);
+        const [iy0, iy1] = voxelIndexRange(g, cy - rOuter, cy + rOuter, oy, ny);
+        const [iz0, iz1] = voxelIndexRange(g, z0, z1, oz, nz);
+        for (let iz = iz0; iz <= iz1; iz++) {
+            const pz = oz + (iz + 0.5) * h;
+            if (pz < z0 || pz > z1) continue;
+            const zOff = iz * strideZ;
+            for (let iy = iy0; iy <= iy1; iy++) {
+                const dy = oy + (iy + 0.5) * h - cy;
+                const dy2 = dy * dy;
+                if (dy2 > rOut2) continue;
+                const yOff = zOff + iy * nx;
+                for (let ix = ix0; ix <= ix1; ix++) {
+                    const dx = ox + (ix + 0.5) * h - cx;
+                    const d2 = dx * dx + dy2;
+                    if (d2 >= rIn2 && d2 <= rOut2) data[yOff + ix] = 1;
+                }
+            }
+        }
+    } else if (prim.kind === 'heightfield') {
+        const { x0, x1, y0, y1, zBot, zTopFn, minRaiseThreshold = Infinity } = prim;
+        const [ix0, ix1] = voxelIndexRange(g, x0, x1, ox, nx);
+        const [iy0, iy1] = voxelIndexRange(g, y0, y1, oy, ny);
+        const izBot = Math.max(1, Math.floor((zBot - oz) / h));
+        for (let iy = iy0; iy <= iy1; iy++) {
+            const py = oy + (iy + 0.5) * h;
+            if (py < y0 || py > y1) continue;
+            for (let ix = ix0; ix <= ix1; ix++) {
+                const px = ox + (ix + 0.5) * h;
+                if (px < x0 || px > x1) continue;
+                const zTop = zTopFn(px, py);
+                if (!Number.isFinite(zTop) || zTop <= zBot) continue;
+                let izTop = Math.min(nz - 2, Math.floor((zTop - oz) / h));
+                if (zTop > minRaiseThreshold) {
+                    const izMinRaise = Math.min(nz - 2, Math.floor((minRaiseThreshold - oz) / h) + 1);
+                    if (izTop < izMinRaise) izTop = izMinRaise;
+                }
+                for (let iz = izBot; iz <= izTop; iz++) {
+                    data[iz * strideZ + iy * nx + ix] = 1;
+                }
+            }
+        }
+    } else if (prim.kind === 'mesh') {
+        const { tris, halfThick } = prim;
+        const r = Math.max(halfThick, halfH * 1.001);
+        const r2 = r * r;
+        for (let i = 0; i + 8 < tris.length; i += 9) {
+            const ax = tris[i], ay = tris[i + 1], az = tris[i + 2];
+            const bx = tris[i + 3], by = tris[i + 4], bz = tris[i + 5];
+            const cx = tris[i + 6], cy = tris[i + 7], cz = tris[i + 8];
+            const [ix0, ix1] = voxelIndexRange(g, Math.min(ax, bx, cx) - r, Math.max(ax, bx, cx) + r, ox, nx);
+            const [iy0, iy1] = voxelIndexRange(g, Math.min(ay, by, cy) - r, Math.max(ay, by, cy) + r, oy, ny);
+            const [iz0, iz1] = voxelIndexRange(g, Math.min(az, bz, cz) - r, Math.max(az, bz, cz) + r, oz, nz);
+            for (let iz = iz0; iz <= iz1; iz++) {
+                const pz = oz + (iz + 0.5) * h;
+                const zOff = iz * strideZ;
+                for (let iy = iy0; iy <= iy1; iy++) {
+                    const py = oy + (iy + 0.5) * h;
+                    const yOff = zOff + iy * nx;
+                    for (let ix = ix0; ix <= ix1; ix++) {
+                        const idx = yOff + ix;
+                        if (data[idx]) continue;
+                        const px = ox + (ix + 0.5) * h;
+                        if (distSqPointToTri(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz) <= r2) {
+                            data[idx] = 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Counts 6-connected solid neighbors of interior voxel idx.
+ * @param {Uint8Array} d @param {number} idx @param {number} nx @param {number} sz
+ */
+function n6Count(d, idx, nx, sz) {
+    return d[idx - 1] + d[idx + 1] + d[idx - nx] + d[idx + nx] + d[idx - sz] + d[idx + sz];
+}
+
+/**
+ * Eliminates every diagonal 2x2 non-manifold pinch edge so the extracted boundary
+ * surface is strictly 2-manifold (every edge has undirected count === 2, 1 opposite pair).
+ * @param {ReturnType<typeof createVoxelGrid>} g
+ */
+function repairPinchEdges(g) {
+    const { nx, ny, nz, strideZ: sz, data: d } = g;
+    for (let pass = 0; pass < 64; pass++) {
+        let changed = 0;
+        // X-directed interior edges
+        for (let iz = 2; iz <= nz - 2; iz++) {
+            const z0 = (iz - 1) * sz;
+            const z1 = iz * sz;
+            for (let iy = 2; iy <= ny - 2; iy++) {
+                const y0 = (iy - 1) * nx;
+                const y1 = iy * nx;
+                for (let ix = 1; ix <= nx - 2; ix++) {
+                    const i00 = z0 + y0 + ix;
+                    const i10 = z0 + y1 + ix;
+                    const i11 = z1 + y1 + ix;
+                    const i01 = z1 + y0 + ix;
+                    const a = d[i00], b = d[i10], c = d[i11], e = d[i01];
+                    if (a && c && !b && !e) {
+                        d[n6Count(d, i10, nx, sz) >= n6Count(d, i01, nx, sz) ? i10 : i01] = 1;
+                        changed++;
+                    } else if (b && e && !a && !c) {
+                        d[n6Count(d, i00, nx, sz) >= n6Count(d, i11, nx, sz) ? i00 : i11] = 1;
+                        changed++;
+                    }
+                }
+            }
+        }
+        // Y-directed interior edges
+        for (let iz = 2; iz <= nz - 2; iz++) {
+            const z0 = (iz - 1) * sz;
+            const z1 = iz * sz;
+            for (let iy = 1; iy <= ny - 2; iy++) {
+                const yOff = iy * nx;
+                for (let ix = 2; ix <= nx - 2; ix++) {
+                    const i00 = z0 + yOff + (ix - 1);
+                    const i10 = z0 + yOff + ix;
+                    const i11 = z1 + yOff + ix;
+                    const i01 = z1 + yOff + (ix - 1);
+                    const a = d[i00], b = d[i10], c = d[i11], e = d[i01];
+                    if (a && c && !b && !e) {
+                        d[n6Count(d, i10, nx, sz) >= n6Count(d, i01, nx, sz) ? i10 : i01] = 1;
+                        changed++;
+                    } else if (b && e && !a && !c) {
+                        d[n6Count(d, i00, nx, sz) >= n6Count(d, i11, nx, sz) ? i00 : i11] = 1;
+                        changed++;
+                    }
+                }
+            }
+        }
+        // Z-directed interior edges
+        for (let iz = 1; iz <= nz - 2; iz++) {
+            const zOff = iz * sz;
+            for (let iy = 2; iy <= ny - 2; iy++) {
+                const y0 = (iy - 1) * nx;
+                const y1 = iy * nx;
+                for (let ix = 2; ix <= nx - 2; ix++) {
+                    const i00 = zOff + y0 + (ix - 1);
+                    const i10 = zOff + y0 + ix;
+                    const i11 = zOff + y1 + ix;
+                    const i01 = zOff + y1 + (ix - 1);
+                    const a = d[i00], b = d[i10], c = d[i11], e = d[i01];
+                    if (a && c && !b && !e) {
+                        d[n6Count(d, i10, nx, sz) >= n6Count(d, i01, nx, sz) ? i10 : i01] = 1;
+                        changed++;
+                    } else if (b && e && !a && !c) {
+                        d[n6Count(d, i00, nx, sz) >= n6Count(d, i11, nx, sz) ? i00 : i11] = 1;
+                        changed++;
+                    }
+                }
+            }
+        }
+        if (changed === 0) break;
+    }
+}
+
+/**
+ * Extracts closed, 2-manifold, strictly outward-CCW boundary triangles from a repaired voxel grid.
+ * @param {ReturnType<typeof createVoxelGrid>} g
+ * @param {number} [shiftZ]
+ * @returns {{ tris: Float32Array, solidCount: number, volumeMm3: number }}
+ */
+function extractManifoldBoundary(g, shiftZ = 0) {
+    const { ox, oy, oz, h, nx, ny, nz, strideZ: sz, data: d } = g;
+    // Count exposed faces first so we allocate an exact Float32Array (zero resizing overhead)
+    let faces = 0;
+    let solidCount = 0;
+    for (let iz = 1; iz < nz - 1; iz++) {
+        const zOff = iz * sz;
+        for (let iy = 1; iy < ny - 1; iy++) {
+            const yOff = zOff + iy * nx;
+            for (let ix = 1; ix < nx - 1; ix++) {
+                const idx = yOff + ix;
+                if (!d[idx]) continue;
+                solidCount++;
+                if (!d[idx + 1]) faces++;
+                if (!d[idx - 1]) faces++;
+                if (!d[idx + nx]) faces++;
+                if (!d[idx - nx]) faces++;
+                if (!d[idx + sz]) faces++;
+                if (!d[idx - sz]) faces++;
+            }
+        }
+    }
+
+    const tris = new Float32Array(faces * 18); // 2 tris * 9 floats per face
+    let p = 0;
+    const emit = (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz) => {
+        tris[p++] = ax; tris[p++] = ay; tris[p++] = az;
+        tris[p++] = bx; tris[p++] = by; tris[p++] = bz;
+        tris[p++] = cx; tris[p++] = cy; tris[p++] = cz;
+        tris[p++] = ax; tris[p++] = ay; tris[p++] = az;
+        tris[p++] = cx; tris[p++] = cy; tris[p++] = cz;
+        tris[p++] = dx; tris[p++] = dy; tris[p++] = dz;
+    };
+
+    for (let iz = 1; iz < nz - 1; iz++) {
+        const z0 = oz + iz * h + shiftZ;
+        const z1 = oz + (iz + 1) * h + shiftZ;
+        const zOff = iz * sz;
+        for (let iy = 1; iy < ny - 1; iy++) {
+            const y0 = oy + iy * h;
+            const y1 = oy + (iy + 1) * h;
+            const yOff = zOff + iy * nx;
+            for (let ix = 1; ix < nx - 1; ix++) {
+                const idx = yOff + ix;
+                if (!d[idx]) continue;
+                const x0 = ox + ix * h;
+                const x1 = ox + (ix + 1) * h;
+                if (!d[idx + 1]) emit(x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);  // +X
+                if (!d[idx - 1]) emit(x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1);  // -X
+                if (!d[idx + nx]) emit(x1, y1, z0, x0, y1, z0, x0, y1, z1, x1, y1, z1); // +Y
+                if (!d[idx - nx]) emit(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1); // -Y
+                if (!d[idx + sz]) emit(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1); // +Z
+                if (!d[idx - sz]) emit(x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0); // -Z
+            }
+        }
+    }
+
+    return { tris, solidCount, volumeMm3: solidCount * h * h * h };
+}
+
+/**
+ * Measures actual minimum solid thickness (mm) across X, Y, and Z runs on the final grid.
+ * @param {ReturnType<typeof createVoxelGrid>} g
+ * @returns {number}
+ */
+function measureMinWallMm(g) {
+    const { nx, ny, nz, strideZ: sz, data: d, h } = g;
+    let minRun = Infinity;
+    for (let iz = 1; iz < nz - 1; iz++) {
+        const zOff = iz * sz;
+        for (let iy = 1; iy < ny - 1; iy++) {
+            const yOff = zOff + iy * nx;
+            let run = 0;
+            for (let ix = 1; ix < nx; ix++) {
+                if (d[yOff + ix]) run++;
+                else if (run > 0) { if (run < minRun) minRun = run; run = 0; }
+            }
+        }
+    }
+    for (let iz = 1; iz < nz - 1; iz++) {
+        const zOff = iz * sz;
+        for (let ix = 1; ix < nx - 1; ix++) {
+            let run = 0;
+            for (let iy = 1; iy < ny; iy++) {
+                if (d[zOff + iy * nx + ix]) run++;
+                else if (run > 0) { if (run < minRun) minRun = run; run = 0; }
+            }
+        }
+    }
+    for (let iy = 1; iy < ny - 1; iy++) {
+        const yOff = iy * nx;
+        for (let ix = 1; ix < nx - 1; ix++) {
+            let run = 0;
+            for (let iz = 1; iz < nz; iz++) {
+                if (d[iz * sz + yOff + ix]) run++;
+                else if (run > 0) { if (run < minRun) minRun = run; run = 0; }
+            }
+        }
+    }
+    return Number.isFinite(minRun) ? Number((minRun * h).toFixed(3)) : 0;
+}
+
 /**
  * Shared geometry assembly pass used by both `buildStudyModel` and `computePrintPreflight`.
+ * Collects parametric solids and display meshes, rasterizes them into a cubic voxel union
+ * grid (healing open shells, overlapping solids, and non-manifold seams), repairs diagonal
+ * pinch edges, and extracts strictly closed 2-manifold outward-wound meshes with exact union
+ * volume and directly measured wall thickness.
  * @param {any} model
  * @param {any} tess
  * @param {{
@@ -1382,6 +1873,7 @@ function assembleStudyGeometry(model, tess, options = {}) {
         typeof options.minWallMm === 'number' && Number.isFinite(options.minWallMm) && options.minWallMm > 0
             ? options.minWallMm
             : printer.minWallMm || DEFAULT_MIN_SCALED_WALL_MM;
+    const isThinOverride = minWallMm < printer.minWallMm - 1e-3;
     const carveOpenings = options.carveOpenings !== false;
     const wantRegistrationPins = mode === 'sectional' && options.registrationPins !== false;
     const embossCymaticRelief = options.embossCymaticRelief === true;
@@ -1392,20 +1884,33 @@ function assembleStudyGeometry(model, tess, options = {}) {
     );
     const t = needsTess || tess ? ensureTessellation(model, tess) : null;
 
-    /** @type {number[]} */
-    const bodyRaw = [];
-    /** @type {number[]} */
-    const roofRaw = [];
-    let minScaledWallMm = Infinity;
+    /** @type {any[]} */
+    const bodyPrims = [];
+    /** @type {any[]} */
+    const roofPrims = [];
     let carvedOpenings = 0;
 
     let minBodyX = Infinity, maxBodyX = -Infinity;
     let minBodyY = Infinity, maxBodyY = -Infinity;
     let minBodyZ = Infinity, maxBodyZ = -Infinity;
+    let minAllX = Infinity, maxAllX = -Infinity;
+    let minAllY = Infinity, maxAllY = -Infinity;
+    let minAllZ = Infinity, maxAllZ = -Infinity;
+    let minRoofX = Infinity, maxRoofX = -Infinity;
+    let minRoofY = Infinity, maxRoofY = -Infinity;
+    let minRoofZ = Infinity, maxRoofZ = -Infinity;
 
     /** @type {Array<{ cx: number, cy: number, topZ: number }>} */
     const wallTopsPreShift = [];
 
+    const expandAll = (x0, x1, y0, y1, z0, z1) => {
+        if (x0 < minAllX) minAllX = x0;
+        if (x1 > maxAllX) maxAllX = x1;
+        if (y0 < minAllY) minAllY = y0;
+        if (y1 > maxAllY) maxAllY = y1;
+        if (z0 < minAllZ) minAllZ = z0;
+        if (z1 > maxAllZ) maxAllZ = z1;
+    };
     const expandBody = (x0, x1, y0, y1, z0, z1) => {
         if (x0 < minBodyX) minBodyX = x0;
         if (x1 > maxBodyX) maxBodyX = x1;
@@ -1413,6 +1918,20 @@ function assembleStudyGeometry(model, tess, options = {}) {
         if (y1 > maxBodyY) maxBodyY = y1;
         if (z0 < minBodyZ) minBodyZ = z0;
         if (z1 > maxBodyZ) maxBodyZ = z1;
+        expandAll(x0, x1, y0, y1, z0, z1);
+    };
+    const expandTarget = (isRoofPart, x0, x1, y0, y1, z0, z1) => {
+        if (isRoofPart) {
+            if (x0 < minRoofX) minRoofX = x0;
+            if (x1 > maxRoofX) maxRoofX = x1;
+            if (y0 < minRoofY) minRoofY = y0;
+            if (y1 > maxRoofY) maxRoofY = y1;
+            if (z0 < minRoofZ) minRoofZ = z0;
+            if (z1 > maxRoofZ) maxRoofZ = z1;
+            expandAll(x0, x1, y0, y1, z0, z1);
+        } else {
+            expandBody(x0, x1, y0, y1, z0, z1);
+        }
     };
 
     const groupsByElement = new Map();
@@ -1431,7 +1950,8 @@ function assembleStudyGeometry(model, tess, options = {}) {
     for (const el of model.elements || []) {
         if (!el || el.kind === 'glazing' || el.kind === 'foliage' || el.kind === 'earth-mass') continue;
         const isRoof = el.kind === 'roof' || el.kind === 'lantern';
-        const target = isRoof && mode === 'sectional' ? roofRaw : bodyRaw;
+        const isRoofPart = isRoof && mode === 'sectional';
+        const targetPrims = isRoofPart ? roofPrims : bodyPrims;
         const sol = el.solid || {};
 
         if (sol.shape === 'mesh') {
@@ -1488,33 +2008,9 @@ function assembleStudyGeometry(model, tess, options = {}) {
             }
 
             if (elTris.length >= 9 && Number.isFinite(lMinX)) {
-                const vol = computeSignedVolume(elTris);
-                if (vol < -1e-4) {
-                    for (let i = 0; i + 8 < elTris.length; i += 9) {
-                        const bx = elTris[i + 3], by = elTris[i + 4], bz = elTris[i + 5];
-                        elTris[i + 3] = elTris[i + 6];
-                        elTris[i + 4] = elTris[i + 7];
-                        elTris[i + 5] = elTris[i + 8];
-                        elTris[i + 6] = bx;
-                        elTris[i + 7] = by;
-                        elTris[i + 8] = bz;
-                    }
-                }
-                const spanMin = Math.min(lMaxX - lMinX, lMaxY - lMinY, lMaxZ - lMinZ);
-                if (Math.abs(vol) < 1e-3 || spanMin < minWallMm) {
-                    const dx = Math.max(minWallMm, lMaxX - lMinX);
-                    const dy = Math.max(minWallMm, lMaxY - lMinY);
-                    const dz = Math.max(minWallMm, lMaxZ - lMinZ);
-                    const cx = (lMinX + lMaxX) * 0.5;
-                    const cy = (lMinY + lMaxY) * 0.5;
-                    addWatertightBox(target, cx, cy, lMinZ, dx, dy, dz, 0);
-                    minScaledWallMm = Math.min(minScaledWallMm, dx, dy, dz);
-                    expandBody(cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, lMinZ, lMinZ + dz);
-                } else {
-                    for (let i = 0; i < elTris.length; i++) target.push(elTris[i]);
-                    minScaledWallMm = Math.min(minScaledWallMm, Math.max(minWallMm, spanMin));
-                    expandBody(lMinX, lMaxX, lMinY, lMaxY, lMinZ, lMaxZ);
-                }
+                const pad = isThinOverride ? minWallMm * 0.5 : minWallMm * 0.55;
+                targetPrims.push({ kind: 'mesh', tris: elTris, halfThick: isThinOverride ? Math.max(0.05, minWallMm * 0.5) : minWallMm * 0.55 });
+                expandTarget(isRoofPart, lMinX - pad, lMaxX + pad, lMinY - pad, lMaxY + pad, lMinZ - pad, lMaxZ + pad);
             }
             continue;
         }
@@ -1525,9 +2021,8 @@ function assembleStudyGeometry(model, tess, options = {}) {
             const z0 = y0 * s;
             /** @type {[number, number][]} */
             const ring = sol.points.map((p) => [p[0] * s, -p[1] * s]);
-            addWatertightPrism(target, ring, z0, z0 + h);
-            minScaledWallMm = Math.min(minScaledWallMm, h);
-            for (const p of ring) expandBody(p[0], p[0], p[1], p[1], z0, z0 + h);
+            targetPrims.push({ kind: 'prism', ptsXY: ring, z0, z1: z0 + h });
+            for (const p of ring) expandTarget(isRoofPart, p[0], p[0], p[1], p[1], z0, z0 + h);
             continue;
         }
 
@@ -1535,9 +2030,11 @@ function assembleStudyGeometry(model, tess, options = {}) {
         if (carveOpenings && !isRoof && (el.kind === 'wall' || el.kind === 'retaining-wall') && openings.length > 0) {
             const wallBoundsM = extractWallBoundsMetres(el);
             if (wallBoundsM) {
-                const res = emitCarvedPrintableWall(target, el, wallBoundsM, openings, s, minWallMm, (cx, cy, z0, dx, dy, dz) => {
-                    minScaledWallMm = Math.min(minScaledWallMm, dx, dy, dz);
-                    expandBody(cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, z0, z0 + dz);
+                /** @type {number[]} */
+                const sink = [];
+                const res = emitCarvedPrintableWall(sink, el, wallBoundsM, openings, s, minWallMm, (cx, cy, z0, dx, dy, dz) => {
+                    targetPrims.push({ kind: 'box', cx, cy, z0, dx, dy, dz, rotZ: 0 });
+                    expandTarget(isRoofPart, cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, z0, z0 + dz);
                     wallTopsPreShift.push({ cx, cy, topZ: z0 + dz });
                 });
                 if (res.carved) {
@@ -1573,9 +2070,8 @@ function assembleStudyGeometry(model, tess, options = {}) {
             continue;
         }
 
-        minScaledWallMm = Math.min(minScaledWallMm, dx, dy, dz);
-        addWatertightBox(target, cx, cy, z0, dx, dy, dz, rotZ);
-        expandBody(cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, z0, z0 + dz);
+        targetPrims.push({ kind: 'box', cx, cy, z0, dx, dy, dz, rotZ });
+        expandTarget(isRoofPart, cx - dx * 0.5, cx + dx * 0.5, cy - dy * 0.5, cy + dy * 0.5, z0, z0 + dz);
         if (!isRoof && (el.kind === 'wall' || el.kind === 'pier' || el.kind === 'column' || el.kind === 'retaining-wall')) {
             wallTopsPreShift.push({ cx, cy, topZ: z0 + dz });
         }
@@ -1584,23 +2080,45 @@ function assembleStudyGeometry(model, tess, options = {}) {
     // Fallback safety if a model has no solid bounds
     if (!Number.isFinite(minBodyX)) {
         minBodyX = -10; maxBodyX = 10; minBodyY = -10; maxBodyY = 10; minBodyZ = 0; maxBodyZ = 10;
+        expandAll(minBodyX, maxBodyX, minBodyY, maxBodyY, minBodyZ, maxBodyZ);
     }
 
     // Shift everything vertically so baseplate bottom sits cleanly at z = 0
     const zShift = BASEPLATE_THICKNESS_MM - minBodyZ;
-    for (let i = 2; i < bodyRaw.length; i += 3) bodyRaw[i] += zShift;
-    for (let i = 2; i < roofRaw.length; i += 3) roofRaw[i] += zShift;
+    const shiftPrimZ = (prim) => {
+        if (prim.kind === 'box') prim.z0 += zShift;
+        else if (prim.kind === 'prism') { prim.z0 += zShift; prim.z1 += zShift; }
+        else if (prim.kind === 'mesh') {
+            for (let i = 2; i < prim.tris.length; i += 3) prim.tris[i] += zShift;
+        }
+    };
+    for (const pr of bodyPrims) shiftPrimZ(pr);
+    for (const pr of roofPrims) shiftPrimZ(pr);
+    minAllZ += zShift;
+    maxAllZ += zShift;
+    if (Number.isFinite(minRoofZ)) {
+        minRoofZ += zShift;
+        maxRoofZ += zShift;
+    }
 
-    // Add manifold solid baseplate (>= 2.4 mm thick) + embossed title & scale label
+    // Add manifold solid baseplate (>= 2.6 mm thick)
     const bpMinX = minBodyX - BASEPLATE_MARGIN_MM;
     const bpMaxX = maxBodyX + BASEPLATE_MARGIN_MM;
     const bpMinY = minBodyY - BASEPLATE_MARGIN_MM - 5.0; // extra front apron for title & scale plaque
     const bpMaxY = maxBodyY + BASEPLATE_MARGIN_MM;
     const bpW = bpMaxX - bpMinX;
     const bpD = bpMaxY - bpMinY;
-    addWatertightBox(bodyRaw, (bpMinX + bpMaxX) * 0.5, (bpMinY + bpMaxY) * 0.5, 0, bpW, bpD, BASEPLATE_THICKNESS_MM, 0);
-    const labelText = `${String(model.proposalId || 'CANTUS')} 1:${scale}`;
-    addBaseplateLabel(bodyRaw, labelText, bpMinX + 4, bpMinY + 1.5, BASEPLATE_THICKNESS_MM, bpW - 8);
+    bodyPrims.push({
+        kind: 'box',
+        cx: (bpMinX + bpMaxX) * 0.5,
+        cy: (bpMinY + bpMaxY) * 0.5,
+        z0: 0,
+        dx: bpW,
+        dy: bpD,
+        dz: BASEPLATE_THICKNESS_MM,
+        rotZ: 0,
+    });
+    expandAll(bpMinX, bpMaxX, bpMinY, bpMaxY, 0, BASEPLATE_THICKNESS_MM);
 
     // Optional tactile Chladni / Cymatic standing-wave nodal relief embossed onto the baseplate floor
     if (embossCymaticRelief) {
@@ -1619,73 +2137,145 @@ function assembleStudyGeometry(model, tess, options = {}) {
         const useY1 = cY1 - cY0 >= 6 ? cY1 : bpMaxY - 2.0;
         const invSpanX = 2 / Math.max(1e-3, useX1 - useX0);
         const invSpanY = 2 / Math.max(1e-3, useY1 - useY0);
-        const zBotRelief = BASEPLATE_THICKNESS_MM - 0.25;
-
-        addWatertightHeightfield(bodyRaw, useX0, useX1, useY0, useY1, zBotRelief, 36, 36, (x, y) => {
-            const u = (x - useX0) * invSpanX - 1;
-            const v = (y - useY0) * invSpanY - 1;
-            const { absValue } = evalCymaticField(u, v, cymParams);
-            const ridge = smoothstep(0.22, 0.0, absValue);
-            return BASEPLATE_THICKNESS_MM + 0.08 + ridge * reliefDepth;
+        const zBotRelief = Math.max(0, BASEPLATE_THICKNESS_MM - 0.5);
+        bodyPrims.push({
+            kind: 'heightfield',
+            x0: useX0,
+            x1: useX1,
+            y0: useY0,
+            y1: useY1,
+            zBot: zBotRelief,
+            minRaiseThreshold: BASEPLATE_THICKNESS_MM + 0.35,
+            zTopFn: (x, y) => {
+                const u = (x - useX0) * invSpanX - 1;
+                const v = (y - useY0) * invSpanY - 1;
+                const { absValue } = evalCymaticField(u, v, cymParams);
+                const ridge = smoothstep(0.22, 0.0, absValue);
+                return BASEPLATE_THICKNESS_MM + 0.08 + ridge * reliefDepth;
+            },
         });
+        expandAll(useX0, useX1, useY0, useY1, zBotRelief, BASEPLATE_THICKNESS_MM + 0.08 + reliefDepth);
     }
 
-    // Build unified assembled single-piece mesh BEFORE adding sectional pins or dropping roof to z=0
-    const singlePieceTris = new Float32Array(bodyRaw.length + roofRaw.length);
-    singlePieceTris.set(bodyRaw, 0);
-    if (roofRaw.length > 0) singlePieceTris.set(roofRaw, bodyRaw.length);
+    // Choose isotropic cubic voxel edge length h (mm).
+    // For normal prints, enforce h >= printer.minWallMm * 1.02 so every final voxelized wall
+    // physically satisfies the printer's minimum wall thickness without any clamping fudge.
+    // For explicit thin-wall overrides (minWallMm < printer.minWallMm), allow finer voxels so
+    // the thin wall is faithfully represented and reported as wallPass === false.
+    const spanAllX = Math.max(1, maxAllX - minAllX);
+    const spanAllY = Math.max(1, maxAllY - minAllY);
+    const spanAllZ = Math.max(1, maxAllZ - minAllZ);
+    const volAll = spanAllX * spanAllY * spanAllZ;
+    let cellH;
+    if (isThinOverride) {
+        const rawH = Math.cbrt(volAll / THIN_MAX_VOXELS);
+        cellH = Math.max(0.2, Math.min(minWallMm, Math.max(rawH, minWallMm * 0.8)));
+        // Guarantee grid fits inside THIN_MAX_VOXELS
+        const est = (spanAllX / cellH + 3) * (spanAllY / cellH + 3) * (spanAllZ / cellH + 3);
+        if (est > THIN_MAX_VOXELS) cellH = Math.cbrt(volAll / THIN_MAX_VOXELS);
+    } else {
+        const minPrintableH = printer.minWallMm * 1.02;
+        cellH = Math.max(minPrintableH, Math.cbrt(volAll / DEFAULT_MAX_VOXELS));
+    }
 
-    // Compute roof seam bounds & optionally emit snap-fit registration pins + underside locating collars
+    const bodyGrid = createVoxelGrid(minAllX, maxAllX, minAllY, maxAllY, minAllZ, maxAllZ, cellH);
+    for (const pr of bodyPrims) rasterizeSolidPrim(bodyGrid, pr);
+
+    const hasRoof = mode === 'sectional' && roofPrims.length > 0 && Number.isFinite(minRoofX);
+    const roofGrid = hasRoof ? createVoxelGrid(minAllX, maxAllX, minAllY, maxAllY, minAllZ, maxAllZ, cellH) : null;
+    if (roofGrid) {
+        for (const pr of roofPrims) rasterizeSolidPrim(roofGrid, pr);
+    }
+
+    // Build unified pre-pin single-piece grid (exact OR union of body + roof)
+    /** @type {Float32Array | null} */
+    let singlePieceTris = null;
+    if (roofGrid) {
+        const spGrid = {
+            ...bodyGrid,
+            data: new Uint8Array(bodyGrid.data),
+        };
+        for (let i = 0; i < spGrid.data.length; i++) {
+            if (roofGrid.data[i]) spGrid.data[i] = 1;
+        }
+        repairPinchEdges(spGrid);
+        const spBoundsZ = minAllZ;
+        singlePieceTris = extractManifoldBoundary(spGrid, -Math.min(0, spBoundsZ)).tris;
+    }
+
+    // Optionally add snap-fit registration pins (body) & underside locating collars (roof)
     let registrationPinsAdded = 0;
-    let roofOrigMinZ = Infinity;
-    if (roofRaw.length >= 9) {
-        const roofBoundsPreDrop = computeTriBounds(roofRaw);
-        roofOrigMinZ = roofBoundsPreDrop.minZ;
-
-        if (wantRegistrationPins && Number.isFinite(roofOrigMinZ)) {
-            const wallTopsShifted = wallTopsPreShift.map((w) => ({
-                cx: w.cx,
-                cy: w.cy,
-                topZ: w.topZ + zShift,
-            }));
-            const pinPoints = selectRegistrationPinPoints(
-                wallTopsShifted,
-                roofBoundsPreDrop,
-                { minX: minBodyX, maxX: maxBodyX, minY: minBodyY, maxY: maxBodyY },
-                roofOrigMinZ,
-            );
-            const pinRadiusBot = 1.4;
-            const pinRadiusTop = 1.05;
-            const pinHeight = 1.8;
-            const pinBaseZ = Math.max(BASEPLATE_THICKNESS_MM, roofOrigMinZ - 0.8);
-            const collarInnerR = pinRadiusBot + 0.35; // 0.35 mm slip clearance
-            const collarOuterR = collarInnerR + Math.max(1.2, minWallMm);
-            const collarHeight = 1.5;
-
-            for (const [px, py] of pinPoints) {
-                addWatertightFrustum(bodyRaw, px, py, pinBaseZ, roofOrigMinZ + pinHeight, pinRadiusBot, pinRadiusTop, 8);
-                addWatertightCollar(roofRaw, px, py, roofOrigMinZ, roofOrigMinZ + collarHeight, collarInnerR, collarOuterR, 8);
-                registrationPinsAdded++;
-            }
-        }
-
-        // Rest roof-lid flat on z = 0 for clean support-free 3D printing side-by-side
-        if (Number.isFinite(roofOrigMinZ)) {
-            for (let i = 2; i < roofRaw.length; i += 3) roofRaw[i] -= roofOrigMinZ;
+    const roofOrigMinZ = hasRoof ? minRoofZ : Infinity;
+    if (roofGrid && wantRegistrationPins && Number.isFinite(roofOrigMinZ)) {
+        const wallTopsShifted = wallTopsPreShift.map((w) => ({
+            cx: w.cx,
+            cy: w.cy,
+            topZ: w.topZ + zShift,
+        }));
+        const pinPoints = selectRegistrationPinPoints(
+            wallTopsShifted,
+            { minX: minRoofX, maxX: maxRoofX, minY: minRoofY, maxY: maxRoofY },
+            { minX: minBodyX, maxX: maxBodyX, minY: minBodyY, maxY: maxBodyY },
+            roofOrigMinZ,
+        );
+        const pinRadiusBot = 1.4;
+        const pinRadiusTop = 1.05;
+        const pinHeight = 1.8;
+        const pinBaseZ = Math.max(BASEPLATE_THICKNESS_MM, roofOrigMinZ - 0.8);
+        const collarInnerR = pinRadiusBot + 0.35;
+        const collarOuterR = collarInnerR + Math.max(1.2, minWallMm, cellH);
+        const collarHeight = Math.max(1.5, cellH);
+        for (const [px, py] of pinPoints) {
+            rasterizeSolidPrim(bodyGrid, { kind: 'frustum', cx: px, cy: py, z0: pinBaseZ, z1: roofOrigMinZ + pinHeight, rBot: pinRadiusBot, rTop: pinRadiusTop });
+            rasterizeSolidPrim(roofGrid, { kind: 'collar', cx: px, cy: py, z0: roofOrigMinZ, z1: roofOrigMinZ + collarHeight, rInner: collarInnerR, rOuter: collarOuterR });
+            registrationPinsAdded++;
         }
     }
 
-    const bodyTris = new Float32Array(bodyRaw);
-    const roofTris = new Float32Array(roofRaw);
+    repairPinchEdges(bodyGrid);
+    const bodyOut = extractManifoldBoundary(bodyGrid, 0);
+    // Shift body Z so bottom sits strictly at z = 0
+    const bodyBoundsRaw = computeTriBounds(bodyOut.tris);
+    if (Number.isFinite(bodyBoundsRaw.minZ) && Math.abs(bodyBoundsRaw.minZ) > 1e-6) {
+        for (let i = 2; i < bodyOut.tris.length; i += 3) bodyOut.tris[i] -= bodyBoundsRaw.minZ;
+    }
+
+    /** @type {{ tris: Float32Array, solidCount: number, volumeMm3: number }} */
+    let roofOut = { tris: new Float32Array(0), solidCount: 0, volumeMm3: 0 };
+    if (roofGrid) {
+        repairPinchEdges(roofGrid);
+        roofOut = extractManifoldBoundary(roofGrid, 0);
+        const roofBoundsRaw = computeTriBounds(roofOut.tris);
+        if (Number.isFinite(roofBoundsRaw.minZ) && Math.abs(roofBoundsRaw.minZ) > 1e-6) {
+            for (let i = 2; i < roofOut.tris.length; i += 3) roofOut.tris[i] -= roofBoundsRaw.minZ;
+        }
+    }
+
+    const bodyTris = bodyOut.tris;
+    const roofTris = roofOut.tris;
+    if (!singlePieceTris) singlePieceTris = bodyTris;
+    else {
+        const spRaw = computeTriBounds(singlePieceTris);
+        if (Number.isFinite(spRaw.minZ) && Math.abs(spRaw.minZ) > 1e-6) {
+            for (let i = 2; i < singlePieceTris.length; i += 3) singlePieceTris[i] -= spRaw.minZ;
+        }
+    }
+
+    // Measure actual minimum wall thickness directly from final repaired voxel solids (no clamping fudge!)
+    const bodyMinWall = measureMinWallMm(bodyGrid);
+    const roofMinWall = roofGrid && roofOut.solidCount > 0 ? measureMinWallMm(roofGrid) : Infinity;
+    const minScaledWallMm = Number.isFinite(Math.min(bodyMinWall, roofMinWall))
+        ? Math.min(bodyMinWall, roofMinWall)
+        : 0;
 
     const bodyBounds = computeTriBounds(bodyTris);
     const roofBounds = roofTris.length >= 9 ? computeTriBounds(roofTris) : null;
     const assembledBounds = computeTriBounds(singlePieceTris);
 
-    const widthMm = Number(Math.max(0, bpW).toFixed(2));
-    const depthMm = Number(Math.max(0, bpD).toFixed(2));
-    const heightMm = Number(Math.max(0, assembledBounds.maxZ - Math.min(0, assembledBounds.minZ)).toFixed(2));
-    const bodyHeightMm = Number(Math.max(0, bodyBounds.maxZ).toFixed(2));
+    const widthMm = Number(Math.max(0, Number.isFinite(bodyBounds.maxX) ? bodyBounds.maxX - bodyBounds.minX : bpW).toFixed(2));
+    const depthMm = Number(Math.max(0, Number.isFinite(bodyBounds.maxY) ? bodyBounds.maxY - bodyBounds.minY : bpD).toFixed(2));
+    const heightMm = Number(Math.max(0, Number.isFinite(assembledBounds.maxZ) ? assembledBounds.maxZ - Math.min(0, assembledBounds.minZ) : 0).toFixed(2));
+    const bodyHeightMm = Number(Math.max(0, Number.isFinite(bodyBounds.maxZ) ? bodyBounds.maxZ : 0).toFixed(2));
     const roofWidthMm = roofBounds ? Number(Math.max(0, roofBounds.maxX - roofBounds.minX).toFixed(2)) : 0;
     const roofDepthMm = roofBounds ? Number(Math.max(0, roofBounds.maxY - roofBounds.minY).toFixed(2)) : 0;
     const roofHeightMm = roofBounds ? Number(Math.max(0, roofBounds.maxZ - Math.min(0, roofBounds.minZ)).toFixed(2)) : 0;
@@ -1695,7 +2285,7 @@ function assembleStudyGeometry(model, tess, options = {}) {
         mode,
         scale,
         minWallMm,
-        minScaledWallMm: Number.isFinite(minScaledWallMm) ? Number(minScaledWallMm.toFixed(3)) : minWallMm,
+        minScaledWallMm,
         carvedOpenings,
         registrationPinsAdded,
         embossCymaticRelief,
@@ -1708,7 +2298,7 @@ function assembleStudyGeometry(model, tess, options = {}) {
         bpMaxY,
         maxBodyZ,
         zShift,
-        roofOffsetXMm: bpW + 12,
+        roofOffsetXMm: widthMm + 12,
         widthMm,
         depthMm,
         heightMm,
