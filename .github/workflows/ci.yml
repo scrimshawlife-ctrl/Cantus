@@ -139,6 +139,28 @@ jobs:
           npm run verify:world
           node live/tests/render-paths.mjs --software
           node live/tests/controls-2030.mjs
+          node live/tests/ux-responsive.mjs
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Validate IFC4X3_ADD2 exports across all 17 designs
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r requirements-ifc.txt
+          mkdir -p "$RUNNER_TEMP/cantus-ifc"
+          node --input-type=module -e "
+            import { writeFileSync } from 'node:fs';
+            import { join } from 'node:path';
+            import { PROPOSAL_IDS, generateBuildingModel } from './live/maker/proposals.mjs';
+            import { tessellateModel } from './live/maker/craft.mjs';
+            import { buildModelIFC } from './live/maker/exchange/ifc.mjs';
+            const out = process.env.RUNNER_TEMP + '/cantus-ifc';
+            for (const id of PROPOSAL_IDS) {
+              const model = generateBuildingModel(null, { proposalId: id });
+              const tess = tessellateModel(model);
+              writeFileSync(join(out, id + '.ifc'), buildModelIFC(model, tess));
+            }
+          "
+          python tests/verify_ifc.py "$RUNNER_TEMP"/cantus-ifc/*.ifc
       - name: Run world-browser walkthrough when local fixtures are present
         run: |
           if [ -f reports/fixtures/loc-2.png ] && [ -f reports/fixtures/loc.pdf ] && [ -f reports/fixtures/pink.wav ] && [ -f reports/fixtures/court.wav ]; then
