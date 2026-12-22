@@ -70,6 +70,7 @@ import {
 } from './experience/mini-plan.mjs';
 import {
     renderBannerHTML,
+    renderAutosaveBannerHTML,
     renderNewcomerEntryHTML,
     renderHudHTML,
     renderInspectorPanelHTML,
@@ -80,6 +81,16 @@ import {
     renderCymaticsDrawerHTML,
     renderPrint3dDrawerHTML,
 } from './experience/drawers.mjs';
+import {
+    detectLocalStorage,
+    buildAutosaveSnapshot,
+    readAutosaveEnabled,
+    writeAutosaveEnabled,
+    loadAutosave,
+    saveAutosave,
+    deleteAutosave,
+    createAutosaveState,
+} from './experience/autosave.mjs';
 import { formatRoomNarration, createAriaNarrator } from './experience/aria-narrator.mjs';
 
 export {
@@ -139,6 +150,7 @@ export {
     renderMiniPlanSVG,
     renderDevelopedSectionSVG,
     renderBannerHTML,
+    renderAutosaveBannerHTML,
     renderNewcomerEntryHTML,
     renderHudHTML,
     renderInspectorPanelHTML,
@@ -172,7 +184,14 @@ export class ExperienceShell {
             typeof window !== 'undefined' &&
             typeof window.matchMedia === 'function' &&
             window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        this.state = createExperienceState({ reducedMotion });
+        this._storageProbe =
+            typeof window !== 'undefined' ? detectLocalStorage(window) : { available: false, storage: null, reason: null };
+        this._savedAutosave = this._storageProbe.available ? loadAutosave(this._storageProbe.storage) : null;
+        const autosaveEnabled = this._storageProbe.available ? readAutosaveEnabled(this._storageProbe.storage) : false;
+        this.state = createExperienceState({
+            reducedMotion,
+            autosave: createAutosaveState(this._storageProbe, this._savedAutosave, autosaveEnabled),
+        });
         this.narrator = createAriaNarrator({ muted: this.state.view.ariaNarrationMuted });
         if (typeof document !== 'undefined' && document.body) {
             this.narrator.attach(document.body);
@@ -415,7 +434,130 @@ export class ExperienceShell {
                 alignEl.innerHTML = `<strong>${Number(al.alignmentPct || 0).toFixed(0)}% structural node alignment</strong><span> (${al.alignedCount ?? 0}/${al.totalEvaluated ?? 0} piers &amp; walls sit on standing-wave nodes)</span>`;
             }
         } else this.render();
+        if (
+            action.type === 'SET_PROPOSAL' ||
+            action.type === 'SET_VIEW' ||
+            action.type === 'SET_CYMATICS' ||
+            action.type === 'SET_VISIT_MODE'
+        ) {
+            this._persistAutosave();
+        }
         return this.state;
+    }
+
+    _persistAutosave() {
+        if (!this.state.autosave?.available || !this.state.autosave?.enabled) return false;
+        if (this.state.entryVisible) return false;
+        // Never overwrite a saved session before the user has recovered or dismissed it on reload.
+        if (this.state.autosave.hasSaved && !this.state.autosave.recoveryDismissed) return false;
+        const snap = buildAutosaveSnapshot({
+            state: this.state,
+            recipe: this.recipe,
+            plate: this.plate,
+        });
+        const res = saveAutosave(this._storageProbe.storage, snap);
+        if (!res.ok) {
+            this._storageProbe = { available: false, storage: null, reason: res.error };
+            this.state = reduceExperienceState(this.state, {
+                type: 'SET_AUTOSAVE',
+                patch: { available: false, enabled: false, reason: res.error, notice: res.error || 'Could not save locally.' },
+            });
+            this.render();
+            return false;
+        }
+        this._savedAutosave = snap;
+        this.state = reduceExperienceState(this.state, {
+            type: 'SET_AUTOSAVE',
+            patch: {
+                hasSaved: true,
+                savedAt: snap.savedAt,
+                savedTitle: snap.sourceTitle,
+                savedProposalId: snap.proposalId,
+                notice: '',
+            },
+        });
+        const statusEl = this.container?.querySelector('[data-cx-autosave-status]');
+        if (statusEl) statusEl.textContent = 'Autosave on · Saved locally.';
+        const delBtn = /** @type {HTMLButtonElement | null} */ (this.container?.querySelector('.cx-autosave-panel [data-cx="autosave:delete"]'));
+        if (delBtn) delBtn.disabled = false;
+        return true;
+    }
+
+    _recoverAutosave() {
+        const snap = this._savedAutosave || (this._storageProbe.available ? loadAutosave(this._storageProbe.storage) : null);
+        if (!snap) return false;
+        this._savedAutosave = snap;
+        // Freeze autosave during callback fanout so defaults cannot overwrite snap mid-restore.
+        this.state = reduceExperienceState(this.state, {
+            type: 'SET_AUTOSAVE',
+            patch: { recoveryDismissed: true, notice: 'Recovered saved session.' },
+        });
+        const prevEnabled = this.state.autosave.enabled;
+        if (prevEnabled) {
+            this.state = reduceExperienceState(this.state, {
+                type: 'SET_AUTOSAVE',
+                patch: { enabled: false },
+            });
+        }
+        try {
+            if (this.callbacks.onRestoreAutosave) {
+                this.callbacks.onRestoreAutosave(snap);
+            } else {
+                if (snap.proposalId && snap.proposalId !== this.state.proposalId) {
+                    this.dispatch({ type: 'SET_PROPOSAL', proposalId: snap.proposalId });
+                    this.callbacks.onProposalChange?.(snap.proposalId);
+                }
+                if (snap.recipe) {
+                    this.recipe = structuredClone(snap.recipe);
+                    this.callbacks.onRecipeChange?.(this.recipe);
+                }
+                if (snap.view) {
+                    this.dispatch({ type: 'SET_VIEW', patch: snap.view });
+                    this.callbacks.onViewChange?.(this.state.view);
+                }
+                if (snap.cymatics) {
+                    this.dispatch({ type: 'SET_CYMATICS', patch: snap.cymatics });
+                    this.callbacks.onCymaticsChange?.(this.state.cymatics);
+                }
+                if (snap.visitMode) {
+                    this.dispatch({ type: 'SET_VISIT_MODE', mode: snap.visitMode });
+                    this.callbacks.onVisitModeChange?.(snap.visitMode);
+                }
+                if (snap.pose) {
+                    this.dispatch({ type: 'MOVE_POSE', pose: snap.pose, recordHistory: false });
+                    this.callbacks.onCameraAction?.('return-entrance', snap.pose);
+                }
+            }
+        } finally {
+            if (prevEnabled && this._storageProbe.available) {
+                this.state = reduceExperienceState(this.state, {
+                    type: 'SET_AUTOSAVE',
+                    patch: { enabled: true },
+                });
+            }
+        }
+        this.render();
+        return true;
+    }
+
+    _deleteAutosave() {
+        if (this._storageProbe.available) {
+            deleteAutosave(this._storageProbe.storage);
+        }
+        this._savedAutosave = null;
+        this.state = reduceExperienceState(this.state, {
+            type: 'SET_AUTOSAVE',
+            patch: {
+                enabled: false,
+                hasSaved: false,
+                savedAt: null,
+                savedTitle: '',
+                savedProposalId: '',
+                recoveryDismissed: true,
+                notice: 'Saved session deleted from this device.',
+            },
+        });
+        this.render();
     }
 
     updateClock(p, nearest) {
@@ -567,6 +709,15 @@ export class ExperienceShell {
 
     _onKeyDown(e) {
         if (this.container?.closest('[hidden]') || document.querySelector('dialog[open]')) return;
+        if (e.key === 'Escape' && this.container) {
+            const openMenus = Array.from(this.container.querySelectorAll('details[open]'));
+            if (openMenus.length && !this.state.activeDrawer && !this.state.stillCapture?.active && !this.state.quietView) {
+                e.preventDefault();
+                for (const m of openMenus) m.removeAttribute('open');
+                openMenus[0].querySelector('summary')?.focus({ preventScroll: true });
+                return;
+            }
+        }
         if (e.target?.dataset?.cxSeek && (e.key === 'Home' || e.key === 'End')) {
             e.preventDefault();
             this.callbacks.onSeek?.(e.key === 'Home' ? 0 : 1);
@@ -691,6 +842,12 @@ export class ExperienceShell {
             this.dispatch({ type: 'ENTER_EXPERIENCE', workspace: 'explore' });
         } else if (cmd === 'dismiss-banner') {
             this.dispatch({ type: 'DISMISS_BANNER' });
+        } else if (cmd === 'autosave:recover') {
+            this._recoverAutosave();
+        } else if (cmd === 'autosave:delete') {
+            this._deleteAutosave();
+        } else if (cmd === 'autosave:dismiss') {
+            this.dispatch({ type: 'SET_AUTOSAVE', patch: { recoveryDismissed: true } });
         } else if (cmd === 'toggle-quiet') {
             this.dispatch({ type: 'TOGGLE_QUIET_VIEW' });
             this.callbacks.onQuietView?.(this.state.quietView);
@@ -884,6 +1041,25 @@ export class ExperienceShell {
             const muted = !t.checked;
             this.narrator?.setMuted(muted);
             this.dispatch({ type: 'SET_VIEW', patch: { ariaNarrationMuted: muted } });
+        } else if (t.dataset?.cxAutosaveToggle) {
+            const nextEnabled = Boolean(t.checked);
+            if (!this._storageProbe.available) {
+                this.dispatch({ type: 'SET_AUTOSAVE', patch: { enabled: false, notice: 'Local autosave is unavailable in this browser context.' } });
+                return;
+            }
+            const res = writeAutosaveEnabled(this._storageProbe.storage, nextEnabled);
+            if (!res.ok) {
+                this._storageProbe = { available: false, storage: null, reason: res.error };
+                this.dispatch({ type: 'SET_AUTOSAVE', patch: { available: false, enabled: false, reason: res.error } });
+                return;
+            }
+            this.dispatch({
+                type: 'SET_AUTOSAVE',
+                patch: { enabled: nextEnabled, recoveryDismissed: nextEnabled ? true : this.state.autosave.recoveryDismissed, notice: nextEnabled ? '' : 'Autosave turned off.' },
+            });
+            if (nextEnabled) {
+                this._persistAutosave();
+            }
         } else if (t.dataset?.cxExport) {
             const key = t.dataset.cxExport;
             const patch =
@@ -970,6 +1146,7 @@ export class ExperienceShell {
             }
             this.recipe = next;
             this.callbacks.onRecipeChange?.(this.recipe);
+            this._persistAutosave();
         }
     }
 }

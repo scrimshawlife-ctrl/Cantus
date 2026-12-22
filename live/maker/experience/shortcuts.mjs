@@ -133,6 +133,17 @@ export function createExperienceState(initial = {}) {
             delta: null,
         },
         banner: initial.banner ?? null,
+        autosave: initial.autosave ?? {
+            available: false,
+            reason: null,
+            enabled: false,
+            hasSaved: false,
+            savedAt: null,
+            savedTitle: '',
+            savedProposalId: '',
+            recoveryDismissed: false,
+            notice: '',
+        },
         retainedProject: initial.project ?? null,
         canResume: Boolean(initial.canResume ?? false),
         hasReviewableScore: Boolean(initial.hasReviewableScore ?? false),
@@ -548,6 +559,14 @@ export function reduceExperienceState(state, action, context = {}) {
             return { ...state, banner: action.banner ?? null };
         case 'DISMISS_BANNER':
             return { ...state, banner: null };
+        case 'SET_AUTOSAVE':
+            return {
+                ...state,
+                autosave: {
+                    ...state.autosave,
+                    ...(action.patch || {}),
+                },
+            };
         default:
             return state;
     }
