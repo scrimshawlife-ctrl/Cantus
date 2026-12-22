@@ -1545,10 +1545,7 @@ function createWorldController() {
     function syncTick() {
         if (root.hidden || !worldView || !revision?.model) return;
         const curPose = worldView.getCameraPose();
-        if (curPose && shell) {
-            shell.dispatch({ type: 'SET_POSE', pose: curPose });
-            updateAcousticsAtPose(curPose);
-        }
+        if (curPose) syncPoseToShell(curPose);
     }
 
     function syncPoseToShell(poseObj) {
@@ -1646,6 +1643,7 @@ function createWorldController() {
                 recipe,
                 plate,
                 model,
+                pose: rev.pose ?? null,
                 parentRevisionId: rev.revisionId,
                 provenance: rev.provenance,
             });
@@ -1677,12 +1675,15 @@ function createWorldController() {
                 pitch: revision.pose.pitch,
                 fov: revision.pose.fov,
             };
-            worldView.getWalker().jumpToCamera(savedPose);
-            worldView.setCameraPose(savedPose);
+            const jumped = worldView.getWalker().jumpToCamera(savedPose);
+            worldView.setCameraPose({
+                ...savedPose,
+                fov: Number.isFinite(savedPose.fov) ? savedPose.fov : jumped.pose.fov,
+            });
         } else if (!keepSameDesignPose) {
             const entry = getEntrancePose(revision.model);
-            worldView.getWalker().jumpToCamera(entry);
-            worldView.setCameraPose(entry);
+            const jumped = worldView.getWalker().jumpToCamera(entry);
+            worldView.setCameraPose({ ...entry, fov: jumped.pose.fov });
         }
         const appliedPose = worldView.getCameraPose();
         acoustics.setDesignRevision(revision.revisionId, revision.model);
@@ -1785,6 +1786,7 @@ function createWorldController() {
                       recipe: nextRecipe,
                       plate: p.plate || { ...plateDefaults },
                       model: nextModel,
+                      pose: p.pose ?? null,
                       provenance: p.provenance,
                   });
             return openRevision(nextRev, null, filename || nextModel.title);

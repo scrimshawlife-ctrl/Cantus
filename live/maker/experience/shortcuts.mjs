@@ -210,7 +210,12 @@ export function reduceExperienceState(state, action, context = {}) {
             const rev = action.revisionId || nextModel?.revisionId || state.revisionId;
             const revChanged = rev !== state.revisionId;
             const nextPose = action.pose ?? state.pose;
-            const room = findRoomAtPoint(nextModel, nextPose.x, nextPose.z) || nextModel?.rooms?.[0] || null;
+            const hasPolys =
+                Array.isArray(nextModel?.rooms) &&
+                nextModel.rooms.some((r) => Array.isArray(r?.polygonXZ) && r.polygonXZ.length >= 3);
+            const room =
+                findRoomAtPoint(nextModel, nextPose.x, nextPose.z, nextPose.y) ||
+                (hasPolys ? null : nextModel?.rooms?.[0] || null);
             return {
                 ...state,
                 selectedSectionId: action.analysis?.sections?.some(s=>s.id===state.selectedSectionId)
@@ -219,9 +224,9 @@ export function reduceExperienceState(state, action, context = {}) {
                 revisionId: rev,
                 shortRevisionId: shortRevisionId(rev),
                 proposalId: normalizeProposalId(action.proposalId || nextModel?.proposalId || state.proposalId),
-                currentRoomId: room?.id ?? state.currentRoomId,
-                currentRoomName: room?.name ?? state.currentRoomName,
-                currentBeat: room?.beat ?? state.currentBeat,
+                currentRoomId: room?.id ?? (hasPolys ? null : state.currentRoomId),
+                currentRoomName: room?.name ?? (hasPolys ? 'Exterior' : state.currentRoomName),
+                currentBeat: room?.beat ?? (hasPolys ? '00-exterior' : state.currentBeat),
                 pose: nextPose,
                 retainedProject: action.project ?? state.retainedProject,
                 canResume: Boolean(action.project ?? state.retainedProject),
@@ -259,29 +264,35 @@ export function reduceExperienceState(state, action, context = {}) {
             const history = !recordHistory
                 ? state.poseHistory
                 : [...state.poseHistory.slice(-24), { ...state.pose }];
+            const hasPolys =
+                Array.isArray(model?.rooms) &&
+                model.rooms.some((r) => Array.isArray(r?.polygonXZ) && r.polygonXZ.length >= 3);
             const room = findRoomAtPoint(model, nextPose.x, nextPose.z, nextPose.y);
             return {
                 ...state,
                 pose: nextPose,
                 poseHistory: history,
                 walkTarget: action.clearTarget ? null : state.walkTarget,
-                currentRoomId: room?.id ?? state.currentRoomId,
-                currentRoomName: room?.name ?? state.currentRoomName,
-                currentBeat: room?.beat ?? state.currentBeat,
+                currentRoomId: room?.id ?? (hasPolys ? null : state.currentRoomId),
+                currentRoomName: room?.name ?? (hasPolys ? 'Exterior' : state.currentRoomName),
+                currentBeat: room?.beat ?? (hasPolys ? '00-exterior' : state.currentBeat),
             };
         }
         case 'UNDO_MOVE': {
             if (!state.poseHistory.length) return state;
             const prev = state.poseHistory[state.poseHistory.length - 1];
-            const room = findRoomAtPoint(model, prev.x, prev.z);
+            const hasPolys =
+                Array.isArray(model?.rooms) &&
+                model.rooms.some((r) => Array.isArray(r?.polygonXZ) && r.polygonXZ.length >= 3);
+            const room = findRoomAtPoint(model, prev.x, prev.z, prev.y);
             return {
                 ...state,
                 pose: prev,
                 poseHistory: state.poseHistory.slice(0, -1),
                 walkTarget: null,
-                currentRoomId: room?.id ?? state.currentRoomId,
-                currentRoomName: room?.name ?? state.currentRoomName,
-                currentBeat: room?.beat ?? state.currentBeat,
+                currentRoomId: room?.id ?? (hasPolys ? null : state.currentRoomId),
+                currentRoomName: room?.name ?? (hasPolys ? 'Exterior' : state.currentRoomName),
+                currentBeat: room?.beat ?? (hasPolys ? '00-exterior' : state.currentBeat),
             };
         }
         case 'RETURN_TO_ENTRANCE': {

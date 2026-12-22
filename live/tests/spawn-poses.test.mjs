@@ -210,6 +210,38 @@ test('jumpToCamera preserves explicit fov and resets to default when omitted', (
     assert.equal(walker.getPose().fov, 60);
 });
 
+test('jumpToCamera and snapshotPose return null room outside all room polygons instead of stale or floor room', () => {
+    const rome = modelFor('rome');
+    const walker = createWalker(rome);
+    // Exterior apron point outside both Rotunda and Portico polygons
+    const jumped = walker.jumpToCamera({ x: -11.61, y: 1.6, z: 12.0, yaw: 0, pitch: 0 });
+    assert.equal(jumped.ok, true);
+    assert.equal(jumped.pose.roomId, null, 'jumpToCamera outside all room polygons must have roomId=null');
+    assert.equal(jumped.pose.roomName, null, 'jumpToCamera outside all room polygons must have roomName=null');
+    const snap = walker.getPose();
+    assert.equal(snap.roomId, null, 'snapshotPose outside all room polygons must not retain stale roomId');
+    assert.equal(snap.roomName, null, 'snapshotPose outside all room polygons must not retain stale roomName');
+});
+
+test('shortcuts reducer labels exterior pose as Exterior instead of keeping stale room name', async () => {
+    const { createExperienceState, reduceExperienceState } = await import('../maker/experience/shortcuts.mjs');
+    const rome = modelFor('rome');
+    const s0 = createExperienceState({ model: rome });
+    assert.equal(s0.currentRoomName, 'Rotunda');
+
+    const sExt = reduceExperienceState(s0, { type: 'SET_POSE', pose: { x: -11.61, y: 1.6, z: 12.0, yaw: 0, pitch: 0 } }, { model: rome });
+    assert.equal(sExt.currentRoomId, null);
+    assert.equal(sExt.currentRoomName, 'Exterior');
+
+    const sSync = reduceExperienceState(
+        s0,
+        { type: 'SYNC_PROJECT', model: rome, pose: { x: -11.61, y: 1.6, z: 12.0, yaw: 0, pitch: 0 } },
+        { model: rome },
+    );
+    assert.equal(sSync.currentRoomId, null);
+    assert.equal(sSync.currentRoomName, 'Exterior');
+});
+
 test('live/main.mjs does not special-case returning-court when initializing a design without a saved pose', () => {
     assert.ok(
         !MAIN_SRC.includes("else if (revision.model.proposalId === 'returning-court')"),

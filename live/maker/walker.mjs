@@ -2264,9 +2264,11 @@ export function createWalker(model, options = {}) {
     }
 
     function snapshotPose() {
+        const hasRoomPolys =
+            Array.isArray(ctx.model?.rooms) && ctx.model.rooms.some((r) => Boolean(extractPolygonXZ(r)));
         const activeRoom = findActiveRoom(ctx.model, pose.x, pose.y, pose.z);
-        const roomId = activeRoom?.id || pose.roomId || null;
-        const roomName = activeRoom?.name || getRoomName(ctx.model, roomId);
+        const roomId = activeRoom?.id ?? (hasRoomPolys ? null : pose.roomId || null);
+        const roomName = activeRoom?.name ?? (roomId ? getRoomName(ctx.model, roomId) : null);
         return {
             x: pose.x,
             y: pose.y,
@@ -2519,7 +2521,9 @@ export function createWalker(model, options = {}) {
         pose.pitch = effectivePitch(cam.pitch ?? 0);
         currentFov = Number.isFinite(cam.fov) && cam.fov > 10 && cam.fov < 140 ? cam.fov : cfg.fov;
         pose.fov = currentFov;
-        pose.roomId = activeRoom?.id || fl?.roomId || null;
+        const hasRoomPolys =
+            Array.isArray(ctx.model?.rooms) && ctx.model.rooms.some((r) => Boolean(extractPolygonXZ(r)));
+        pose.roomId = activeRoom?.id ?? (hasRoomPolys ? null : fl?.roomId || null);
         vx = 0;
         vz = 0;
         walkTarget = null;

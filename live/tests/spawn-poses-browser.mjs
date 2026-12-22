@@ -222,11 +222,83 @@ try {
         failures.push(`[saved-pose] header "${restored.headerRoom}" != "${savedRoom.name}"`);
     }
 
-    // Switching from a saved-pose design to another design WITHOUT a saved pose must reset to first waypoint
-    await page.evaluate(() => window.__cantusQA.setProposal('paris'));
+    // Switching from a saved-pose design with custom FOV (54) to another design WITHOUT a saved pose
+    // must reset BOTH pose AND fov synchronously (no waiting for rAF).
+    const syncSwitch = await page.evaluate(() => {
+        window.__cantusQA.setProposal('paris');
+        const p = window.__cantusQA.worldView.getCameraPose();
+        return { fov: p.fov, x: p.x, z: p.z };
+    });
+    if (Math.abs(syncSwitch.fov - 60) > 1e-4) {
+        failures.push(`[sync-fov-reset] immediate fov after switch to paris was ${syncSwitch.fov}, expected 60`);
+    }
     await page.waitForFunction(() => window.__cantusQA?.revision?.model?.proposalId === 'paris');
     await page.waitForTimeout(100);
     await checkCurrent('after-saved-pose', 'paris');
+
+    // Regression 1: Exterior saved pose on Pantheon must label room as "Exterior" in BOTH
+    // walker.getPose(), shell.state.currentRoomName, and DOM header (and stay "Exterior" after syncTick).
+    const extRomeRev = createDesignRevision({
+        analysis: bwv,
+        recipe: defaultRecipe('rome'),
+        plate: { ...plateDefaults },
+        model: romeModel,
+        pose: { x: -11.61, y: 1.6, z: 12.0, yaw: 0, pitch: 0 },
+    });
+    const strippedExtRome = { ...extRomeRev, model: { ...romeModel } };
+    delete strippedExtRome.model.buffers;
+    delete strippedExtRome.model.normals;
+    delete strippedExtRome.model.uvs;
+    await page.evaluate((json) => window.__cantusQA.loadDesignJson(json, 'ext-rome.json'), JSON.stringify(strippedExtRome));
+    await page.waitForFunction(() => window.__cantusQA?.revision?.model?.proposalId === 'rome');
+    await page.waitForTimeout(350); // past 250ms syncTick interval
+    const extState = await page.evaluate(() => {
+        const wPose = window.__cantusQA.worldView.getWalker().getPose();
+        return {
+            walkerRoomId: wPose.roomId,
+            walkerRoomName: wPose.roomName,
+            shellRoomName: window.__cantusQA.shell.state.currentRoomName,
+            headerRoom: document.querySelector('[data-cx-field="room-name"]')?.textContent?.trim() || '',
+        };
+    });
+    if (extState.walkerRoomId !== null || extState.walkerRoomName !== null) {
+        failures.push(`[exterior-label] walker pose claimed room ${extState.walkerRoomId}/${extState.walkerRoomName} outside all room polygons`);
+    }
+    if (extState.shellRoomName !== 'Exterior' || extState.headerRoom !== 'Exterior') {
+        failures.push(`[exterior-label] shell="${extState.shellRoomName}" header="${extState.headerRoom}", expected "Exterior"`);
+    }
+
+    // Regression 2: Model-less saved Design.json must still restore saved pose exactly.
+    const modelLessPose = { x: 1.8, y: 1.6, z: -2.2, yaw: 0.75, pitch: 0.12, fov: 51 };
+    const modelLessJson = JSON.stringify({
+        schema: 'cantus/architecture/2',
+        analysis: bwv,
+        recipe: defaultRecipe('rome'),
+        plate: { ...plateDefaults },
+        pose: modelLessPose,
+    });
+    await page.evaluate((json) => window.__cantusQA.loadDesignJson(json, 'modelless-rome.json'), modelLessJson);
+    await page.waitForFunction(() => window.__cantusQA?.revision?.model?.proposalId === 'rome');
+    const mlImmediate = await page.evaluate(() => {
+        const p = window.__cantusQA.worldView.getCameraPose();
+        return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, fov: p.fov };
+    });
+    for (const k of ['x', 'y', 'z', 'yaw', 'pitch', 'fov']) {
+        const err = Math.abs(mlImmediate[k] - modelLessPose[k]);
+        if (err > 1e-4) {
+            failures.push(`[modelless-saved-pose] ${k} restored as ${mlImmediate[k]}, expected ${modelLessPose[k]}`);
+        }
+    }
+    // Switching from model-less custom-FOV (51) saved pose to paris must reset fov synchronously
+    const mlSwitchFov = await page.evaluate(() => {
+        window.__cantusQA.setProposal('paris');
+        return window.__cantusQA.worldView.getCameraPose().fov;
+    });
+    if (Math.abs(mlSwitchFov - 60) > 1e-4) {
+        failures.push(`[modelless-sync-fov-reset] immediate fov was ${mlSwitchFov}, expected 60`);
+    }
+    await page.waitForFunction(() => window.__cantusQA?.revision?.model?.proposalId === 'paris');
+    await page.waitForTimeout(100);
 
     // Switching via actual UI dropdown (onProposalChange)
     await page.selectOption('[data-cx-select="proposal"]', 'rome');
