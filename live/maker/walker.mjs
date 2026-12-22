@@ -890,10 +890,14 @@ export function findActiveRoom(model, x, y = 1.6, z = 0) {
         return matches[0].room;
     }
 
-    // Fallback to walkable floor roomId
-    const fl = sampleWalkableFloor(model, x, z, Number.isFinite(y) ? y - WALKER_DEFAULTS.eyeHeight : null);
-    if (fl?.roomId) {
-        return rooms.find((r) => r.id === fl.roomId) || { id: fl.roomId, name: fl.roomId, kind: fl.exterior ? 'covered-exterior' : 'interior' };
+    // Fallback to walkable floor roomId only when the model defines no room polygons.
+    // Otherwise a point outside every room polygon (e.g. exterior apron) must not
+    // be mislabeled with an interior room name.
+    if (!rooms.some((r) => Boolean(extractPolygonXZ(r)))) {
+        const fl = sampleWalkableFloor(model, x, z, Number.isFinite(y) ? y - WALKER_DEFAULTS.eyeHeight : null);
+        if (fl?.roomId) {
+            return rooms.find((r) => r.id === fl.roomId) || { id: fl.roomId, name: fl.roomId, kind: fl.exterior ? 'covered-exterior' : 'interior' };
+        }
     }
     return null;
 }
@@ -915,31 +919,61 @@ function waypointXYZ(wp) {
 
 export function getEntrancePose(model, eyeHeight = WALKER_DEFAULTS.eyeHeight) {
     const ctx = buildNavContext(model);
+    const hasRoomPolys = Array.isArray(model?.rooms) && model.rooms.some((r) => Boolean(extractPolygonXZ(r)));
     const routes = Array.isArray(model?.circulation?.routes) ? model.circulation.routes : [];
     const waypoints = Array.isArray(model?.circulation?.waypoints) ? model.circulation.waypoints : [];
     const wpById = new Map(waypoints.map((w) => [w.id, w]));
 
     const primary = routes.find((r) => r.kind === 'primary' || r.id === 'route-primary') || routes[0];
     let wp = null;
+    let nextWp = null;
     if (primary && Array.isArray(primary.waypointIds) && primary.waypointIds.length > 0) {
         wp = wpById.get(primary.waypointIds[0]) || null;
+        if (primary.waypointIds.length > 1) {
+            nextWp = wpById.get(primary.waypointIds[1]) || null;
+        }
     }
-    if (!wp && waypoints.length > 0) wp = waypoints[0];
+    if (!wp && waypoints.length > 0) {
+        wp = waypoints[0];
+        if (waypoints.length > 1) nextWp = waypoints[1];
+    }
 
     if (wp) {
         const pt = waypointXYZ(wp);
         if (pt) {
-            const fl = sampleWalkableFloor(ctx, pt[0], pt[2]);
-            const floorY = fl ? fl.y : pt[1] - eyeHeight;
+            let x = pt[0];
+            let z = pt[2];
+            const fl = sampleWalkableFloor(ctx, x, z);
+            let floorY = fl ? fl.y : pt[1] - eyeHeight;
+            if (!isPositionValid(ctx, x, z, { refY: floorY }).valid) {
+                const safe = findNearestValidPoint(ctx, x, z, { preferRoomId: wp.roomId || null }) || findNearestValidPoint(ctx, x, z);
+                if (safe) {
+                    x = safe.x;
+                    z = safe.z;
+                    floorY = safe.floorY;
+                }
+            }
+            const nextPt = nextWp ? waypointXYZ(nextWp) : null;
+            let yaw = Number.isFinite(wp.yaw) ? wp.yaw : null;
+            if (yaw === null) {
+                yaw =
+                    nextPt && Math.hypot(nextPt[0] - x, nextPt[2] - z) > EPS
+                        ? lookAtAngles([x, floorY + eyeHeight, z], nextPt).yaw
+                        : 0;
+            }
+            const y = floorY + eyeHeight;
+            const activeRoom = findActiveRoom(model, x, y, z);
+            const fallbackRoomId = hasRoomPolys ? null : wp.roomId || fl?.roomId || null;
             return {
-                x: pt[0],
-                y: floorY + eyeHeight,
-                z: pt[2],
+                x,
+                y,
+                z,
                 floorY,
-                yaw: Number.isFinite(wp.yaw) ? wp.yaw : 0,
+                yaw: wrapAngle(yaw),
                 pitch: Number.isFinite(wp.pitch) ? wp.pitch : 0,
                 eyeHeight,
-                roomId: wp.roomId || fl?.roomId || null,
+                roomId: activeRoom?.id || fallbackRoomId,
+                roomName: activeRoom?.name || (fallbackRoomId ? getRoomName(model, fallbackRoomId) : null),
             };
         }
     }
@@ -951,15 +985,19 @@ export function getEntrancePose(model, eyeHeight = WALKER_DEFAULTS.eyeHeight) {
         const [x, y, z] = walkCam.position;
         const fl = sampleWalkableFloor(ctx, x, z);
         const floorY = fl ? fl.y : y - eyeHeight;
+        const eyeY = floorY + eyeHeight;
+        const activeRoom = findActiveRoom(model, x, eyeY, z);
+        const fallbackRoomId = hasRoomPolys ? null : fl?.roomId || null;
         return {
             x,
-            y: floorY + eyeHeight,
+            y: eyeY,
             z,
             floorY,
             yaw: Number.isFinite(walkCam.yaw) ? walkCam.yaw : 0,
             pitch: Number.isFinite(walkCam.pitch) ? walkCam.pitch : 0,
             eyeHeight,
-            roomId: fl?.roomId || null,
+            roomId: activeRoom?.id || fallbackRoomId,
+            roomName: activeRoom?.name || (fallbackRoomId ? getRoomName(model, fallbackRoomId) : null),
         };
     }
 
@@ -974,10 +1012,23 @@ export function getEntrancePose(model, eyeHeight = WALKER_DEFAULTS.eyeHeight) {
         const x = sx / fl.poly.length;
         const z = sz / fl.poly.length;
         const floorY = evaluateFloorElevation(fl.raw, x, z).y;
-        return { x, y: floorY + eyeHeight, z, floorY, yaw: 0, pitch: 0, eyeHeight, roomId: fl.roomId };
+        const eyeY = floorY + eyeHeight;
+        const activeRoom = findActiveRoom(model, x, eyeY, z);
+        const fallbackRoomId = hasRoomPolys ? null : fl.roomId || null;
+        return {
+            x,
+            y: eyeY,
+            z,
+            floorY,
+            yaw: 0,
+            pitch: 0,
+            eyeHeight,
+            roomId: activeRoom?.id || fallbackRoomId,
+            roomName: activeRoom?.name || (fallbackRoomId ? getRoomName(model, fallbackRoomId) : null),
+        };
     }
 
-    return { x: 0, y: eyeHeight, z: 0, floorY: 0, yaw: 0, pitch: 0, eyeHeight, roomId: null };
+    return { x: 0, y: eyeHeight, z: 0, floorY: 0, yaw: 0, pitch: 0, eyeHeight, roomId: null, roomName: null };
 }
 
 // --- Guided Tour, Corner Filleting, Exact Arc-Length & Reverse Walk ---
@@ -2161,6 +2212,7 @@ export function createWalker(model, options = {}) {
     let vx = 0;
     let vz = 0;
     let currentEyeHeight = activeEyeHeight();
+    let currentFov = cfg.fov;
 
     // Click-to-walk target state
     let walkTarget = null;
@@ -2212,9 +2264,11 @@ export function createWalker(model, options = {}) {
     }
 
     function snapshotPose() {
+        const hasRoomPolys =
+            Array.isArray(ctx.model?.rooms) && ctx.model.rooms.some((r) => Boolean(extractPolygonXZ(r)));
         const activeRoom = findActiveRoom(ctx.model, pose.x, pose.y, pose.z);
-        const roomId = activeRoom?.id || pose.roomId || null;
-        const roomName = activeRoom?.name || getRoomName(ctx.model, roomId);
+        const roomId = activeRoom?.id ?? (hasRoomPolys ? null : pose.roomId || null);
+        const roomName = activeRoom?.name ?? (roomId ? getRoomName(ctx.model, roomId) : null);
         return {
             x: pose.x,
             y: pose.y,
@@ -2224,7 +2278,7 @@ export function createWalker(model, options = {}) {
             pitch: effectivePitch(pose.pitch),
             roll: 0,
             eyeHeight: currentEyeHeight,
-            fov: cfg.fov, // Never zooms with speed
+            fov: currentFov, // Never zooms with speed
             roomId,
             roomName,
             mode,
@@ -2387,6 +2441,7 @@ export function createWalker(model, options = {}) {
         pose.z = entry.z;
         pose.floorY = entry.floorY;
         currentEyeHeight = activeEyeHeight();
+        currentFov = cfg.fov;
         pose.eyeHeight = currentEyeHeight;
         pose.y = entry.floorY + currentEyeHeight;
         pose.yaw = entry.yaw;
@@ -2448,6 +2503,7 @@ export function createWalker(model, options = {}) {
                     position: [px, py, pz],
                     yaw: Number.isFinite(cameraIdOrPose.yaw) ? cameraIdOrPose.yaw : pose.yaw,
                     pitch: Number.isFinite(cameraIdOrPose.pitch) ? cameraIdOrPose.pitch : pose.pitch,
+                    fov: Number.isFinite(cameraIdOrPose.fov) ? cameraIdOrPose.fov : undefined,
                 };
             }
         }
@@ -2463,7 +2519,11 @@ export function createWalker(model, options = {}) {
         pose.y = y;
         pose.yaw = wrapAngle(cam.yaw ?? 0);
         pose.pitch = effectivePitch(cam.pitch ?? 0);
-        pose.roomId = activeRoom?.id || fl?.roomId || null;
+        currentFov = Number.isFinite(cam.fov) && cam.fov > 10 && cam.fov < 140 ? cam.fov : cfg.fov;
+        pose.fov = currentFov;
+        const hasRoomPolys =
+            Array.isArray(ctx.model?.rooms) && ctx.model.rooms.some((r) => Boolean(extractPolygonXZ(r)));
+        pose.roomId = activeRoom?.id ?? (hasRoomPolys ? null : fl?.roomId || null);
         vx = 0;
         vz = 0;
         walkTarget = null;

@@ -19,7 +19,7 @@ import { Maker } from './maker/designer.mjs';
 import { analyzeEvents, analyzeAudio } from './maker/analysis.mjs';
 import { generateBuildingModel, returningCourtExampleRecipe, PROPOSAL_IDS as V2_PROPOSAL_IDS } from './maker/proposals.mjs';
 import { tessellateBuildingModel } from './maker/craft.mjs';
-import { createGuideTour, createReverseWalkRoute, findActiveRoom, lookAtAngles } from './maker/walker.mjs';
+import { createGuideTour, createReverseWalkRoute, findActiveRoom, getEntrancePose, lookAtAngles } from './maker/walker.mjs';
 import { createWorldView } from './maker/world-view.mjs';
 import { worldTransport } from './maker/world-transport.mjs';
 import { createSpatialAudioController } from './maker/acoustics.mjs';
@@ -1316,7 +1316,7 @@ function createWorldController() {
                         rebuild(nextRecipe, analysis || bwvAnalysis(), plate);
                     }
                 },
-                onRecipeChange: (nextRecipe) => rebuild(nextRecipe, analysis, plate),
+                onRecipeChange: (nextRecipe) => rebuild(nextRecipe, analysis, plate, { preservePoseOnSameProposal: true }),
                 onVisitModeChange: mode => transport.selectMode(mode),
                 onSeek: fraction => transport.seek(fraction),
                 onPreview: fraction => transport.preview(fraction),
@@ -1346,7 +1346,7 @@ function createWorldController() {
                 onStillSaveNow: () => worldView?.saveNowStudioStill(),
                 onStillCancel: () => worldView?.cancelStudioStill(),
                 onDaylightAudit: () => worldView?.computeDaylightAudit() ?? null,
-                onSectionChange: (nextRecipe, edited) => rebuild(nextRecipe, edited),
+                onSectionChange: (nextRecipe, edited) => rebuild(nextRecipe, edited, plate, { preservePoseOnSameProposal: true }),
                 onViewChange: (viewState) => {
                     if (!worldView) return;
                     const lightingMap = {
@@ -1428,7 +1428,7 @@ function createWorldController() {
                         const baseRecipe = structuredClone(recipe);
                         if (baseRecipe.parameters?.acousticTuning) delete baseRecipe.parameters.acousticTuning;
                         if (targetSpec?.reset) {
-                            rebuild(baseRecipe, analysis, plate);
+                            rebuild(baseRecipe, analysis, plate, { preservePoseOnSameProposal: true });
                             shell.dispatch({ type: 'SET_ACOUSTICS', patch: { targetPreset: null, tuningResult: null } });
                             return;
                         }
@@ -1455,7 +1455,7 @@ function createWorldController() {
                             model: stripModelBuffers(res.model),
                             parentRevisionId: revision?.revisionId ?? null,
                         });
-                        openRevision(rev, t, sourceTitle, recording);
+                        openRevision(rev, t, sourceTitle, recording, null, { preservePoseOnSameProposal: true });
                         shell.dispatch({
                             type: 'SET_ACOUSTICS',
                             patch: {
@@ -1545,10 +1545,7 @@ function createWorldController() {
     function syncTick() {
         if (root.hidden || !worldView || !revision?.model) return;
         const curPose = worldView.getCameraPose();
-        if (curPose && shell) {
-            shell.dispatch({ type: 'SET_POSE', pose: curPose });
-            updateAcousticsAtPose(curPose);
-        }
+        if (curPose) syncPoseToShell(curPose);
     }
 
     function syncPoseToShell(poseObj) {
@@ -1556,10 +1553,15 @@ function createWorldController() {
         const room = findActiveRoom(revision.model, poseObj.x, poseObj.y ?? 1.6, poseObj.z);
         const enriched = {
             ...poseObj,
-            roomId: room?.id ?? poseObj.roomId ?? null,
-            roomName: room?.name ?? poseObj.roomName ?? null,
+            roomId: room?.id ?? null,
+            roomName: room?.name ?? null,
         };
         if (shell) shell.dispatch({ type: 'SET_POSE', pose: enriched });
+        const roomEl = shellHost?.querySelector?.('[data-cx-field="room-name"]');
+        if (roomEl) {
+            const label = room?.name ?? 'Exterior';
+            if (roomEl.textContent !== label) roomEl.title = roomEl.textContent = label;
+        }
         updateAcousticsAtPose(enriched);
         return enriched;
     }
@@ -1620,11 +1622,12 @@ function createWorldController() {
         return st;
     }
 
-    function openRevision(rev, preTess = null, title = null, rawAudio = null, drive = null) {
+    function openRevision(rev, preTess = null, title = null, rawAudio = null, drive = null, opts = {}) {
         stop();
         ensureMounted();
         guideTour = null;
         reverseRoute = null;
+        const prevProposalId = revision?.model?.proposalId ?? revision?.recipe?.proposalId ?? null;
         revision = rev;
         analysis = rev.analysis || analysis || bwvAnalysis();
         recipe = rev.recipe;
@@ -1640,6 +1643,7 @@ function createWorldController() {
                 recipe,
                 plate,
                 model,
+                pose: rev.pose ?? null,
                 parentRevisionId: rev.revisionId,
                 provenance: rev.provenance,
             });
@@ -1657,15 +1661,35 @@ function createWorldController() {
         if (shell?.state?.view?.environment) {
             worldView.setEnvironment?.(shell.state.view.environment);
         }
+        const nextProposalId = revision.model?.proposalId ?? revision.recipe?.proposalId ?? null;
+        const keepSameDesignPose =
+            Boolean(opts.preservePoseOnSameProposal) &&
+            prevProposalId !== null &&
+            prevProposalId === nextProposalId;
         if (revision.pose) {
-            worldView.getWalker().jumpToCamera(revision.pose);
-            worldView.setCameraPose(revision.pose);
-        } else if (revision.model.proposalId === 'returning-court') {
-            worldView.goToCamera('CAM-12B-REVERSE-WALK');
+            const savedPose = {
+                x: Array.isArray(revision.pose.position) ? revision.pose.position[0] : revision.pose.x,
+                y: Array.isArray(revision.pose.position) ? revision.pose.position[1] : revision.pose.y,
+                z: Array.isArray(revision.pose.position) ? revision.pose.position[2] : revision.pose.z,
+                yaw: revision.pose.yaw,
+                pitch: revision.pose.pitch,
+                fov: revision.pose.fov,
+            };
+            const jumped = worldView.getWalker().jumpToCamera(savedPose);
+            worldView.setCameraPose({
+                ...savedPose,
+                fov: Number.isFinite(savedPose.fov) ? savedPose.fov : jumped.pose.fov,
+            });
+        } else if (!keepSameDesignPose) {
+            const entry = getEntrancePose(revision.model);
+            const jumped = worldView.getWalker().jumpToCamera(entry);
+            worldView.setCameraPose({ ...entry, fov: jumped.pose.fov });
         }
+        const appliedPose = worldView.getCameraPose();
         acoustics.setDesignRevision(revision.revisionId, revision.model);
         shell.sync({
             model: revision.model,
+            pose: appliedPose,
             ghostModel: activeGhostModel,
             analysis,
             recipe,
@@ -1688,7 +1712,7 @@ function createWorldController() {
         }
         worldCanvas.focus({ preventScroll: true });
         worldView.resize();
-        syncPoseToShell(worldView.getCameraPose());
+        syncPoseToShell(appliedPose);
         worldView.start();
         worldView.renderFrame();
         clearInterval(syncTimer);
@@ -1713,7 +1737,7 @@ function createWorldController() {
         return openRevision(rev, t, 'Example · BWV 846');
     }
 
-    function rebuild(nextRecipe, nextAnalysis = analysis, nextPlate = plate) {
+    function rebuild(nextRecipe, nextAnalysis = analysis, nextPlate = plate, opts = {}) {
         const a = nextAnalysis || bwvAnalysis();
         const r = nextRecipe || recipe || returningCourtExampleRecipe();
         const p = nextPlate || plate || { ...plateDefaults };
@@ -1726,7 +1750,7 @@ function createWorldController() {
             model: stripModelBuffers(m),
             parentRevisionId: revision?.revisionId ?? null,
         });
-        return openRevision(rev, t, sourceTitle, recording, currentDrive);
+        return openRevision(rev, t, sourceTitle, recording, currentDrive, opts);
     }
 
     function openMigrated(migrated, filename = '') {
@@ -1762,6 +1786,7 @@ function createWorldController() {
                       recipe: nextRecipe,
                       plate: p.plate || { ...plateDefaults },
                       model: nextModel,
+                      pose: p.pose ?? null,
                       provenance: p.provenance,
                   });
             return openRevision(nextRev, null, filename || nextModel.title);
@@ -1861,13 +1886,13 @@ function createWorldController() {
         setRule(ruleKey, value) {
             const next = structuredClone(recipe || returningCourtExampleRecipe());
             next.rules[ruleKey] = value;
-            return rebuild(next, analysis, plate);
+            return rebuild(next, analysis, plate, { preservePoseOnSameProposal: true });
         },
         loadAudioSamples(samples, rate, label = 'Recording') {
             recording = { samples, rate };
             const a = analyzeAudio(samples, rate, { info: label });
             sourceTitle = label;
-            return rebuild(recipe || returningCourtExampleRecipe(), a, plate);
+            return rebuild(recipe || returningCourtExampleRecipe(), a, plate, { preservePoseOnSameProposal: true });
         },
         loadDesignJson(jsonOrObj, filename = 'Design.json') {
             const migrated = migrateProject(jsonOrObj, filename);
@@ -1988,7 +2013,7 @@ function createWorldController() {
         },
         setCustomAnalysis(customAnalysis, title = 'Custom Source') {
             sourceTitle = title;
-            return rebuild(recipe || returningCourtExampleRecipe(), customAnalysis, plate);
+            return rebuild(recipe || returningCourtExampleRecipe(), customAnalysis, plate, { preservePoseOnSameProposal: true });
         },
         syncPoseToShell,
     };
