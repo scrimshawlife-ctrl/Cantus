@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
-import { createValidationPackPlugin } from '../build.mjs';
+import { createDeflatedTextPlugin, createValidationPackPlugin } from '../build.mjs';
 import { donorModel } from '../atlas/late-field.mjs';
 
 const execFileAsync = promisify(execFile);
@@ -126,6 +126,42 @@ test('every survey site evidence record and rendered surveyPanel HTML matches un
         const htmlPacked = packed.surveyPanel({ id, mode: plain.surveys[id].mode || 'reference' });
         const htmlPlain = plain.surveyPanel({ id, mode: plain.surveys[id].mode || 'reference' });
         assert.equal(htmlPacked, htmlPlain, `surveyPanel HTML mismatch for ${id}`);
+    }
+});
+
+test('deflated text pack plugin round-trips worker source lazily and byte-identically', async () => {
+    const { writeFile, mkdtemp, rm } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'cantus-pdf-pack-'));
+    try {
+        const target = join(dir, 'consumer.mjs');
+        await writeFile(target, 'export const getPdf = () => PDF_BUNDLE;\n', 'utf8');
+        const sample = '/* PDF worker é — \\n "\\\" */' + 'function f(a){return a+1;}'.repeat(200);
+        const stats = {};
+        const plugin = createDeflatedTextPlugin('PDF_BUNDLE', '__cantusPdfBundle', sample, {
+            root: process.cwd(),
+            targetFile: target,
+            stats,
+        });
+        const res = await build({
+            bundle: true,
+            write: false,
+            format: 'cjs',
+            platform: 'neutral',
+            target: 'es2022',
+            minify: true,
+            legalComments: 'none',
+            charset: 'utf8',
+            plugins: [plugin],
+            entryPoints: [target],
+        });
+        const mod = { exports: {} };
+        new Function('module', 'exports', res.outputFiles[0].text)(mod, mod.exports);
+        assert.equal(mod.exports.getPdf(), sample);
+        assert.ok(stats.base64Bytes < stats.rawBytes, 'expected deflated base64 < raw bytes');
+    } finally {
+        await rm(dir, { recursive: true, force: true });
     }
 });
 

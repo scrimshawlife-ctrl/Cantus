@@ -91,6 +91,51 @@ export async function createValidationPackPlugin(files, { root = repoRoot, stats
     };
 }
 
+// Build-time lossless lazy text packer for large embedded worker strings (e.g. PDF_BUNDLE).
+// Decodes synchronously on first use only via the already-bundled fflate library,
+// preserving byte-identical worker source with zero startup cost.
+export function createDeflatedTextPlugin(symbol, exportName, text, { root = repoRoot, targetFile, stats = null } = {}) {
+    const loaderPath = resolve(root, 'live/atlas/data-compact.mjs');
+    const resolvedTarget = resolve(root, targetFile);
+    const rawBytes = Buffer.byteLength(text);
+    const packed = deflateRawSync(text, { level: 9 });
+    const base64 = packed.toString('base64');
+    const packId = `\0cantus-text-pack-${exportName}`;
+    const symbolRe = new RegExp(`\\b${symbol}\\b`, 'g');
+    if (stats) {
+        stats.rawBytes = rawBytes;
+        stats.deflatedBytes = packed.length;
+        stats.base64Bytes = Buffer.byteLength(base64);
+    }
+    return {
+        name: `cantus-text-pack-${exportName}`,
+        setup(b) {
+            b.onResolve({ filter: new RegExp(`^\\0cantus-text-pack-${exportName}$`) }, () => ({
+                path: packId,
+                namespace: 'cantus-text-pack',
+            }));
+            b.onLoad({ filter: /.*/, namespace: 'cantus-text-pack' }, () => ({
+                contents: `import { createTextLoader } from ${JSON.stringify(loaderPath)};\nexport const ${exportName} = createTextLoader(${JSON.stringify(base64)});`,
+                loader: 'js',
+                resolveDir: root,
+            }));
+            b.onLoad({ filter: /\.mjs$/ }, async (args) => {
+                if (resolve(args.path) !== resolvedTarget) return null;
+                const src = await readFile(args.path, 'utf8');
+                const replaced = src.replace(symbolRe, `${exportName}()`);
+                if (replaced === src) {
+                    throw Error(`Expected ${symbol} reference in ${targetFile}`);
+                }
+                return {
+                    contents: `import { ${exportName} } from ${JSON.stringify(packId)};\n${replaced}`,
+                    loader: 'js',
+                    resolveDir: dirname(args.path),
+                };
+            });
+        },
+    };
+}
+
 function formatBytes(n) {
     return n.toLocaleString('en-US') + ' B';
 }
@@ -115,7 +160,8 @@ export function formatBundleReport({
     const groups = new Map();
     for (const [k, b] of entries) {
         let g;
-        if (k.startsWith('cantus-validation-')) g = 'validation pack (deflated)';
+        if (k.startsWith('cantus-text-pack:')) g = 'PDF_BUNDLE (deflated)';
+        else if (k.startsWith('cantus-validation-')) g = 'validation pack (deflated)';
         else if (k.startsWith('docs/validation/')) g = 'docs/validation/*.json';
         else if (k.includes('three.webgpu')) g = 'three/webgpu';
         else if (k.includes('three.core')) g = 'three/core';
@@ -131,7 +177,7 @@ export function formatBundleReport({
     const lines = [
         `Bundle breakdown (${formatBytes(htmlBytes)} / ${formatBytes(maxBytes)} budget):`,
         `  main.js:       ${formatBytes(mainBytes)}`,
-        `  PDF_BUNDLE:    ${formatBytes(workers.pdfRaw)} raw / ${formatBytes(workers.pdfEnc)} embedded`,
+        `  PDF_BUNDLE:    ${formatBytes(workers.pdfRaw)} raw / ${formatBytes(workers.pdfDeflated)} deflated / ${formatBytes(workers.pdfEnc)} b64 embedded`,
         `  ATLAS_WORKER:  ${formatBytes(workers.atlasRaw)} raw / ${formatBytes(workers.atlasEnc)} embedded`,
         `  MESH_WORKER:   ${formatBytes(workers.meshRaw)} raw / ${formatBytes(workers.meshEnc)} embedded`,
         `  SCORE_READER:  ${formatBytes(workers.readerRaw)} raw / ${formatBytes(workers.readerEnc)} embedded`,
@@ -252,16 +298,19 @@ async function runBuild() {
         minifyCss(makerRaw),
         minifyCss(experienceCssRaw),
     ]);
-    const pdfEnc = JSON.stringify(pdf.outputFiles[0].text);
+    const pdfStats = {};
+    const pdfPackPlugin = createDeflatedTextPlugin('PDF_BUNDLE', '__cantusPdfBundle', pdf.outputFiles[0].text, {
+        targetFile: 'live/maker/score-pages.mjs',
+        stats: pdfStats,
+    });
     const readerEnc = JSON.stringify(reader.outputFiles[0].text);
     const meshEnc = JSON.stringify(worker.outputFiles[0].text);
     const atlasEnc = JSON.stringify(atlas.outputFiles[0].text);
     const mainResult = await build({
         ...options,
         entryPoints: ['live/main.mjs'],
-        plugins: [mainPackPlugin],
+        plugins: [mainPackPlugin, pdfPackPlugin],
         define: {
-            PDF_BUNDLE: pdfEnc,
             SCORE_READER: readerEnc,
             MESH_WORKER: meshEnc,
             ATLAS_WORKER: atlasEnc,
@@ -311,8 +360,9 @@ async function runBuild() {
             mainBytes,
             mainMeta: mainResult.metafile,
             workers: {
-                pdfRaw: Buffer.byteLength(pdf.outputFiles[0].text),
-                pdfEnc: Buffer.byteLength(pdfEnc),
+                pdfRaw: pdfStats.rawBytes,
+                pdfDeflated: pdfStats.deflatedBytes,
+                pdfEnc: pdfStats.base64Bytes,
                 atlasRaw: Buffer.byteLength(atlas.outputFiles[0].text),
                 atlasEnc: Buffer.byteLength(atlasEnc),
                 meshRaw: Buffer.byteLength(worker.outputFiles[0].text),
