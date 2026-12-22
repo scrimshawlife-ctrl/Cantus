@@ -6,7 +6,11 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 const out = resolve('artifacts/cantus-2030/controls');
 await mkdir(out,{recursive:true});
-const browser = await chromium.launch({channel:'chromium',args:['--enable-gpu','--ignore-gpu-blocklist','--mute-audio']});
+const browser = await chromium.launch({
+    ...(process.env.CANTUS_CHROME ? { executablePath: process.env.CANTUS_CHROME } : { channel: 'chromium' }),
+    args: ['--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio',
+        ...(process.env.CANTUS_TEST_GL === 'software' ? ['--use-gl=angle', '--use-angle=swiftshader'] : [])],
+});
 const data = {pages:[],errors:[],network:[],touch:[]};
 async function inspect(p,step,shot=true) {
     await p.waitForTimeout(120);

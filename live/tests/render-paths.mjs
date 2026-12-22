@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import { chromium } from 'playwright';
 
-const software = process.argv.includes('--software');
+const software = process.argv.includes('--software') || process.env.CANTUS_TEST_GL === 'software';
 const script = (await build({
     bundle: true, format: 'iife', write: false, minify: true,
     stdin: {
@@ -23,9 +23,9 @@ const script = (await build({
 const hash = createHash('sha256').update(script).digest('base64');
 const html = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-${hash}'"><canvas></canvas><script>${script}</script>`;
 const browser = await chromium.launch({
-    channel: 'chromium',
+    ...(process.env.CANTUS_CHROME ? { executablePath: process.env.CANTUS_CHROME } : { channel: 'chromium' }),
     args: ['--enable-gpu', '--ignore-gpu-blocklist',
-        ...(software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
+        ...(software ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [])],
 });
 
 async function check(mode) {

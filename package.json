@@ -37,6 +37,7 @@
     "verify:survey": "node live/survey-check.mjs --check",
     "bench:architecture": "node live/atlas-bench.mjs",
     "verify:architecture": "npm run build && node live/build.mjs --qa && node live/atlas-browser.mjs && node live/tests/fragment-browser.mjs",
+    "verify:world": "npm run build && node live/build.mjs --qa && node live/tests/world-verify.mjs",
     "export:architecture": "node live/build.mjs --qa && node live/atlas-export.mjs",
     "verify": "npm run build && node live/build.mjs --qa && node live/browser.mjs",
     "verify:audio": "node live/verify-audio.mjs",
