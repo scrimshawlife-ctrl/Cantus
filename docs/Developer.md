@@ -19,6 +19,21 @@ To produce a portable Mac folder after installing dependencies, run `npm run pac
 
 The build script bundles the application, worker sources, PDF decoders and license notices into one offline document and sets its script digest in the document policy. It never loads a CDN. The installer has no project lifecycle scripts. The plain Node suite does not need a graphics device. The timing probe is opt-in. In PowerShell, run `$env:CANTUS_FIELD_BENCH = '1'` before `npm test` to include it. The baseline Blender instructions remain in [CONTRIBUTING](../CONTRIBUTING.md).
 
+### Rust/Wasm project ZIP backend
+
+`npm run build` embeds the checked-in `rust/artifacts/cantus_zip.wasm` and uses it for the deflate stage of project ZIP exports. Ordinary builds need only Node; they do not invoke Cargo. The original fflate encoder remains in the document as the automatic runtime fallback and can be built alone for comparison with `npm run build:javascript` (`Cantus.javascript.html`). `npm run build:pilot` and `npm run build:pilot:qa` produce separately named pilot documents for browser experiments.
+
+The Rust workspace is under [rust/](../rust/README.md). `cantus-core` contains the safe ZIP/CRC/deflate code; `cantus-wasm` is the validated raw ABI adapter. Toolchain version, targets, and vendored crates are pinned in `rust/rust-toolchain.toml`, `rust/Cargo.lock`, `rust/.cargo/config.toml`, and `rust/vendor/`. After changing Rust code, install Rust 1.100.1 with the `wasm32-unknown-unknown` target and run:
+
+~~~sh
+npm run build:wasm       # offline, locked Cargo release build; updates artifact + SHA-256
+npm run test:rust        # Node tests against the checked-in Wasm and JS parity/fallback
+cargo test --manifest-path rust/Cargo.toml --offline -p cantus-core
+npm run bench:rust-zip   # alternating Node measurements -> reports/rust-pilot/
+~~~
+
+The native Cargo tests require a host linker. For the Chromium offline pilot check, build `node live/build.mjs --qa`, set `CANTUS_CHROME` to a Playwright-compatible executable if needed, and run `node live/tests/rust-zip-browser.mjs Cantus.qa.html`. It verifies the CSP, embedded Wasm execution, byte-identical archive entries, fallback under an injected kernel failure, and zero network requests. Measurements and limits are recorded in [validation/Rust-ZIP.md](validation/Rust-ZIP.md). The embedded module is lazily compiled on first project export, has no host imports, and adds only `'wasm-unsafe-eval'` to the two script directives. Project exports map fflate level 6 to miniz level 5: the ZIP is faster but about 2.6% larger, with a fixed archive timestamp for reproducible Rust output. Every uncompressed entry must remain identical before a kernel change is accepted.
+
 ## Host Cantus Live
 
 Cantus Live can be served as static files because it makes no network requests. `npm run package:web` builds the release document and writes the site to `dist/web`:

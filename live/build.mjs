@@ -152,6 +152,7 @@ export function formatBundleReport({
     creditsBytes,
     mainValStats,
     workerValStats,
+    wasm,
 }) {
     const out = Object.values(mainMeta.outputs)[0];
     const entries = Object.entries(out.inputs)
@@ -184,6 +185,7 @@ export function formatBundleReport({
         `  CSS:           ${formatBytes(cssMinBytes)} minified (${formatBytes(cssRawBytes)} raw)`,
         `  HTML shell:    ${formatBytes(templateBytes)}`,
         `  Credits:       ${formatBytes(creditsBytes)}`,
+        ...(wasm ? [`  Rust ZIP Wasm: ${formatBytes(wasm.rawBytes)} raw / ${formatBytes(wasm.base64Bytes)} base64 embedded`] : []),
         `  Validation:    main ${mainValStats.files} files ${formatBytes(mainValStats.rawMinBytes)} min-JSON -> ${formatBytes(mainValStats.deflatedBytes)} deflated (${formatBytes(mainValStats.base64Bytes)} b64); worker ${workerValStats.files} files ${formatBytes(workerValStats.rawMinBytes)} min-JSON -> ${formatBytes(workerValStats.deflatedBytes)} deflated (${formatBytes(workerValStats.base64Bytes)} b64)`,
         'Top modules (main):',
     ];
@@ -201,9 +203,31 @@ async function minifyCss(text) {
     return (await transform(text, { loader: 'css', minify: true, charset: 'utf8' })).code;
 }
 
+// The Rust/Wasm pilot embeds the checked-in module as base64. Ordinary builds
+// resolve the same import to a null stub and never ship or instantiate it.
+function createRustZipPackPlugin(base64) {
+    const stub = resolve(repoRoot, 'live/maker/exchange/zip-wasm-bytes.mjs');
+    const virtualId = '\0cantus-rust-zip-bytes';
+    return {
+        name: 'cantus-rust-zip-bytes',
+        setup(b) {
+            b.onResolve({ filter: /^\.\/zip-wasm-bytes\.mjs$/ }, (args) => {
+                const candidate = resolve(args.resolveDir, args.path);
+                return candidate.toLowerCase() === stub.toLowerCase()
+                    ? { path: virtualId, namespace: 'cantus-rust-zip' }
+                    : null;
+            });
+            b.onLoad({ filter: /.*/, namespace: 'cantus-rust-zip' }, () => ({
+                contents: `export default ${JSON.stringify(base64)};`,
+                loader: 'js',
+            }));
+        },
+    };
+}
+
 // PDF.js normally loads its image decoders from separate resource URLs.
 // Compile its JavaScript fallbacks into the embedded worker. The embedding
-// has no wasm dependency, eval permission, CDN, file server or network.
+// itself has no wasm dependency, eval permission, CDN, file server or network.
 const pdfRoot = resolve(dirname(require.resolve('pdfjs-dist')), '..');
 async function pdfBundle() {
     const source = await readFile(resolve(pdfRoot, 'legacy/build/pdf.worker.mjs'), 'utf8');
@@ -259,6 +283,13 @@ async function bundledVersions() {
 }
 
 async function runBuild() {
+    const qaBuild = process.argv.includes('--qa');
+    // Rust ZIP deflate passed its parity and end-to-end gates and is the
+    // default project export backend. `--no-rust-pilot` builds the original
+    // JS-only document for comparison. The explicit pilot flag keeps its
+    // separately named artifact for browser experiments.
+    const rustPilot = !process.argv.includes('--no-rust-pilot');
+    const isolatedOutput = process.argv.includes('--rust-pilot') || !rustPilot;
     const mainValStats = {};
     const workerValStats = {};
     const [mainPackPlugin, workerPackPlugin] = await Promise.all([
@@ -299,6 +330,8 @@ async function runBuild() {
         minifyCss(experienceCssRaw),
     ]);
     const pdfStats = {};
+    let rustZipStats = null;
+    let rustLicenseText = '';
     const pdfPackPlugin = createDeflatedTextPlugin('PDF_BUNDLE', '__cantusPdfBundle', pdf.outputFiles[0].text, {
         targetFile: 'live/maker/score-pages.mjs',
         stats: pdfStats,
@@ -306,15 +339,37 @@ async function runBuild() {
     const readerEnc = JSON.stringify(reader.outputFiles[0].text);
     const meshEnc = JSON.stringify(worker.outputFiles[0].text);
     const atlasEnc = JSON.stringify(atlas.outputFiles[0].text);
+    const mainPlugins = [mainPackPlugin, pdfPackPlugin];
+    if (rustPilot) {
+        const wasmBytes = await readFile(resolve(repoRoot, 'rust/artifacts/cantus_zip.wasm'));
+        if (wasmBytes.length < 8 || wasmBytes.readUInt32LE(0) !== 0x6d736100) {
+            throw Error('rust/artifacts/cantus_zip.wasm is not a WebAssembly module; run npm run build:wasm');
+        }
+        const base64 = wasmBytes.toString('base64');
+        rustZipStats = { rawBytes: wasmBytes.length, base64Bytes: Buffer.byteLength(base64) };
+        const [minizLicense, adlerLicense] = await Promise.all([
+            readFile(resolve(repoRoot, 'rust/vendor/miniz_oxide-0.8.9/LICENSE-MIT.md'), 'utf8'),
+            readFile(resolve(repoRoot, 'rust/vendor/adler2-2.0.1/LICENSE-MIT'), 'utf8'),
+        ]);
+        rustLicenseText =
+            '\n\nRust ZIP backend: cantus-core / cantus-wasm (MIT).\n' +
+            'miniz_oxide 0.8.9:\n' +
+            minizLicense +
+            '\nadler2 2.0.1:\n' +
+            adlerLicense;
+        if (rustLicenseText.includes('--')) throw Error('The Rust licence text cannot sit inside an HTML comment');
+        mainPlugins.push(createRustZipPackPlugin(base64));
+    }
     const mainResult = await build({
         ...options,
         entryPoints: ['live/main.mjs'],
-        plugins: [mainPackPlugin, pdfPackPlugin],
+        plugins: mainPlugins,
         define: {
             SCORE_READER: readerEnc,
             MESH_WORKER: meshEnc,
             ATLAS_WORKER: atlasEnc,
-            QA_BUILD: JSON.stringify(process.argv.includes('--qa')),
+            QA_BUILD: JSON.stringify(qaBuild),
+            RUST_ZIP_PILOT: JSON.stringify(rustPilot),
         },
     });
     const js = mainResult.outputFiles[0].text;
@@ -323,7 +378,16 @@ async function runBuild() {
     const cantusLicense = await readFile('LICENSE', 'utf8');
     if (cantusLicense.includes('--')) throw Error('The license cannot sit inside an HTML comment');
     const hash = createHash('sha256').update(js).digest('base64');
-    const html = template
+    let pilotTemplate = template;
+    if (rustPilot) {
+        pilotTemplate = pilotTemplate
+            .replace("script-src 'sha256-HASH';", "script-src 'sha256-HASH' 'wasm-unsafe-eval';")
+            .replace("script-src-elem 'sha256-HASH' blob:;", "script-src-elem 'sha256-HASH' blob: 'wasm-unsafe-eval';");
+        if (!pilotTemplate.includes("'wasm-unsafe-eval'") || pilotTemplate === template) {
+            throw Error('Could not add the narrow wasm-unsafe-eval permission to the pilot CSP');
+        }
+    }
+    const html = pilotTemplate
         .replace('/*STYLES*/', () => css + '\n' + atelier + '\n' + maker + '\n' + experienceCss)
         .replaceAll("'sha256-HASH'", "'sha256-" + hash + "'")
         .replace('/*CODE*/', () => js)
@@ -342,9 +406,21 @@ async function runBuild() {
                 license.replace(/Copyright[^\n]+/, 'Copyright (c) 2023 Arjun Barrett') +
                 '\n' +
                 noticesText +
+                rustLicenseText +
                 '-->',
         );
-    await writeFile(process.argv.includes('--qa') ? 'Cantus.qa.html' : 'Cantus Live.html', html);
+    const outputFile = isolatedOutput
+        ? rustPilot
+            ? qaBuild
+                ? 'Cantus.pilot.qa.html'
+                : 'Cantus.pilot.html'
+            : qaBuild
+              ? 'Cantus.javascript.qa.html'
+              : 'Cantus.javascript.html'
+        : qaBuild
+          ? 'Cantus.qa.html'
+          : 'Cantus Live.html';
+    await writeFile(outputFile, html);
     const outputBytes = Buffer.byteLength(html);
     const mainBytes = Buffer.byteLength(js);
     const cssRawBytes = Buffer.byteLength(cssRaw + '\n' + atelierRaw + '\n' + makerRaw + '\n' + experienceCssRaw);
@@ -376,10 +452,11 @@ async function runBuild() {
             creditsBytes,
             mainValStats,
             workerValStats,
+            wasm: rustZipStats,
         }),
     );
-    if (!process.argv.includes('--qa') && outputBytes > MAX_BUNDLE_BYTES) {
-        throw Error(`Offline bundle Cantus Live.html (${outputBytes} bytes) exceeds ${MAX_BUNDLE_BYTES}-byte CI budget.`);
+    if (!qaBuild && outputBytes > MAX_BUNDLE_BYTES) {
+        throw Error(`Offline bundle ${outputFile} (${outputBytes} bytes) exceeds ${MAX_BUNDLE_BYTES}-byte CI budget.`);
     }
 }
 

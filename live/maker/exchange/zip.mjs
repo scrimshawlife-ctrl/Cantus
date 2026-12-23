@@ -1,7 +1,8 @@
 // @ts-check
 // Complete project ZIP package builder for cantus/architecture/2 revisions.
 
-import { zipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
+import { strToU8 } from 'three/addons/libs/fflate.module.js';
+import { zipProjectFiles } from './zip-backend.mjs';
 import { SCHEMA_V2, createDesignRevision, defaultRecipe } from '../schema.mjs';
 import { computeDaylightAudit, summarizeDaylightAudit } from '../daylight-audit.mjs';
 import { ensureTessellation } from './shared.mjs';
@@ -183,7 +184,7 @@ export function buildModelExportPackage(revision, tess = null, options = {}) {
         files['Plate.csv'] = strToU8(options.plateCsv);
     }
 
-    const zipBytes = zipSync(files, { level: 6 });
+    const zipBytes = zipProjectFiles(files, { level: 6 });
 
     return {
         zipBytes,

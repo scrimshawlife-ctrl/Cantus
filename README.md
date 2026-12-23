@@ -7,7 +7,7 @@ Cantus turns a musical score, MIDI, ABC, or audio recording into a **conceptual 
 ## Try it in 30 seconds
 
 - **In the browser:** Open [The Returning Court (BWV 846 example)](https://cantus.zer0state.com/live/#example) or [Create from your own score or recording](https://cantus.zer0state.com/live/#create).
-- **Offline download:** Grab `Cantus Live.html` (`~4.62 MB`, `4,621,686` bytes on `rc15/wave-3-integrate`) or the Mac kit with SHA-256 checksums at [cantus.zer0state.com](https://cantus.zer0state.com/#download).
+- **Offline download:** Grab `Cantus Live.html` (`~4.71 MB`, `4,714,242` bytes for the RC 16 build with the Rust ZIP backend) or the Mac kit with SHA-256 checksums at [cantus.zer0state.com](https://cantus.zer0state.com/#download).
 - **From source (Node 22.13+):**
   ```sh
   npm ci --ignore-scripts
@@ -29,6 +29,7 @@ Choose **Create**, pick **Returning Court**, **Branching Hall**, **Excavated Ter
 - **The Returning Court (Flagship study, BWV 846)** — A `36 × 30 m` pale-limestone and cedar-soffit courtyard ambulatory around a `24 × 18 m` planted court: open bronze-edged south entry, `32` paired deep reveals, a split north gallery, an `11.5 m` asymmetric west lantern lit by east morning sun, a sealed missing-pair stone reveal at the musical recurrence break, and a return room whose low cut frames the reverse face of the entrance doorway six metres east.
 - **Branching Hall, Excavated Terrace & Adaptive Grammar** — Diverging heavy-timber frames around an inhabited gap court (`1:14` ramped bridges), stepped subterranean limestone chambers (`1:16` ramp + transverse sky courts), and a topology-first spatial grammar compiled from Chew's Spiral Array harmonic tension and HPSS musical form.
 - **Local analysis & inspection** — Supports local recordings, MIDI, ABC, MusicXML, MXL, and printed PDF/image scores. Press **`H`** for **Quiet View** (`Esc` restores), use **Clap Here (`C`)** or **Audition This Bay (`B`)**, inspect any element (*"Why here?"*), compare revisions with **Ghost Trace**, and export ZIP packages containing `Design.json`, `Building.glb`, OpenBIM `Building.ifc` (IFC 4.3), clipped A2 `Blueprint.svg`, four millimetre DXFs (including a **Developed Walk Section**), and privacy-safe `Share-Plate.svg`.
+- **Rust/Wasm project ZIP** — Project-package deflate runs in a small embedded WebAssembly kernel compiled from Rust, with the original fflate encoder retained as the automatic fallback. On the reference Returning Court export, the full Node export improved from 240.44 ms to 194.49 ms at p50 (19.1%) and the ZIP stage became 2.16× faster; offline Chromium measured a 14.3% p50 / 10.7% p95 end-to-end improvement. The Rust archive is about 2.6% larger, and all 11 uncompressed entries were verified identical. See [the Rust build guide](rust/README.md) and [validation record](docs/validation/Rust-ZIP.md). The offline document remains `connect-src 'none'` and adds only `'wasm-unsafe-eval'` for the embedded module.
 
 [RC 11 release handoff & 3-cycle critique](docs/handoff/RC11-RELEASE-HANDOFF.md)
 
@@ -147,7 +148,7 @@ Python and Tk provide the desktop interface. Blender runs the script in its bund
 
 ## License
 
-Cantus is released under the [MIT License](LICENSE). Cantus Live and the Mac kit each carry a copy. The components bundled in Cantus Live keep their own licenses, and their notices are inside the document: Three.js and fflate under the MIT License, and PDF.js under the Apache License 2.0.
+Cantus is released under the [MIT License](LICENSE). Cantus Live and the Mac kit each carry a copy. The components bundled in Cantus Live keep their own licenses, and their notices are inside the document: Three.js, fflate, miniz_oxide and adler2 under the MIT License, and PDF.js under the Apache License 2.0. The Rust ZIP kernel itself is MIT-licensed in [rust/](rust/README.md).
 
 ## Development
 

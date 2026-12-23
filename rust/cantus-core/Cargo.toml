@@ -1,0 +1,10 @@
+[package]
+name = "cantus-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Portable numerical kernels for Cantus"
+
+[dependencies]
+miniz_oxide = { path = "../vendor/miniz_oxide-0.8.9", default-features = false, features = ["with-alloc"] }
