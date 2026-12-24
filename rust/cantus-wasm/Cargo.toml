@@ -1,0 +1,13 @@
+[package]
+name = "cantus-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Raw WebAssembly adapter for Cantus kernels"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cantus-core = { path = "../cantus-core" }

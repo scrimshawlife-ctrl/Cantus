@@ -49,6 +49,7 @@ Thumbs.db
 Desktop.ini
 
 node_modules/
+/rust/target/
 /Cantus.qa.html
 /Cantus Live.html
 /reports/

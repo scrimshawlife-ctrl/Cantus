@@ -190,7 +190,7 @@ test('a stale device callback cannot release the replacement or schedule a secon
     assert.deepEqual(released, ['gpu', 'gl']);
 });
 
-test('the source template pins both script directives to exactly the embedded UTF-8 bytes', async () => {
+test('the source template pins both script directives to the embedded UTF-8 bytes and permits only narrow Wasm compilation', async () => {
     const [build, template, css, atelier, maker, experienceCss] = await Promise.all([
         'build.mjs', 'layout.html', 'style.css', 'atlas/studio.css', 'maker/designer.css', 'maker/experience.css',
     ].map(name => readFile(new URL('../' + name, import.meta.url), 'utf8')));
@@ -202,6 +202,8 @@ test('the source template pins both script directives to exactly the embedded UT
     const html = runInNewContext(build.slice(start, end) + '\nhtml', {
         createHash, template, css, atelier, maker, experienceCss, js,
         cantusLicense: '', license: '', noticesText: '', versions: {},
+        rustPilot: true, qaBuild: false, isolatedOutput: false,
+        rustLicenseText: '',
     });
     const policies = [...html.matchAll(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/gi)];
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
@@ -214,9 +216,11 @@ test('the source template pins both script directives to exactly the embedded UT
     const entries = policies[0][1].split(';').map(s => s.trim().split(/\s+/));
     assert.deepEqual(entries.map(parts => parts.join(' ')).sort(), [
         "default-src 'none'", "connect-src 'none'", "base-uri 'none'", "form-action 'none'",
-        'script-src ' + pin, 'script-src-elem ' + pin + ' blob:', 'worker-src blob:',
+        'script-src ' + pin + " 'wasm-unsafe-eval'", 'script-src-elem ' + pin + " blob: 'wasm-unsafe-eval'", 'worker-src blob:',
         "style-src 'unsafe-inline'", 'img-src data: blob:', 'font-src data: blob:', 'media-src blob:',
     ].sort());
+    assert.doesNotMatch(policies[0][1], /(^|\s)'unsafe-eval'/);
+    assert.match(policies[0][1], /connect-src 'none'/);
     assert.doesNotMatch(template, /\s(?:src|srcset|href|action)\s*=/i);
     for (const styles of [css, atelier, maker, experienceCss]) assert.doesNotMatch(styles, /@import|url\s*\(|<\/style/i);
     const page = Buffer.from(html);

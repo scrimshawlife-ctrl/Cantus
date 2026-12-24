@@ -1,5 +1,11 @@
 # Cantus release notes
 
+## Unreleased · Rust/Wasm project ZIP export
+
+- **Project export accelerator (`rust/`, `live/maker/exchange/zip-rust.mjs`, `zip-backend.mjs`, `zip.mjs`, `live/build.mjs`):** Moved the deflate stage of `Project.zip` export to an embedded, import-free Rust/WebAssembly module built on vendored `miniz_oxide 0.8.9` and `adler2 2.0.1`. The full Returning Court package improved from 240.44 ms to 194.49 ms at p50 (19.1% lower) and 259.00 ms to 202.87 ms at p95 (21.7% lower) in Node; the ZIP stage is 2.16× faster. Offline Chromium measured 14.3% lower p50 and 10.7% lower p95 end-to-end, with the ZIP stage 2.25× faster. The archive is about 2.57% larger because fflate level 6 maps to miniz level 5; compressed bytes differ, but all 11 entries and the project revision were verified identical. Rust archives use a fixed valid DOS timestamp and are deterministic across repeated exports.
+- **Offline build, fallback and policy (`live/build-wasm.mjs`, `zip-rust.mjs`, `zip-wasm-bytes.mjs`, `package.json`):** Normal Node builds consume the checked-in 51,448-byte Wasm artifact and need no Cargo. `npm run build:wasm` performs the pinned offline release build; `npm run build:javascript` retains the fflate-only comparison build. `Cantus Live.html` grows from 4,643,506 to 4,714,254 bytes (+1.52%), still under the 6,000,000-byte budget. The CSP adds only `'wasm-unsafe-eval'` to both script directives; `'unsafe-eval'` stays forbidden and `connect-src 'none'` is unchanged. Initialization or kernel failure in automatic mode logs a warning and falls back to fflate.
+- **Evidence and tooling (`live/profile/`, `live/tests/rust-zip.test.mjs`, `rust-zip-browser.mjs`, `docs/validation/Rust-ZIP.md`, `rust/README.md`):** Added the deterministic CPU profiling harness that selected deflate (about 92% of sampled ticks in export loops) over OMR/audio/tuning candidates, core profiling for the eight-study benchmark, Node parity and failure-mode tests, an offline Chromium QA script, vendored licence notices, and the full validation record. Only Chromium 151 on Windows x64 was exercised; Firefox, Safari, hosted headers, and other platforms remain unverified for this backend. OMR and audio kernels were not ported.
+
 ## 2.0.0-rc.16 · 21 December 2026 (`rc16/walkthrough-ui`)
 
 ### Pass A — Guided Walkthrough, Live Story Card & Calmed HUD
