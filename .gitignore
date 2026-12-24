@@ -29,6 +29,7 @@
 # Treat private config, environments and tool caches as local.
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 *.pfx

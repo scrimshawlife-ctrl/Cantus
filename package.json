@@ -22,6 +22,7 @@
     "reproduce:study": "node live/reproduce-study.mjs",
     "bench": "node live/bench.mjs",
     "bench:rust-zip": "node live/profile/rust-zip-bench.mjs",
+    "verify:deploy": "node live/verify-deploy.mjs",
     "profile:kernels": "node live/profile/run.mjs",
     "test:rust": "node --test live/tests/rust-zip.test.mjs",
     "verify:imports": "node live/build.mjs --qa && node live/maker-check.mjs && node live/scan-check.mjs && node live/tests/recording-browser.mjs --qa",
