@@ -152,4 +152,4 @@ Cantus is released under the [MIT License](LICENSE). Cantus Live and the Mac kit
 
 ## Development
 
-See [Contributing](CONTRIBUTING.md) for the pinned development environment, automated tests and local Blender checks. Use [Security and privacy](SECURITY.md) for reporting guidance.
+See [Contributing](CONTRIBUTING.md) for the pinned development environment, automated tests and local Blender checks. Use [Security and privacy](SECURITY.md) for reporting guidance. For publishing a merged release to `cantus.zer0state.com`, follow the [deployment handoff](DEPLOYMENT.md): it lists the exact production command, credential names, read-only live verifier and report-back checklist.
