@@ -247,7 +247,9 @@ const scenarios = {
     },
 };
 
-const requested = option('--scenario')?.split(',').filter((name) => name in scenarios) ?? Object.keys(scenarios);
+// Keep unknown names in the list so the validation below reports them instead
+// of silently filtering the request down to a successful empty/no-op report.
+const requested = option('--scenario', Object.keys(scenarios).join(',')).split(',');
 for (const name of requested) {
     if (!(name in scenarios)) throw Error(`Unknown profiling scenario: ${name}`);
 }

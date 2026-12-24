@@ -75,7 +75,7 @@ toolchain; its target code is Wasm and does not use MSVC.
 
 The final document adds 68,600 bytes of base64 plus the small adapter and
 embedded licence notices. In the measured build the HTML grew from 4,643,506 to
-4,714,242 bytes, still below the 6,000,000-byte limit.
+4,714,254 bytes, still below the 6,000,000-byte limit.
 
 The embedded Wasm has no imports and no network access. The document CSP adds
 only `'wasm-unsafe-eval'` to `script-src` and `script-src-elem`; JavaScript

@@ -4,8 +4,13 @@ import { zipSync } from 'three/addons/libs/fflate.module.js';
 import { getDefaultRustZip } from './zip-rust.mjs';
 
 export const rustZipStats = { rust: 0, js: 0, fallbackReason: null, lastBackend: null, lastMs: null };
-// A stable reference for the pilot QA harness; it records only call counts.
-if (typeof globalThis !== 'undefined') globalThis.__CANTUS_ZIP_STATS__ = rustZipStats;
+// QA builds get a stable reference for timing and backend assertions. Source
+// imports (Node tests/benchmarks) expose it too; ordinary production builds do
+// not add any QA timing object to the global namespace.
+const qaBuild = typeof QA_BUILD !== 'undefined' && QA_BUILD;
+if (typeof globalThis !== 'undefined' && (qaBuild || typeof RUST_ZIP_PILOT === 'undefined')) {
+    globalThis.__CANTUS_ZIP_STATS__ = rustZipStats;
+}
 
 function backendOverride() {
     return typeof globalThis !== 'undefined' ? globalThis.__CANTUS_ZIP_BACKEND__ : undefined;

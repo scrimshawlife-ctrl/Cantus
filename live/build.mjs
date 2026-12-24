@@ -383,7 +383,8 @@ async function runBuild() {
         pilotTemplate = pilotTemplate
             .replace("script-src 'sha256-HASH';", "script-src 'sha256-HASH' 'wasm-unsafe-eval';")
             .replace("script-src-elem 'sha256-HASH' blob:;", "script-src-elem 'sha256-HASH' blob: 'wasm-unsafe-eval';");
-        if (!pilotTemplate.includes("'wasm-unsafe-eval'") || pilotTemplate === template) {
+        const wasmPermissions = (pilotTemplate.match(/'wasm-unsafe-eval'/g) || []).length;
+        if (wasmPermissions !== 2 || pilotTemplate === template) {
             throw Error('Could not add the narrow wasm-unsafe-eval permission to the pilot CSP');
         }
     }

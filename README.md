@@ -7,7 +7,7 @@ Cantus turns a musical score, MIDI, ABC, or audio recording into a **conceptual 
 ## Try it in 30 seconds
 
 - **In the browser:** Open [The Returning Court (BWV 846 example)](https://cantus.zer0state.com/live/#example) or [Create from your own score or recording](https://cantus.zer0state.com/live/#create).
-- **Offline download:** Grab `Cantus Live.html` (`~4.71 MB`, `4,714,242` bytes for the RC 16 build with the Rust ZIP backend) or the Mac kit with SHA-256 checksums at [cantus.zer0state.com](https://cantus.zer0state.com/#download).
+- **Offline download:** Grab `Cantus Live.html` (`~4.71 MB`, `4,714,254` bytes for the RC 16 build with the Rust ZIP backend) or the Mac kit with SHA-256 checksums at [cantus.zer0state.com](https://cantus.zer0state.com/#download).
 - **From source (Node 22.13+):**
   ```sh
   npm ci --ignore-scripts
